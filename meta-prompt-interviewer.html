@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>Meta-Prompt Spec Interviewer — Мастер сборки спецификаций</title>
+  <link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;Meta-Prompt Spec Interviewer&quot;,&quot;short_name&quot;:&quot;MetaPrompt&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#0b1120&quot;,&quot;theme_color&quot;:&quot;#10b981&quot;}" />
+  <style>
+    :root { --bg:#0b1120; --surface:#111827; --surface2:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#10b981; --mono:ui-monospace,Consolas,monospace; }
+    [data-theme="light"] { --bg:#f8fafc; --surface:#fff; --surface2:#f1f5f9; --border:#cbd5e1; --text:#0f172a; --muted:#475569; --accent:#059669; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    header { display:flex; justify-content:space-between; align-items:center; padding:12px 20px; background:var(--surface); border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap; }
+    .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(16,185,129,.15); color:var(--accent); border:1px solid rgba(16,185,129,.4); }
+    button, select { background:var(--surface2); color:var(--text); border:1px solid var(--border); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; }
+    button.primary { background:var(--accent); color:#052e16; border-color:var(--accent); font-weight:700; }
+    main { flex:1; padding:16px 20px; max-width:1400px; width:100%; margin:0 auto; display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    @media(max-width:900px){ main{ grid-template-columns:1fr; } }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
+    .panel-head { padding:10px 14px; background:var(--surface2); border-bottom:1px solid var(--border); font-weight:600; font-size:13px; display:flex; justify-content:space-between; }
+    .form { padding:14px; display:grid; gap:12px; }
+    label { display:grid; gap:4px; font-size:12px; color:var(--muted); }
+    input[type="text"], textarea { width:100%; background:#05080f; color:#e2e8f0; border:1px solid var(--border); border-radius:8px; padding:9px; font-family:var(--mono); font-size:12px; }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; }
+    .chip { font-size:11px; padding:4px 9px; border-radius:999px; border:1px solid var(--border); background:var(--surface2); cursor:pointer; user-select:none; }
+    .chip.on { background:rgba(16,185,129,.2); border-color:var(--accent); color:var(--accent); }
+    pre { margin:0; padding:14px; font-family:var(--mono); font-size:12px; white-space:pre-wrap; flex:1; background:#05080f; color:#a7f3d0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:10px;font-weight:700;">
+      <span>🎙️ Meta-Prompt Spec Interviewer</span>
+      <span class="badge">FILE:// READY</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="btn-demo" class="primary">⚡ Загрузить демо-интервью</button>
+      <button id="btn-copy">📋 Копировать</button>
+      <button id="btn-theme">🌓 Тема</button>
+      <button id="btn-fs">⛶ Полный экран</button>
+    </div>
+  </header>
+  <main>
+    <div class="panel">
+      <div class="panel-head"><span>5 шагов спецификации</span>
+        <select id="fmt"><option value="md">Markdown</option><option value="xml">XML</option></select>
+      </div>
+      <div class="form">
+        <label>Шаг 1. Цель задачи<input id="q-goal" type="text" placeholder="Что именно должен сделать агент/модель?" /></label>
+        <label>Шаг 2. Аудитория и тон<input id="q-tone" type="text" placeholder="Например: Senior SRE, без воды, на русском" /></label>
+        <label>Шаг 3. Жёсткие запреты (Negative Constraints)
+          <div id="chips" class="chips"></div>
+          <textarea id="q-neg" rows="2" placeholder="Дополнительные запреты..."></textarea>
+        </label>
+        <label>Шаг 4. Формат вывода<input id="q-fmt" type="text" placeholder="Таблица Markdown / валидный JSON / diff" /></label>
+        <label>Шаг 5. Критерии приёмки и Edge Cases<textarea id="q-acc" rows="2" placeholder="Что делать при нехватке данных или ошибке?"></textarea></label>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span>Готовый Мета-Промпт</span></div>
+      <pre id="out"></pre>
+    </div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    const presets = ['Без воды и вступлений', 'Не выдумывать URL/факты', 'Только проверяемые факты', 'При нехватке данных — остановись и спроси', 'Без TODO и заглушек'];
+    const selected = new Set([presets[0], presets[1]]);
+
+    function renderChips() {
+      $('chips').innerHTML = presets.map((p, i) => `<span class="chip ${selected.has(p)?'on':''}" data-i="${i}">${p}</span>`).join('');
+      $('chips').querySelectorAll('.chip').forEach(el => el.onclick = () => {
+        const p = presets[el.dataset.i];
+        selected.has(p) ? selected.delete(p) : selected.add(p);
+        renderChips(); build();
+      });
+    }
+
+    function build() {
+      const g = $('q-goal').value.trim() || '—';
+      const t = $('q-tone').value.trim() || '—';
+      const neg = [...selected, $('q-neg').value.trim()].filter(Boolean);
+      const f = $('q-fmt').value.trim() || '—';
+      const a = $('q-acc').value.trim() || '—';
+
+      if ($('fmt').value === 'xml') {
+        $('out').textContent = `<spec>\n  <goal>${g}</goal>\n  <tone>${t}</tone>\n  <negative_constraints>\n${neg.map(n=>`    <item>${n}</item>`).join('\n')}\n  </negative_constraints>\n  <output_format>${f}</output_format>\n  <acceptance_and_edge_cases>${a}</acceptance_and_edge_cases>\n</spec>`;
+      } else {
+        $('out').textContent = `# Task Specification\n\n## Goal\n${g}\n\n## Tone & Audience\n${t}\n\n## Negative Constraints\n${neg.map(n=>`- ${n}`).join('\n')}\n\n## Output Format\n${f}\n\n## Acceptance & Edge Cases\n${a}`;
+      }
+    }
+
+    $('btn-demo').onclick = () => {
+      $('q-goal').value = 'Провести аудит Docker Compose и Nginx конфига на уязвимости';
+      $('q-tone').value = 'Лаконичный SRE-инженер, только факты и команды';
+      $('q-fmt').value = 'Таблица проблем + готовый патч';
+      $('q-acc').value = 'Если файл неполный — указать INSUFFICIENT_EVIDENCE и не додумывать порты.';
+      build();
+    };
+    ['q-goal', 'q-tone', 'q-neg', 'q-fmt', 'q-acc', 'fmt'].forEach(id => $(id).oninput = build);
+    $('btn-copy').onclick = () => navigator.clipboard.writeText($('out').textContent);
+    $('btn-theme').onclick = () => document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+    $('btn-fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    renderChips(); build();
+  </script>
+</body>
+</html>

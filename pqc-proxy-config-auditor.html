@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090d16" />
+  <title>PQC &amp; Proxy Config Auditor — Постквантовая готовность TLS/SSH</title>
+  <link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;PQC &amp; Proxy Config Auditor&quot;,&quot;short_name&quot;:&quot;PQC Auditor&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#090d16&quot;,&quot;theme_color&quot;:&quot;#10b981&quot;}" />
+  <style>
+    :root { --bg:#090d16; --surface:#111827; --surface2:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#10b981; --warn:#f59e0b; --err:#ef4444; --mono:ui-monospace,Consolas,monospace; }
+    [data-theme="light"] { --bg:#f8fafc; --surface:#fff; --surface2:#f1f5f9; --border:#cbd5e1; --text:#0f172a; --muted:#475569; --accent:#059669; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    header { display:flex; justify-content:space-between; align-items:center; padding:12px 20px; background:var(--surface); border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap; }
+    .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(16,185,129,.15); color:var(--accent); border:1px solid rgba(16,185,129,.4); }
+    button { background:var(--surface2); color:var(--text); border:1px solid var(--border); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; }
+    button.primary { background:var(--accent); color:#052e16; border-color:var(--accent); font-weight:700; }
+    main { flex:1; padding:16px 20px; max-width:1400px; width:100%; margin:0 auto; display:grid; gap:14px; }
+    .split { display:grid; grid-template-columns:1fr 1.2fr; gap:14px; }
+    @media(max-width:900px){ .split{ grid-template-columns:1fr; } }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
+    .panel-head { padding:10px 14px; background:var(--surface2); border-bottom:1px solid var(--border); font-weight:600; font-size:13px; display:flex; justify-content:space-between; }
+    textarea, pre { margin:0; width:100%; min-height:260px; background:#05080f; color:#e2e8f0; border:0; padding:12px; font-family:var(--mono); font-size:12px; outline:none; white-space:pre-wrap; }
+    .pill { padding:2px 7px; border-radius:5px; font-size:11px; font-family:var(--mono); }
+    .pill.ok { background:rgba(16,185,129,.15); color:var(--accent); }
+    .pill.warn { background:rgba(245,158,11,.15); color:var(--warn); }
+    .pill.err { background:rgba(239,68,68,.15); color:var(--err); }
+    table { width:100%; border-collapse:collapse; font-size:12px; font-family:var(--mono); }
+    th, td { padding:8px 10px; border-bottom:1px solid var(--border); text-align:left; }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:10px;font-weight:700;">
+      <span>🔐 PQC &amp; Proxy Config Auditor</span>
+      <span class="badge">FILE:// READY</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="btn-demo" class="primary">⚡ Загрузить демо-конфиги</button>
+      <button id="btn-open">📂 Открыть PEM / Conf</button>
+      <button id="btn-theme">🌓 Тема</button>
+      <button id="btn-fs">⛶ Полный экран</button>
+      <input id="file-in" type="file" accept=".pem,.crt,.pub,.conf,.caddyfile,.txt" hidden />
+    </div>
+  </header>
+  <main>
+    <div class="split">
+      <div class="panel">
+        <div class="panel-head"><span>Вставьте PEM-сертификат, SSH pubkey, nginx.conf или Caddyfile</span><button id="btn-scan" style="padding:2px 10px;font-size:11px;">Проверить</button></div>
+        <textarea id="in-text" placeholder="-----BEGIN CERTIFICATE----- ... или ssh-ed25519 ... или nginx.conf / Caddyfile"></textarea>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><span>Результаты PQC-аудита (FIPS 203/204/205 &amp; HNDL)</span></div>
+        <div style="overflow:auto;max-height:260px;">
+          <table><thead><tr><th>Объект</th><th>Алгоритм</th><th>PQC-статус</th><th>Рекомендация</th></tr></thead><tbody id="rows"></tbody></table>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span>Готовый сниппет миграции на гибридный PQC (X25519MLKEM768)</span></div>
+      <pre id="patch-out">Нажмите «Загрузить демо-конфиги» или вставьте свой конфиг выше...</pre>
+    </div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+
+    function audit(txt) {
+      const findings = [];
+      if (/-----BEGIN CERTIFICATE-----/.test(txt)) {
+        const b64 = txt.replace(/-----[^-]+-----|\s+/g, '');
+        const bin = atob(b64.slice(0, 600));
+        const hasRSA = bin.includes('\x2a\x86\x48\x86\xf7\x0d\x01\x01');
+        const hasEC = bin.includes('\x2a\x86\x48\xce\x3d');
+        findings.push({
+          obj: 'X.509 PEM',
+          alg: hasRSA ? 'RSA' : hasEC ? 'ECDSA' : 'Unknown/EdDSA',
+          lvl: 'warn',
+          status: 'QUANTUM-VULNERABLE',
+          rec: 'Для защиты от HNDL включите гибридный KEX (X25519MLKEM768) на TLS-терминаторе.'
+        });
+      }
+      if (/ssh-rsa\b/i.test(txt)) findings.push({ obj: 'SSH Key', alg: 'ssh-rsa', lvl: 'err', status: 'DEPRECATED + HNDL', rec: 'Замените на ssh-ed25519 и включите sntrup761x25519-sha512 / mlkem768x25519-sha256.' });
+      if (/ssh-ed25519\b/i.test(txt)) findings.push({ obj: 'SSH Key', alg: 'Ed25519', lvl: 'warn', status: 'CLASSICAL', rec: 'Для PQC KEX добавьте KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com в sshd_config.' });
+      if (/ssl_protocols|ssl_ecdh_curve|Caddyfile|tls\s+\{/i.test(txt) || /reverse_proxy/i.test(txt)) {
+        const hasPqc = /MLKEM|X25519MLKEM768|Kyber/i.test(txt);
+        findings.push({
+          obj: 'Reverse Proxy',
+          alg: hasPqc ? 'Hybrid PQC' : 'Classical TLS 1.2/1.3',
+          lvl: hasPqc ? 'ok' : 'warn',
+          status: hasPqc ? 'PQC READY' : 'NEEDS HYBRID KEX',
+          rec: hasPqc ? 'Гибридный обмен ключами уже настроен.' : 'Обновите OpenSSL >= 3.5 / Go >= 1.24 (Caddy 2.9+) и включите X25519MLKEM768.'
+        });
+      }
+      if (!findings.length) findings.push({ obj: 'Input', alg: '—', lvl: 'warn', status: 'NO CRYPTO FOUND', rec: 'Вставьте PEM-блок, ssh-ключ или фрагмент nginx.conf / Caddyfile.' });
+
+      $('rows').innerHTML = findings.map(f => `<tr><td>${f.obj}</td><td>${f.alg}</td><td><span class="pill ${f.lvl}">${f.status}</span></td><td>${f.rec}</td></tr>`).join('');
+      $('patch-out').textContent = [
+        "# Nginx (OpenSSL 3.5+):",
+        "ssl_protocols TLSv1.3;",
+        "ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;",
+        "",
+        "# OpenSSH 9.9+ (sshd_config):",
+        "KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256",
+        "",
+        "# Caddy 2.9+ (Go 1.24+): X25519MLKEM768 включён по умолчанию для TLS 1.3!"
+      ].join('\n');
+    }
+
+    $('btn-demo').onclick = () => {
+      $('in-text').value = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoKeyForPQCAudit user@deb13",
+        "server {",
+        "  listen 443 ssl http2;",
+        "  ssl_protocols TLSv1.2 TLSv1.3;",
+        "  ssl_ecdh_curve prime256v1;",
+        "}"
+      ].join('\n');
+      audit($('in-text').value);
+    };
+    $('btn-scan').onclick = () => audit($('in-text').value);
+    $('btn-open').onclick = () => $('file-in').click();
+    $('file-in').onchange = async e => { if (e.target.files[0]) { $('in-text').value = await e.target.files[0].text(); audit($('in-text').value); } };
+    $('btn-theme').onclick = () => document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+    $('btn-fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NETFILTER // Packet Path Blueprint — nftables &amp; iptables Simulator</title>
+  <style>
+    :root {
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius: 8px;
+      --radius-sm: 5px;
+      --transition: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    /* Theme 1: Dark (Blueprint Slate) */
+    html[data-theme="dark"] {
+      --bg: #0b1220;
+      --bg-elev: #101a2e;
+      --bg-panel: rgba(16, 26, 46, 0.86);
+      --bg-input: #080e1a;
+      --grid-minor: rgba(56, 189, 248, 0.055);
+      --grid-major: rgba(56, 189, 248, 0.12);
+      --border: rgba(125, 211, 252, 0.2);
+      --border-strong: rgba(125, 211, 252, 0.42);
+      --ink: #e2ecf8;
+      --ink-muted: #8aa0bd;
+      --ink-dim: #5d7391;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.15);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.15);
+      --err: #fb7185;
+      --err-soft: rgba(251, 113, 133, 0.16);
+      --tick: rgba(56, 189, 248, 0.5);
+      --shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
+    }
+
+    /* Theme 2: Black (OLED Pitch Black) */
+    html[data-theme="black"] {
+      --bg: #000000;
+      --bg-elev: #07090d;
+      --bg-panel: rgba(8, 10, 14, 0.92);
+      --bg-input: #030406;
+      --grid-minor: rgba(255, 255, 255, 0.045);
+      --grid-major: rgba(255, 255, 255, 0.095);
+      --border: rgba(255, 255, 255, 0.16);
+      --border-strong: rgba(255, 255, 255, 0.36);
+      --ink: #f4f6fa;
+      --ink-muted: #98a2b3;
+      --ink-dim: #667085;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --ok: #4ade80;
+      --ok-soft: rgba(74, 222, 128, 0.14);
+      --warn: #facc15;
+      --warn-soft: rgba(250, 204, 21, 0.14);
+      --err: #f87171;
+      --err-soft: rgba(248, 113, 113, 0.15);
+      --tick: rgba(255, 255, 255, 0.4);
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Theme 3: Light (Technical Paper) */
+    html[data-theme="light"] {
+      --bg: #f4f7fb;
+      --bg-elev: #ffffff;
+      --bg-panel: rgba(255, 255, 255, 0.92);
+      --bg-input: #f8fafd;
+      --grid-minor: rgba(30, 64, 175, 0.045);
+      --grid-major: rgba(30, 64, 175, 0.1);
+      --border: rgba(30, 58, 138, 0.16);
+      --border-strong: rgba(30, 58, 138, 0.36);
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --ink-dim: #64748b;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.11);
+      --ok: #059669;
+      --ok-soft: rgba(5, 150, 105, 0.12);
+      --warn: #d97706;
+      --warn-soft: rgba(217, 119, 6, 0.12);
+      --err: #e11d48;
+      --err-soft: rgba(225, 29, 72, 0.11);
+      --tick: rgba(2, 132, 199, 0.45);
+      --shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px);
+      background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+      line-height: 1.45;
+      font-size: 13.5px;
+    }
+
+    .app-shell {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 16px 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Blueprint Panel with corner ticks */
+    .bp-panel {
+      position: relative;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+    }
+    .bp-panel::before,
+    .bp-panel::after {
+      content: "";
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      pointer-events: none;
+      border-color: var(--tick);
+      border-style: solid;
+    }
+    .bp-panel::before {
+      top: -1px;
+      left: -1px;
+      border-width: 1.5px 0 0 1.5px;
+      border-top-left-radius: var(--radius);
+    }
+    .bp-panel::after {
+      bottom: -1px;
+      right: -1px;
+      border-width: 0 1.5px 1.5px 0;
+      border-bottom-right-radius: var(--radius);
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      display: grid;
+      place-items: center;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .brand-title {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+    .pill-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+
+    .theme-switch {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      padding: 2px;
+      gap: 2px;
+    }
+    .theme-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .theme-btn:hover { color: var(--ink); }
+    .theme-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--border-strong);
+      padding: 3px 8px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: all var(--transition);
+      white-space: nowrap;
+    }
+    .btn:hover {
+      border-color: var(--border-strong);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .btn-primary {
+      background: var(--accent-soft);
+      border-color: var(--border-strong);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .btn-primary:hover {
+      background: var(--accent);
+      color: #06101d;
+    }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 430px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .panel-title {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .panel-title span.coord {
+      color: var(--accent);
+      opacity: 0.85;
+    }
+    .panel-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Form Controls */
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .preset-chip {
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .preset-chip:hover,
+    .preset-chip.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    textarea.ruleset-input {
+      width: 100%;
+      min-height: 250px;
+      resize: vertical;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      outline: none;
+      transition: border-color var(--transition);
+    }
+    textarea.ruleset-input:focus {
+      border-color: var(--accent);
+    }
+
+    .packet-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field label {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      outline: none;
+    }
+    .field input:focus,
+    .field select:focus {
+      border-color: var(--accent);
+    }
+
+    /* Right Workspace */
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Verdict Banner */
+    .verdict-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+    }
+    .verdict-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+    }
+    .verdict-ACCEPT { background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok); }
+    .verdict-DROP, .verdict-REJECT { background: var(--err-soft); color: var(--err); border: 1px solid var(--err); }
+    .verdict-INFO { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
+
+    .verdict-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+    .verdict-meta strong { color: var(--ink); }
+
+    /* SVG Blueprint Canvas */
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      padding: 12px;
+    }
+    svg.blueprint-svg {
+      width: 100%;
+      min-width: 720px;
+      height: auto;
+      display: block;
+    }
+    .hook-box {
+      fill: var(--bg-input);
+      stroke: var(--border);
+      stroke-width: 1.2;
+      transition: all var(--transition);
+      cursor: pointer;
+    }
+    .hook-box.visited {
+      stroke: var(--accent);
+      fill: var(--accent-soft);
+    }
+    .hook-box.decided-accept {
+      stroke: var(--ok);
+      fill: var(--ok-soft);
+    }
+    .hook-box.decided-drop {
+      stroke: var(--err);
+      fill: var(--err-soft);
+    }
+    .hook-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      fill: var(--ink);
+      pointer-events: none;
+    }
+    .hook-sub {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      fill: var(--ink-muted);
+      pointer-events: none;
+    }
+    .wire {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 1.4;
+      stroke-dasharray: 4 3;
+    }
+    .wire.active {
+      stroke: var(--accent);
+      stroke-width: 2.2;
+      stroke-dasharray: none;
+    }
+    .wire.drop-stop {
+      stroke: var(--err);
+      stroke-width: 2.2;
+      stroke-dasharray: none;
+    }
+
+    /* Tabs for Trace / Audit / Rules */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px 0;
+    }
+    .tab-btn {
+      border: 1px solid transparent;
+      border-bottom: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .tab-btn:hover { color: var(--ink); }
+    .tab-btn.active {
+      background: var(--bg-input);
+      color: var(--accent);
+      border-color: var(--border);
+    }
+    .tab-badge {
+      display: inline-block;
+      margin-left: 5px;
+      padding: 1px 5px;
+      border-radius: 999px;
+      font-size: 10px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .tab-badge.warn { background: var(--warn-soft); color: var(--warn); }
+
+    .trace-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    .trace-step {
+      display: grid;
+      grid-template-columns: 36px 130px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+    .trace-step.hit-accept { border-color: var(--ok); background: var(--ok-soft); }
+    .trace-step.hit-drop { border-color: var(--err); background: var(--err-soft); }
+    .trace-step.hit-nat { border-color: var(--warn); background: var(--warn-soft); }
+    .step-idx { color: var(--ink-dim); text-align: center; }
+    .step-hook { color: var(--accent); font-weight: 600; }
+    .step-rule { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .step-res { font-weight: 700; }
+
+    .audit-card {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .audit-card.warn { border-left: 3px solid var(--warn); }
+    .audit-card.err { border-left: 3px solid var(--err); }
+    .audit-card.ok { border-left: 3px solid var(--ok); }
+    .audit-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .audit-desc {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+    .audit-code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink);
+      background: var(--bg-elev);
+      padding: 4px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      overflow-x: auto;
+    }
+
+    .step-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .hint {
+      font-size: 11.5px;
+      color: var(--ink-dim);
+    }
+
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .topbar-controls, .preset-row, .step-controls, #btn-import-json { display: none !important; }
+      .bp-panel { box-shadow: none !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Blueprint Header -->
+    <header class="bp-panel topbar">
+      <div class="brand">
+        <div class="brand-mark">NF</div>
+        <div>
+          <div class="brand-title">
+            NETFILTER // PACKET PATH BLUEPRINT
+            <span class="pill"><span class="pill-dot"></span>100% OFFLINE • FILE:// READY</span>
+          </div>
+          <div class="brand-sub">Симулятор прохождения пакета и аудит теневых правил для <code>nft list ruleset</code> и <code>iptables-save</code></div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="theme-switch" role="group" aria-label="Тема оформления">
+          <button class="theme-btn" data-theme-val="black">Black</button>
+          <button class="theme-btn active" data-theme-val="dark">Dark</button>
+          <button class="theme-btn" data-theme-val="light">Light</button>
+        </div>
+        <button class="btn" id="btn-export-json" title="Экспортировать текущие правила и пакет в JSON">Export JSON</button>
+        <button class="btn" id="btn-import-json" title="Импортировать сохранённое состояние JSON">Import JSON</button>
+        <input type="file" id="file-import" accept=".json" hidden />
+        <button class="btn" id="btn-copy-report" title="Скопировать текстовый отчёт трассировки">Copy Trace</button>
+      </div>
+    </header>
+
+    <div class="main-grid">
+      <!-- Left Column: Ruleset & Packet Builder -->
+      <section class="bp-panel">
+        <div class="panel-head">
+          <div class="panel-title"><span class="coord">[01]</span> Конфигурация правил &amp; Пакет</div>
+          <span class="pill" id="syntax-pill">AUTO-DETECT</span>
+        </div>
+        <div class="panel-body">
+          <div>
+            <div class="field" style="margin-bottom: 6px;"><label>Demo-сценарии (в 1 клик)</label></div>
+            <div class="preset-row" id="preset-row">
+              <button class="preset-chip active" data-preset="router-nat">1. Router + NAT + WireGuard (nft)</button>
+              <button class="preset-chip" data-preset="shadow-trap">2. Shadow Rule Trap (iptables)</button>
+              <button class="preset-chip" data-preset="broken-dnat">3. Broken Port-Forward (nft)</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="ruleset-input">Вставь вывод <code>nft list ruleset</code> или <code>iptables-save</code></label>
+            <textarea id="ruleset-input" class="ruleset-input" spellcheck="false"></textarea>
+          </div>
+
+          <div class="panel-title" style="margin-top: 2px;"><span class="coord">[02]</span> Параметры тестового пакета</div>
+          <div class="packet-grid">
+            <div class="field">
+              <label for="pkt-src">Source IP</label>
+              <input id="pkt-src" type="text" value="192.168.10.42" />
+            </div>
+            <div class="field">
+              <label for="pkt-dst">Destination IP</label>
+              <input id="pkt-dst" type="text" value="1.1.1.1" />
+            </div>
+            <div class="field">
+              <label for="pkt-sport">Src Port</label>
+              <input id="pkt-sport" type="number" min="0" max="65535" value="51422" />
+            </div>
+            <div class="field">
+              <label for="pkt-dport">Dst Port</label>
+              <input id="pkt-dport" type="number" min="0" max="65535" value="443" />
+            </div>
+            <div class="field">
+              <label for="pkt-proto">Protocol</label>
+              <select id="pkt-proto">
+                <option value="tcp">TCP</option>
+                <option value="udp">UDP</option>
+                <option value="icmp">ICMP</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="pkt-ct">Conntrack State</label>
+              <select id="pkt-ct">
+                <option value="new">NEW</option>
+                <option value="established,related">ESTABLISHED,RELATED</option>
+                <option value="invalid">INVALID</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="pkt-in">In Interface (iif)</label>
+              <input id="pkt-in" type="text" value="eth1" />
+            </div>
+            <div class="field">
+              <label for="pkt-out">Out Interface (oif)</label>
+              <input id="pkt-out" type="text" value="eth0" />
+            </div>
+            <div class="field" style="grid-column: span 2;">
+              <label for="pkt-dir">Направление маршрутизации</label>
+              <select id="pkt-dir">
+                <option value="forward">FORWARD (транзитный трафик через хост/роутер)</option>
+                <option value="input">INPUT (входящий пакет на сам хост)</option>
+                <option value="output">OUTPUT (исходящий пакет с самого хоста)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="step-controls">
+            <button class="btn btn-primary" id="btn-trace">▶ Trace Packet</button>
+            <button class="btn" id="btn-step">Step-by-Step</button>
+            <button class="btn" id="btn-reset-step">Reset</button>
+          </div>
+          <div class="hint">Локальные подсети и адреса роутера автоматически сохраняются в <code>localStorage</code>.</div>
+        </div>
+      </section>
+
+      <!-- Right Column: Blueprint Diagram + Trace & Shadow Audit -->
+      <div class="right-col">
+        <!-- Verdict Summary -->
+        <section class="bp-panel verdict-bar">
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <span class="verdict-badge verdict-INFO" id="verdict-badge">READY</span>
+            <span id="verdict-reason" style="font-size:13px; color:var(--ink-muted);">Нажмите Trace Packet для симуляции</span>
+          </div>
+          <div class="verdict-meta" id="verdict-meta">
+            <span>NAT: <strong id="meta-nat">none</strong></span>
+            <span>Rules: <strong id="meta-rules">0</strong></span>
+            <span>Shadowed: <strong id="meta-shadow">0</strong></span>
+          </div>
+        </section>
+
+        <!-- Interactive SVG Netfilter Blueprint -->
+        <section class="bp-panel">
+          <div class="panel-head">
+            <div class="panel-title"><span class="coord">[03]</span> Схема Netfilter Hooks (Blueprint)</div>
+            <span class="pill" id="step-counter">STEP 0 / 0</span>
+          </div>
+          <div class="svg-wrap">
+            <svg class="blueprint-svg" viewBox="0 0 920 280" id="nf-svg" aria-label="Схема Netfilter">
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
+                </marker>
+              </defs>
+
+              <!-- Connection Wires -->
+              <path id="w-rx-pre" class="wire" d="M 85 140 L 130 140" />
+              <path id="w-pre-rt" class="wire" d="M 250 140 L 295 140" />
+              <path id="w-rt-in" class="wire" d="M 355 112 L 355 58 L 430 58" />
+              <path id="w-in-loc" class="wire" d="M 555 58 L 620 58" />
+              <path id="w-rt-fwd" class="wire" d="M 415 140 L 465 140" />
+              <path id="w-fwd-post" class="wire" d="M 595 140 L 675 140" />
+              <path id="w-loc-out" class="wire" d="M 675 82 L 675 215 L 555 215" />
+              <path id="w-out-post" class="wire" d="M 555 215 L 735 215 L 735 168" />
+              <path id="w-post-tx" class="wire" d="M 795 140 L 840 140" />
+
+              <!-- Nodes -->
+              <g>
+                <rect id="n-rx" class="hook-box" x="15" y="116" width="70" height="48" rx="6" />
+                <text class="hook-label" x="50" y="138" text-anchor="middle">NIC RX</text>
+                <text class="hook-sub" x="50" y="153" text-anchor="middle" id="lbl-iif">eth1</text>
+              </g>
+
+              <g>
+                <rect id="n-prerouting" class="hook-box" x="130" y="112" width="120" height="56" rx="6" />
+                <text class="hook-label" x="190" y="135" text-anchor="middle">PREROUTING</text>
+                <text class="hook-sub" x="190" y="152" text-anchor="middle">DNAT / raw</text>
+              </g>
+
+              <g>
+                <rect id="n-routing" class="hook-box" x="295" y="112" width="120" height="56" rx="6" />
+                <text class="hook-label" x="355" y="135" text-anchor="middle">ROUTING</text>
+                <text class="hook-sub" x="355" y="152" text-anchor="middle">Decision</text>
+              </g>
+
+              <g>
+                <rect id="n-input" class="hook-box" x="430" y="30" width="125" height="56" rx="6" />
+                <text class="hook-label" x="492" y="53" text-anchor="middle">INPUT</text>
+                <text class="hook-sub" x="492" y="70" text-anchor="middle">Host Filter</text>
+              </g>
+
+              <g>
+                <rect id="n-local" class="hook-box" x="620" y="34" width="110" height="48" rx="6" />
+                <text class="hook-label" x="675" y="56" text-anchor="middle">LOCAL PROC</text>
+                <text class="hook-sub" x="675" y="71" text-anchor="middle">Socket</text>
+              </g>
+
+              <g>
+                <rect id="n-forward" class="hook-box" x="465" y="112" width="130" height="56" rx="6" />
+                <text class="hook-label" x="530" y="135" text-anchor="middle">FORWARD</text>
+                <text class="hook-sub" x="530" y="152" text-anchor="middle">Transit Filter</text>
+              </g>
+
+              <g>
+                <rect id="n-output" class="hook-box" x="430" y="188" width="125" height="56" rx="6" />
+                <text class="hook-label" x="492" y="211" text-anchor="middle">OUTPUT</text>
+                <text class="hook-sub" x="492" y="228" text-anchor="middle">Local Out</text>
+              </g>
+
+              <g>
+                <rect id="n-postrouting" class="hook-box" x="675" y="112" width="120" height="56" rx="6" />
+                <text class="hook-label" x="735" y="135" text-anchor="middle">POSTROUTING</text>
+                <text class="hook-sub" x="735" y="152" text-anchor="middle">SNAT / Masq</text>
+              </g>
+
+              <g>
+                <rect id="n-tx" class="hook-box" x="840" y="116" width="66" height="48" rx="6" />
+                <text class="hook-label" x="873" y="138" text-anchor="middle">NIC TX</text>
+                <text class="hook-sub" x="873" y="153" text-anchor="middle" id="lbl-oif">eth0</text>
+              </g>
+            </svg>
+          </div>
+        </section>
+
+        <!-- Detailed Trace & Shadow Audit Tabs -->
+        <section class="bp-panel">
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="trace">Трассировка правил <span class="tab-badge" id="badge-trace">0</span></button>
+            <button class="tab-btn" data-tab="audit">Аудит теневых правил <span class="tab-badge warn" id="badge-audit">0</span></button>
+            <button class="tab-btn" data-tab="parsed">Разобранные цепочки <span class="tab-badge" id="badge-parsed">0</span></button>
+          </div>
+          <div class="panel-body">
+            <div id="tab-trace" class="trace-list"></div>
+            <div id="tab-audit" class="trace-list" style="display:none;"></div>
+            <div id="tab-parsed" class="trace-list" style="display:none;"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "nf_blueprint_state_v1";
+
+      const PRESETS = {
+        "router-nat": {
+          packet: { src: "192.168.10.42", dst: "1.1.1.1", sport: 51422, dport: 443, proto: "tcp", ct: "new", iif: "eth1", oif: "eth0", dir: "forward" },
+          rules: `table inet filter {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    ct state established,related accept
+    iif "lo" accept
+    udp dport 51820 accept comment "WireGuard"
+    tcp dport 22 ip saddr 192.168.10.0/24 accept
+  }
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+    ct state invalid drop
+    ct state established,related accept
+    iif "eth1" oif "eth0" tcp dport { 80, 443 } accept
+    iif "wg0" oif "eth1" accept
+  }
+}
+table ip nat {
+  chain postrouting {
+    type nat hook postrouting priority srcnat; policy accept;
+    oif "eth0" ip saddr 192.168.10.0/24 masquerade
+  }
+}`
+        },
+        "shadow-trap": {
+          packet: { src: "203.0.113.55", dst: "10.0.0.5", sport: 43210, dport: 22, proto: "tcp", ct: "new", iif: "eth0", oif: "", dir: "input" },
+          rules: `*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A INPUT -i lo -j ACCEPT
+-A INPUT -p tcp --dport 22 -j DROP
+-A INPUT -s 203.0.113.0/24 -p tcp --dport 22 -j ACCEPT
+-A INPUT -p tcp --dport 443 -j ACCEPT
+COMMIT`
+        },
+        "broken-dnat": {
+          packet: { src: "198.51.100.12", dst: "192.168.1.50", sport: 55110, dport: 8443, proto: "tcp", ct: "new", iif: "eth0", oif: "eth1", dir: "forward" },
+          rules: `table ip nat {
+  chain prerouting {
+    type nat hook prerouting priority dstnat; policy accept;
+    iif "eth0" tcp dport 8443 dnat to 192.168.1.50:443
+  }
+}
+table inet filter {
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+    ct state established,related accept
+    iif "eth0" oif "eth1" ip daddr 192.168.1.50 tcp dport 8443 accept
+  }
+}`
+        }
+      };
+
+      // DOM elements
+      const elRules = document.getElementById("ruleset-input");
+      const elSyntaxPill = document.getElementById("syntax-pill");
+      const elVerdictBadge = document.getElementById("verdict-badge");
+      const elVerdictReason = document.getElementById("verdict-reason");
+      const elMetaNat = document.getElementById("meta-nat");
+      const elMetaRules = document.getElementById("meta-rules");
+      const elMetaShadow = document.getElementById("meta-shadow");
+      const elStepCounter = document.getElementById("step-counter");
+      const elTabTrace = document.getElementById("tab-trace");
+      const elTabAudit = document.getElementById("tab-audit");
+      const elTabParsed = document.getElementById("tab-parsed");
+
+      let currentTrace = [];
+      let currentStepIndex = -1;
+      let parsedChains = [];
+      let detectedFormat = "nftables";
+
+      // Theme Switcher
+      function applyTheme(theme) {
+        const valid = ["black", "dark", "light"].includes(theme) ? theme : "dark";
+        document.documentElement.setAttribute("data-theme", valid);
+        document.querySelectorAll(".theme-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.themeVal === valid);
+        });
+        saveState();
+      }
+      document.querySelectorAll(".theme-btn").forEach((b) => {
+        b.addEventListener("click", () => applyTheme(b.dataset.themeVal));
+      });
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach((t) => t.classList.remove("active"));
+          btn.classList.add("active");
+          const target = btn.dataset.tab;
+          elTabTrace.style.display = target === "trace" ? "flex" : "none";
+          elTabAudit.style.display = target === "audit" ? "flex" : "none";
+          elTabParsed.style.display = target === "parsed" ? "flex" : "none";
+        });
+      });
+
+      // IP / CIDR helpers
+      function ipToInt(ip) {
+        const parts = String(ip || "").trim().split(".");
+        if (parts.length !== 4) return null;
+        let num = 0;
+        for (const p of parts) {
+          const n = Number(p);
+          if (!Number.isInteger(n) || n < 0 || n > 255) return null;
+          num = (num << 8) | n;
+        }
+        return num >>> 0;
+      }
+
+      function cidrMatch(ipStr, cidrStr) {
+        if (!cidrStr) return true;
+        const ip = ipToInt(ipStr);
+        if (ip === null) return false;
+        const [netStr, prefixStr] = cidrStr.split("/");
+        const net = ipToInt(netStr);
+        if (net === null) return false;
+        const prefix = prefixStr === undefined ? 32 : Number(prefixStr);
+        if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32) return false;
+        const mask = prefix === 0 ? 0 : (~0 << (32 - prefix)) >>> 0;
+        return (ip & mask) === (net & mask);
+      }
+
+      function cidrContains(outerCidr, innerCidr) {
+        if (!outerCidr) return true;
+        if (!innerCidr) return false;
+        const [oIp, oPrefRaw] = outerCidr.split("/");
+        const [iIp, iPrefRaw] = innerCidr.split("/");
+        const oPref = oPrefRaw === undefined ? 32 : Number(oPrefRaw);
+        const iPref = iPrefRaw === undefined ? 32 : Number(iPrefRaw);
+        if (oPref > iPref) return false;
+        return cidrMatch(iIp, outerCidr);
+      }
+
+      // Parser: supports both iptables-save and nft list ruleset
+      function parseRuleset(text) {
+        const trimmed = text.trim();
+        const isIptables = /^\s*(\*filter|\*nat|\*mangle|:[A-Z]+|-A\s+)/m.test(trimmed);
+        detectedFormat = isIptables ? "iptables-save" : "nftables";
+        elSyntaxPill.textContent = detectedFormat.toUpperCase();
+
+        const chains = [];
+        if (isIptables) {
+          let currentTable = "filter";
+          const chainMap = {};
+          for (const rawLine of trimmed.split(/\r?\n/)) {
+            const line = rawLine.trim();
+            if (!line || line.startsWith("#") || line === "COMMIT") continue;
+            if (line.startsWith("*")) {
+              currentTable = line.slice(1).trim();
+              continue;
+            }
+            const policyMatch = line.match(/^:(\S+)\s+(ACCEPT|DROP|RETURN|-)/i);
+            if (policyMatch) {
+              const name = policyMatch[1].toLowerCase();
+              const policy = policyMatch[2].toUpperCase() === "-" ? "ACCEPT" : policyMatch[2].toUpperCase();
+              const hook = ["input", "forward", "output", "prerouting", "postrouting"].includes(name) ? name : name;
+              const key = currentTable + ":" + name;
+              chainMap[key] = { table: currentTable, name, hook, policy, rules: [] };
+              chains.push(chainMap[key]);
+              continue;
+            }
+            if (line.startsWith("-A ")) {
+              const parts = line.split(/\s+/);
+              const chName = parts[1].toLowerCase();
+              const key = currentTable + ":" + chName;
+              if (!chainMap[key]) {
+                chainMap[key] = { table: currentTable, name: chName, hook: chName, policy: "ACCEPT", rules: [] };
+                chains.push(chainMap[key]);
+              }
+              chainMap[key].rules.push(parseIptablesRule(line));
+            }
+          }
+        } else {
+          let curTable = "inet filter";
+          let curChain = null;
+          let depth = 0;
+          for (const rawLine of trimmed.split(/\r?\n/)) {
+            const line = rawLine.trim();
+            if (!line || line.startsWith("#")) continue;
+            const tblMatch = line.match(/^table\s+(.+?)\s*\{/);
+            if (tblMatch) {
+              curTable = tblMatch[1].trim();
+              depth++;
+              continue;
+            }
+            const chMatch = line.match(/^chain\s+(\S+)\s*\{/);
+            if (chMatch) {
+              curChain = { table: curTable, name: chMatch[1].toLowerCase(), hook: chMatch[1].toLowerCase(), policy: "ACCEPT", rules: [] };
+              chains.push(curChain);
+              depth++;
+              continue;
+            }
+            if (line === "}") {
+              depth = Math.max(0, depth - 1);
+              if (depth <= 1) curChain = null;
+              continue;
+            }
+            if (curChain) {
+              const hookMatch = line.match(/hook\s+(prerouting|input|forward|output|postrouting)/i);
+              if (hookMatch) curChain.hook = hookMatch[1].toLowerCase();
+              const polMatch = line.match(/policy\s+(accept|drop)/i);
+              if (polMatch) curChain.policy = polMatch[1].toUpperCase();
+              if (!line.startsWith("type ")) {
+                curChain.rules.push(parseNftRule(line));
+              }
+            }
+          }
+        }
+        return chains;
+      }
+
+      function parseIptablesRule(line) {
+        const rule = { raw: line, iif: null, oif: null, proto: null, saddr: null, daddr: null, sport: null, dport: null, ct: null, verdict: "CONTINUE", natTarget: null };
+        const mIif = line.match(/-i\s+(\S+)/); if (mIif) rule.iif = mIif[1];
+        const mOif = line.match(/-o\s+(\S+)/); if (mOif) rule.oif = mOif[1];
+        const mProto = line.match(/(?:-p|--protocol)\s+(\S+)/); if (mProto) rule.proto = mProto[1].toLowerCase();
+        const mSrc = line.match(/(?:-s|--source)\s+(\S+)/); if (mSrc) rule.saddr = mSrc[1];
+        const mDst = line.match(/(?:-d|--destination)\s+(\S+)/); if (mDst) rule.daddr = mDst[1];
+        const mSport = line.match(/--sport\s+(\d+)/); if (mSport) rule.sport = [Number(mSport[1])];
+        const mDport = line.match(/--dport\s+(\d+)/); if (mDport) rule.dport = [Number(mDport[1])];
+        const mCt = line.match(/--ctstate\s+(\S+)/); if (mCt) rule.ct = mCt[1].toLowerCase().split(",");
+        const mVerdict = line.match(/-j\s+(\S+)/);
+        if (mVerdict) rule.verdict = mVerdict[1].toUpperCase();
+        const mTo = line.match(/--to-destination\s+(\S+)/);
+        if (mTo) rule.natTarget = mTo[1];
+        return rule;
+      }
+
+      function parseNftRule(line) {
+        const rule = { raw: line, iif: null, oif: null, proto: null, saddr: null, daddr: null, sport: null, dport: null, ct: null, verdict: "CONTINUE", natTarget: null };
+        const mIif = line.match(/iif(?:name)?\s+"?([^"\s]+)"?/); if (mIif) rule.iif = mIif[1];
+        const mOif = line.match(/oif(?:name)?\s+"?([^"\s]+)"?/); if (mOif) rule.oif = mOif[1];
+        const mSaddr = line.match(/ip\s+saddr\s+(\S+)/); if (mSaddr) rule.saddr = mSaddr[1];
+        const mDaddr = line.match(/ip\s+daddr\s+(\S+)/); if (mDaddr) rule.daddr = mDaddr[1];
+        const mCt = line.match(/ct\s+state\s+(?:\{([^}]+)\}|([a-z,]+))/i);
+        if (mCt) rule.ct = (mCt[1] || mCt[2]).split(",").map((s) => s.trim().toLowerCase());
+        const mProtoDport = line.match(/\b(tcp|udp)\s+dport\s+(?:\{([^}]+)\}|(\d+))/i);
+        if (mProtoDport) {
+          rule.proto = mProtoDport[1].toLowerCase();
+          const list = mProtoDport[2] || mProtoDport[3];
+          rule.dport = list.split(",").map((n) => Number(n.trim())).filter((n) => !Number.isNaN(n));
+        } else if (/\btcp\b/i.test(line)) rule.proto = "tcp";
+        else if (/\budp\b/i.test(line)) rule.proto = "udp";
+        else if (/\bicmp\b/i.test(line)) rule.proto = "icmp";
+
+        const mDnat = line.match(/dnat\s+to\s+(\S+)/i);
+        if (mDnat) { rule.verdict = "DNAT"; rule.natTarget = mDnat[1]; }
+        else if (/\bmasquerade\b/i.test(line)) rule.verdict = "MASQUERADE";
+        else if (/\bsnat\b/i.test(line)) rule.verdict = "SNAT";
+        else if (/\baccept\b/i.test(line)) rule.verdict = "ACCEPT";
+        else if (/\bdrop\b/i.test(line)) rule.verdict = "DROP";
+        else if (/\breject\b/i.test(line)) rule.verdict = "REJECT";
+        return rule;
+      }
+
+      function ruleMatches(rule, pkt) {
+        if (rule.iif && rule.iif !== pkt.iif) return false;
+        if (rule.oif && rule.oif !== pkt.oif) return false;
+        if (rule.proto && rule.proto !== pkt.proto) return false;
+        if (rule.saddr && !cidrMatch(pkt.src, rule.saddr)) return false;
+        if (rule.daddr && !cidrMatch(pkt.dst, rule.daddr)) return false;
+        if (rule.sport && !rule.sport.includes(Number(pkt.sport))) return false;
+        if (rule.dport && !rule.dport.includes(Number(pkt.dport))) return false;
+        if (rule.ct) {
+          const pktCts = pkt.ct.split(",").map((s) => s.trim().toLowerCase());
+          const hasAny = rule.ct.some((c) => pktCts.includes(c));
+          if (!hasAny) return false;
+        }
+        return true;
+      }
+
+      // Shadowed Rule Audit
+      function auditRules(chains) {
+        const findings = [];
+        for (const ch of chains) {
+          for (let i = 0; i < ch.rules.length; i++) {
+            const later = ch.rules[i];
+            for (let j = 0; j < i; j++) {
+              const earlier = ch.rules[j];
+              if (!["ACCEPT", "DROP", "REJECT"].includes(earlier.verdict)) continue;
+              const iifCover = !earlier.iif || earlier.iif === later.iif;
+              const oifCover = !earlier.oif || earlier.oif === later.oif;
+              const protoCover = !earlier.proto || earlier.proto === later.proto;
+              const srcCover = cidrContains(earlier.saddr, later.saddr);
+              const dstCover = cidrContains(earlier.daddr, later.daddr);
+              const dportCover = !earlier.dport || (later.dport && later.dport.every((p) => earlier.dport.includes(p)));
+              const ctCover = !earlier.ct || (later.ct && later.ct.every((c) => earlier.ct.includes(c)));
+              if (iifCover && oifCover && protoCover && srcCover && dstCover && dportCover && ctCover) {
+                findings.push({
+                  level: "err",
+                  title: `Теневое правило в цепочке ${ch.table} :: ${ch.name}`,
+                  desc: `Правило #${i + 1} никогда не сработает — его полностью перекрывает более раннее правило #${j + 1} (${earlier.verdict}).`,
+                  code: `Перекрыто: ${earlier.raw}\nТеневое:   ${later.raw}`
+                });
+                break;
+              }
+            }
+          }
+          if (ch.policy === "ACCEPT" && ch.rules.length > 0 && (ch.hook === "input" || ch.hook === "forward")) {
+            findings.push({
+              level: "warn",
+              title: `Открытая политика по умолчанию в ${ch.table} :: ${ch.name}`,
+              desc: `Policy стоит в ACCEPT — любой трафик, не попавший под явный DROP, пройдёт дальше.`,
+              code: `chain ${ch.name} { policy ${ch.policy}; }`
+            });
+          }
+        }
+        if (findings.length === 0) {
+          findings.push({
+            level: "ok",
+            title: "Конфликтов и теневых правил не обнаружено",
+            desc: "Все правила достижимы, политики фильтрации согласованы.",
+            code: `${chains.length} chains audited cleanly`
+          });
+        }
+        return findings;
+      }
+
+      // Packet Simulation
+      function getPacketFromUI() {
+        return {
+          src: document.getElementById("pkt-src").value.trim(),
+          dst: document.getElementById("pkt-dst").value.trim(),
+          sport: Number(document.getElementById("pkt-sport").value) || 0,
+          dport: Number(document.getElementById("pkt-dport").value) || 0,
+          proto: document.getElementById("pkt-proto").value,
+          ct: document.getElementById("pkt-ct").value,
+          iif: document.getElementById("pkt-in").value.trim(),
+          oif: document.getElementById("pkt-out").value.trim(),
+          dir: document.getElementById("pkt-dir").value
+        };
+      }
+
+      function runSimulation() {
+        const pkt = getPacketFromUI();
+        document.getElementById("lbl-iif").textContent = pkt.iif || "*";
+        document.getElementById("lbl-oif").textContent = pkt.oif || "*";
+
+        parsedChains = parseRuleset(elRules.value);
+        const totalRules = parsedChains.reduce((acc, c) => acc + c.rules.length, 0);
+        const audit = auditRules(parsedChains);
+        const shadowCount = audit.filter((a) => a.level === "err").length;
+
+        elMetaRules.textContent = totalRules;
+        elMetaShadow.textContent = shadowCount;
+        document.getElementById("badge-audit").textContent = audit.filter((a) => a.level !== "ok").length;
+        document.getElementById("badge-parsed").textContent = parsedChains.length;
+
+        const hookSequence = pkt.dir === "input"
+          ? ["prerouting", "input"]
+          : pkt.dir === "output"
+            ? ["output", "postrouting"]
+            : ["prerouting", "forward", "postrouting"];
+
+        const trace = [];
+        let finalVerdict = "ACCEPT";
+        let finalReason = "Пакет успешно прошёл все цепочки";
+        let natActions = [];
+
+        for (const hook of hookSequence) {
+          const matchingChains = parsedChains.filter((c) => c.hook === hook);
+          if (matchingChains.length === 0) {
+            trace.push({ hook, rule: "(нет правил для этого hook)", res: "PASS", hitType: "pass" });
+            continue;
+          }
+          let hookStopped = false;
+          for (const ch of matchingChains) {
+            let chainDecided = false;
+            for (const r of ch.rules) {
+              if (ruleMatches(r, pkt)) {
+                if (r.verdict === "DNAT" && r.natTarget) {
+                  const [newIp, newPort] = r.natTarget.split(":");
+                  if (newIp) pkt.dst = newIp;
+                  if (newPort) pkt.dport = Number(newPort);
+                  natActions.push(`DNAT → ${r.natTarget}`);
+                  trace.push({ hook, rule: r.raw, res: `DNAT ${r.natTarget}`, hitType: "nat" });
+                  chainDecided = true;
+                  break;
+                } else if (r.verdict === "MASQUERADE" || r.verdict === "SNAT") {
+                  natActions.push(r.verdict);
+                  trace.push({ hook, rule: r.raw, res: r.verdict, hitType: "nat" });
+                  chainDecided = true;
+                  break;
+                } else if (r.verdict === "ACCEPT") {
+                  trace.push({ hook, rule: r.raw, res: "ACCEPT", hitType: "accept" });
+                  chainDecided = true;
+                  break;
+                } else if (r.verdict === "DROP" || r.verdict === "REJECT") {
+                  trace.push({ hook, rule: r.raw, res: r.verdict, hitType: "drop" });
+                  finalVerdict = r.verdict;
+                  finalReason = `Остановлен в ${hook.toUpperCase()} правилом: ${r.raw}`;
+                  hookStopped = true;
+                  chainDecided = true;
+                  break;
+                }
+              }
+            }
+            if (hookStopped) break;
+            if (!chainDecided) {
+              if (ch.policy === "DROP") {
+                trace.push({ hook, rule: `Default chain policy (${ch.table} :: ${ch.name})`, res: "DROP (POLICY)", hitType: "drop" });
+                finalVerdict = "DROP";
+                finalReason = `Пакет отброшен политикой по умолчанию (policy DROP) в ${hook.toUpperCase()}`;
+                hookStopped = true;
+                break;
+              } else {
+                trace.push({ hook, rule: `Default chain policy (${ch.table} :: ${ch.name})`, res: "ACCEPT (POLICY)", hitType: "accept" });
+              }
+            }
+          }
+          if (hookStopped) break;
+        }
+
+        currentTrace = trace;
+        currentStepIndex = trace.length - 1;
+        elMetaNat.textContent = natActions.length ? natActions.join(", ") : "none";
+        elVerdictBadge.textContent = finalVerdict;
+        elVerdictBadge.className = `verdict-badge verdict-${finalVerdict}`;
+        elVerdictReason.textContent = finalReason;
+
+        renderAudit(audit);
+        renderParsed(parsedChains);
+        renderTraceAndDiagram(pkt.dir, finalVerdict);
+        saveState();
+      }
+
+      function renderTraceAndDiagram(dir, finalVerdict) {
+        const visibleTrace = currentStepIndex >= 0 ? currentTrace.slice(0, currentStepIndex + 1) : [];
+        elStepCounter.textContent = `STEP ${visibleTrace.length} / ${currentTrace.length}`;
+        document.getElementById("badge-trace").textContent = currentTrace.length;
+
+        elTabTrace.innerHTML = visibleTrace.map((t, i) => {
+          const cls = t.hitType === "accept" ? "hit-accept" : t.hitType === "drop" ? "hit-drop" : t.hitType === "nat" ? "hit-nat" : "";
+          return `<div class="trace-step ${cls}">
+            <span class="step-idx">#${i + 1}</span>
+            <span class="step-hook">${t.hook.toUpperCase()}</span>
+            <span class="step-rule" title="${escapeHtml(t.rule)}">${escapeHtml(t.rule)}</span>
+            <span class="step-res">${escapeHtml(t.res)}</span>
+          </div>`;
+        }).join("") || `<div class="hint">Нажмите Trace Packet или Step-by-Step</div>`;
+
+        // Update SVG classes
+        document.querySelectorAll("#nf-svg .hook-box").forEach((el) => {
+          el.classList.remove("visited", "decided-accept", "decided-drop");
+        });
+        document.querySelectorAll("#nf-svg .wire").forEach((el) => {
+          el.classList.remove("active", "drop-stop");
+        });
+
+        if (visibleTrace.length === 0) return;
+
+        const visitedHooks = new Set(visibleTrace.map((t) => t.hook));
+        const markNode = (id, cls) => document.getElementById(id)?.classList.add(cls);
+        const markWire = (id, cls = "active") => document.getElementById(id)?.classList.add(cls);
+
+        if (dir !== "output") {
+          markNode("n-rx", "visited");
+          markWire("w-rx-pre");
+        } else {
+          markNode("n-local", "visited");
+          markWire("w-loc-out");
+        }
+
+        if (visitedHooks.has("prerouting")) {
+          const last = visibleTrace.filter((t) => t.hook === "prerouting").pop();
+          markNode("n-prerouting", last?.hitType === "drop" ? "decided-drop" : "visited");
+          if (last?.hitType !== "drop") {
+            markWire("w-pre-rt");
+            markNode("n-routing", "visited");
+          }
+        }
+        if (visitedHooks.has("input")) {
+          markWire("w-rt-in");
+          const last = visibleTrace.filter((t) => t.hook === "input").pop();
+          markNode("n-input", last?.hitType === "drop" ? "decided-drop" : "decided-accept");
+          if (last?.hitType !== "drop") {
+            markWire("w-in-loc");
+            markNode("n-local", "decided-accept");
+          }
+        }
+        if (visitedHooks.has("forward")) {
+          markWire("w-rt-fwd");
+          const last = visibleTrace.filter((t) => t.hook === "forward").pop();
+          markNode("n-forward", last?.hitType === "drop" ? "decided-drop" : "visited");
+          if (last?.hitType !== "drop") markWire("w-fwd-post");
+        }
+        if (visitedHooks.has("output")) {
+          const last = visibleTrace.filter((t) => t.hook === "output").pop();
+          markNode("n-output", last?.hitType === "drop" ? "decided-drop" : "visited");
+          if (last?.hitType !== "drop") markWire("w-out-post");
+        }
+        if (visitedHooks.has("postrouting")) {
+          const last = visibleTrace.filter((t) => t.hook === "postrouting").pop();
+          markNode("n-postrouting", last?.hitType === "drop" ? "decided-drop" : "decided-accept");
+          if (last?.hitType !== "drop") {
+            markWire("w-post-tx");
+            markNode("n-tx", "decided-accept");
+          }
+        }
+      }
+
+      function renderAudit(audit) {
+        elTabAudit.innerHTML = audit.map((a) => `
+          <div class="audit-card ${a.level}">
+            <div class="audit-title">${escapeHtml(a.title)}</div>
+            <div class="audit-desc">${escapeHtml(a.desc)}</div>
+            <pre class="audit-code" style="margin:4px 0 0;">${escapeHtml(a.code)}</pre>
+          </div>
+        `).join("");
+      }
+
+      function renderParsed(chains) {
+        elTabParsed.innerHTML = chains.map((c) => `
+          <div class="audit-card">
+            <div class="audit-title">${escapeHtml(c.table)} :: ${escapeHtml(c.name)} <span style="color:var(--accent)">[hook: ${escapeHtml(c.hook)}, policy: ${escapeHtml(c.policy)}]</span></div>
+            <div class="audit-desc">${c.rules.length} правил(а)</div>
+          </div>
+        `).join("") || `<div class="hint">Правила не найдены</div>`;
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      // Presets
+      function loadPreset(key) {
+        const p = PRESETS[key];
+        if (!p) return;
+        document.querySelectorAll(".preset-chip").forEach((c) => c.classList.toggle("active", c.dataset.preset === key));
+        elRules.value = p.rules;
+        document.getElementById("pkt-src").value = p.packet.src;
+        document.getElementById("pkt-dst").value = p.packet.dst;
+        document.getElementById("pkt-sport").value = p.packet.sport;
+        document.getElementById("pkt-dport").value = p.packet.dport;
+        document.getElementById("pkt-proto").value = p.packet.proto;
+        document.getElementById("pkt-ct").value = p.packet.ct;
+        document.getElementById("pkt-in").value = p.packet.iif;
+        document.getElementById("pkt-out").value = p.packet.oif;
+        document.getElementById("pkt-dir").value = p.packet.dir;
+        runSimulation();
+      }
+      document.querySelectorAll(".preset-chip").forEach((c) => {
+        c.addEventListener("click", () => loadPreset(c.dataset.preset));
+      });
+
+      // Step & Trace Buttons
+      document.getElementById("btn-trace").addEventListener("click", runSimulation);
+      document.getElementById("btn-step").addEventListener("click", () => {
+        if (currentTrace.length === 0) runSimulation();
+        if (currentStepIndex < 0) currentStepIndex = 0;
+        else if (currentStepIndex < currentTrace.length - 1) currentStepIndex++;
+        else currentStepIndex = 0;
+        renderTraceAndDiagram(getPacketFromUI().dir, elVerdictBadge.textContent);
+      });
+      document.getElementById("btn-reset-step").addEventListener("click", () => {
+        currentStepIndex = -1;
+        renderTraceAndDiagram(getPacketFromUI().dir, elVerdictBadge.textContent);
+      });
+
+      // Persistence & Export/Import
+      function saveState() {
+        try {
+          const state = {
+            theme: document.documentElement.getAttribute("data-theme"),
+            rules: elRules.value,
+            packet: getPacketFromUI()
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {}
+      }
+
+      function restoreState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return false;
+          const st = JSON.parse(raw);
+          if (st.theme) applyTheme(st.theme);
+          if (st.rules) elRules.value = st.rules;
+          if (st.packet) {
+            document.getElementById("pkt-src").value = st.packet.src || "";
+            document.getElementById("pkt-dst").value = st.packet.dst || "";
+            document.getElementById("pkt-sport").value = st.packet.sport || 0;
+            document.getElementById("pkt-dport").value = st.packet.dport || 0;
+            document.getElementById("pkt-proto").value = st.packet.proto || "tcp";
+            document.getElementById("pkt-ct").value = st.packet.ct || "new";
+            document.getElementById("pkt-in").value = st.packet.iif || "";
+            document.getElementById("pkt-out").value = st.packet.oif || "";
+            document.getElementById("pkt-dir").value = st.packet.dir || "forward";
+          }
+          return Boolean(st.rules);
+        } catch (_) { return false; }
+      }
+
+      document.getElementById("btn-export-json").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify({ theme: document.documentElement.getAttribute("data-theme"), rules: elRules.value, packet: getPacketFromUI() }, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "netfilter-blueprint.json";
+        a.click();
+      });
+
+      document.getElementById("btn-import-json").addEventListener("click", () => document.getElementById("file-import").click());
+      document.getElementById("file-import").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(reader.result);
+            if (data.rules) elRules.value = data.rules;
+            if (data.theme) applyTheme(data.theme);
+            if (data.packet) {
+              document.getElementById("pkt-src").value = data.packet.src || "";
+              document.getElementById("pkt-dst").value = data.packet.dst || "";
+              document.getElementById("pkt-sport").value = data.packet.sport || 0;
+              document.getElementById("pkt-dport").value = data.packet.dport || 0;
+              document.getElementById("pkt-proto").value = data.packet.proto || "tcp";
+              document.getElementById("pkt-ct").value = data.packet.ct || "new";
+              document.getElementById("pkt-in").value = data.packet.iif || "";
+              document.getElementById("pkt-out").value = data.packet.oif || "";
+              document.getElementById("pkt-dir").value = data.packet.dir || "forward";
+            }
+            runSimulation();
+          } catch (err) { alert("Ошибка чтения JSON: " + err.message); }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById("btn-copy-report").addEventListener("click", async () => {
+        const pkt = getPacketFromUI();
+        const lines = [
+          `NETFILTER TRACE [${elVerdictBadge.textContent}]`,
+          `Packet: ${pkt.proto.toUpperCase()} ${pkt.src}:${pkt.sport} -> ${pkt.dst}:${pkt.dport} (${pkt.dir}, ct=${pkt.ct}, iif=${pkt.iif}, oif=${pkt.oif})`,
+          `Result: ${elVerdictReason.textContent}`,
+          ...currentTrace.map((t, i) => `  #${i + 1} [${t.hook}] ${t.res} :: ${t.rule}`)
+        ].join("\n");
+        try {
+          await navigator.clipboard.writeText(lines);
+          const btn = document.getElementById("btn-copy-report");
+          btn.textContent = "Copied!";
+          setTimeout(() => (btn.textContent = "Copy Trace"), 1400);
+        } catch (_) {}
+      });
+
+      // Boot
+      if (!restoreState()) {
+        loadPreset("router-nat");
+      } else {
+        runSimulation();
+      }
+    })();
+  </script>
+</body>
+</html>

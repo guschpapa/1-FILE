@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>B24 BP Expression Builder // Bitrix24</title>
+<style>
+:root{--bg:#0d1117;--surf:#161b22;--bdr:#30363d;--txt:#e6edf3;--mut:#8b949e;--acc:#2fc6f6;--ok:#3fb950;--warn:#d29922;--err:#f85149;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.5}
+.wrap{max-width:1160px;margin:0 auto;padding:18px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--bdr);padding-bottom:12px;margin-bottom:16px}
+h1{margin:0;font-size:18px;color:var(--acc);font-family:ui-monospace,Consolas,monospace}
+.sub{color:var(--mut);font-size:12px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:var(--surf);border:1px solid var(--bdr);padding:14px;border-radius:6px}
+.card h2{margin:0 0 10px;font-size:14px;color:var(--acc);text-transform:uppercase;letter-spacing:.4px}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 4px}
+input,select,textarea{width:100%;background:var(--bg);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;padding:7px 9px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+textarea{min-height:120px;resize:vertical}
+button{background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;padding:6px 11px;font-size:12px;cursor:pointer;font-family:ui-monospace,Consolas,monospace}
+button:hover{border-color:var(--acc);color:var(--acc)}
+button.primary{background:rgba(47,198,246,.15);border-color:var(--acc);color:var(--acc);font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+pre{background:var(--bg);border:1px solid var(--bdr);padding:10px;border-radius:4px;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:12px;margin:8px 0 0;white-space:pre-wrap;word-break:break-word}
+.badge{display:inline-block;padding:2px 7px;border-radius:3px;font-size:11px;font-family:ui-monospace,Consolas,monospace;border:1px solid var(--bdr)}
+.ok{color:var(--ok);border-color:var(--ok)}
+.warn{color:var(--warn);border-color:var(--warn)}
+.err{color:var(--err);border-color:var(--err)}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+th,td{border:1px solid var(--bdr);padding:6px 8px;text-align:left}
+th{background:rgba(255,255,255,.03);color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>B24 BP Expression Builder</h1>
+      <div class="sub">Конструктор, валидатор скобок и симулятор формул бизнес-процессов Битрикс24</div>
+    </div>
+    <div class="btns" style="margin:0">
+      <button type="button" class="primary" onclick="loadDemo()">Загрузить демо-данные</button>
+    </div>
+  </header>
+  <div class="row">
+  <div class="card">
+    <h2>Конструктор формулы БП</h2>
+    <label>Вставить функцию / переменную</label>
+    <div class="btns" style="margin-top:4px">
+      <button type="button" onclick="ins('{{=dateadd({=System:Date}, "+3 days")}}')">dateadd(+3d)</button>
+      <button type="button" onclick="ins('{{=if({=Document:OPPORTUNITY} > 100000, "VIP", "STD")}}')">if(&gt;100k)</button>
+      <button type="button" onclick="ins('{{=substr({=Document:TITLE}, 0, 20)}}')">substr</button>
+      <button type="button" onclick="ins('{{=urlencode({=Document:TITLE})}}')">urlencode</button>
+      <button type="button" onclick="ins('{=Document:ASSIGNED_BY_ID}')">Ответственный</button>
+    </div>
+    <label>Выражение Битрикс24</label>
+    <textarea id="expr" oninput="evalExpr()"></textarea>
+    <label>Тестовые значения переменных (JSON)</label>
+    <textarea id="vars" oninput="evalExpr()"></textarea>
+  </div>
+  <div class="card">
+    <h2>Валидация и предпросмотр</h2>
+    <div id="status"></div>
+    <label>Результат подстановки</label>
+    <pre id="preview"></pre>
+    <div class="btns"><button type="button" onclick="copyText('expr')">Копировать формулу</button></div>
+  </div>
+</div>
+</div>
+<script>
+function copyText(id){
+  var el=document.getElementById(id);
+  var txt=el.value!==undefined?el.value:el.textContent;
+  navigator.clipboard.writeText(txt).then(function(){alert('Скопировано в буфер обмена');});
+}
+function dlFile(name,content,mime){
+  var b=new Blob([content],{type:mime||'text/plain;charset=utf-8'});
+  var u=URL.createObjectURL(b);var a=document.createElement('a');
+  a.href=u;a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(u);},200);
+}
+
+function ins(s){
+  var ta=document.getElementById('expr');
+  ta.value=(ta.value?ta.value+' ':'')+s;
+  evalExpr();
+}
+function checkBrackets(s){
+  var c1=0,c2=0;
+  for(var i=0;i<s.length;i++){
+    if(s[i]==='{')c1++;else if(s[i]==='}')c1--;
+    if(s[i]==='(')c2++;else if(s[i]===')')c2--;
+    if(c1<0||c2<0)return false;
+  }
+  return c1===0&&c2===0;
+}
+function evalExpr(){
+  var expr=document.getElementById('expr').value;
+  var ok=checkBrackets(expr);
+  document.getElementById('status').innerHTML=ok?'<span class="badge ok">Скобки сбалансированы</span>':'<span class="badge err">Ошибка баланса скобок { } или ( )</span>';
+  var vars={};
+  try{vars=JSON.parse(document.getElementById('vars').value||'{}');}catch(e){}
+  var out=expr.replace(/\{=([^}]+)\}/g,function(_,k){return vars[k]!==undefined?vars[k]:'{='+k+'}';});
+  document.getElementById('preview').textContent=out;
+}
+function loadDemo(){
+  document.getElementById('expr').value='Сделка: {=Document:TITLE} | Сумма: {=Document:OPPORTUNITY} | Категория: {{=if({=Document:OPPORTUNITY} > 100000, "VIP", "STD")}}';
+  document.getElementById('vars').value=JSON.stringify({"Document:TITLE":"Поставка серверов #42","Document:OPPORTUNITY":250000,"System:Date":"2026-11-25"},null,2);
+  evalExpr();
+}
+loadDemo();
+
+</script>
+</body>
+</html>

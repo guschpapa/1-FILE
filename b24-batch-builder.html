@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bitrix24 Batch Dependency &amp; $result[...] Visual Builder</title>
+<style>
+  :root {
+    --bg-root: #0a0d12;
+    --bg-panel: #111620;
+    --bg-panel-2: #161d2b;
+    --bg-hover: #1c2536;
+    --border: #232d42;
+    --border-bright: #334362;
+    --text-main: #e6edf7;
+    --text-muted: #8b9bb4;
+    --text-dim: #5c6c85;
+    --accent: #38bdf8;
+    --accent-dim: rgba(56, 189, 248, 0.14);
+    --b24: #2fc6f6;
+    --ok: #22c55e;
+    --ok-dim: rgba(34, 197, 94, 0.14);
+    --warn: #f59e0b;
+    --warn-dim: rgba(245, 158, 11, 0.15);
+    --err: #ef4444;
+    --err-dim: rgba(239, 68, 68, 0.16);
+    --purple: #a78bfa;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    --radius: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-root);
+    color: var(--text-main);
+    font-family: var(--sans);
+    font-size: 13.5px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  .app-shell {
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 16px 20px 48px;
+  }
+
+  header.topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; }
+
+  .brand-icon {
+    width: 38px; height: 38px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    display: grid; place-items: center;
+    font-family: var(--mono); font-weight: 800; font-size: 13px; color: #fff;
+    box-shadow: 0 0 20px rgba(47, 198, 246, 0.25);
+  }
+
+  .brand h1 {
+    font-size: 18px; font-weight: 700; letter-spacing: -0.02em;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+
+  .brand .subtitle { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    padding: 2px 8px; border-radius: 999px;
+    border: 1px solid var(--border-bright);
+    background: var(--bg-panel-2); color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .badge.ok { color: #4ade80; border-color: rgba(34,197,94,0.4); background: var(--ok-dim); }
+  .badge.warn { color: #fbbf24; border-color: rgba(245,158,11,0.4); background: var(--warn-dim); }
+  .badge.err { color: #f87171; border-color: rgba(239,68,68,0.45); background: var(--err-dim); }
+  .badge.accent { color: #7dd3fc; border-color: rgba(56,189,248,0.4); background: var(--accent-dim); }
+
+  button, select, input[type="text"], textarea {
+    font-family: inherit; font-size: 12.5px; color: var(--text-main);
+    background: var(--bg-panel-2); border: 1px solid var(--border-bright);
+    border-radius: 6px; padding: 6px 10px;
+    transition: background 0.15s, border-color 0.15s, transform 0.08s;
+  }
+
+  button {
+    cursor: pointer; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--accent); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  button.primary:hover:not(:disabled) { background: #0369a1; }
+  button.demo-btn { background: rgba(56,189,248,0.1); border-color: rgba(56,189,248,0.4); color: #bae6fd; }
+  button.demo-btn.active { background: rgba(56,189,248,0.24); border-color: #38bdf8; color: #fff; }
+  button.danger-btn { color: #fca5a5; border-color: rgba(239,68,68,0.4); }
+  button.danger-btn:hover:not(:disabled) { background: var(--err-dim); border-color: var(--err); }
+
+  select:focus, input:focus, textarea:focus, button:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 1px;
+  }
+
+  /* Toolbar */
+  .demo-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; background: var(--bg-panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px;
+  }
+
+  .bar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  /* KPI Strip */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    gap: 10px; margin-bottom: 14px;
+  }
+
+  .kpi-card {
+    background: var(--bg-panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 14px;
+  }
+
+  .kpi-label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--text-muted); display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 4px;
+  }
+
+  .kpi-value { font-family: var(--mono); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-family: var(--mono); font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+  /* Main Split */
+  .workspace {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 16px; align-items: start;
+  }
+  @media (max-width: 1100px) { .workspace { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--bg-panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px;
+  }
+
+  .panel-header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 12px;
+  }
+
+  .panel-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+
+  /* Step Cards */
+  .steps-list { display: flex; flex-direction: column; gap: 10px; max-height: 640px; overflow-y: auto; padding-right: 4px; }
+
+  .step-card {
+    background: var(--bg-panel-2); border: 1px solid var(--border-bright);
+    border-radius: 6px; padding: 10px 12px; transition: border-color 0.15s;
+  }
+  .step-card.has-err { border-color: rgba(239,68,68,0.65); background: rgba(239,68,68,0.06); }
+  .step-card.chunk-split { border-top: 3px solid var(--warn); }
+
+  .step-top {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 8px;
+  }
+
+  .step-inputs {
+    display: grid; grid-template-columns: 140px 1fr; gap: 8px; flex: 1; min-width: 240px;
+  }
+
+  .step-inputs input { font-family: var(--mono); font-size: 12px; width: 100%; }
+
+  .step-actions { display: flex; gap: 4px; align-items: center; }
+  .step-actions button { padding: 4px 7px; font-size: 11.5px; }
+
+  textarea.step-params {
+    width: 100%; min-height: 68px; max-height: 180px; resize: vertical;
+    background: #0b0f17; border: 1px solid var(--border); border-radius: 5px;
+    padding: 7px 9px; font-family: var(--mono); font-size: 11.5px; color: #dbeafe;
+  }
+
+  .step-refs {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center;
+    font-family: var(--mono); font-size: 11px;
+  }
+
+  /* SVG Graph */
+  .dag-wrap {
+    background: #0b0f17; border: 1px solid var(--border);
+    border-radius: 6px; padding: 10px; overflow: auto; max-height: 320px;
+  }
+  .dag-wrap svg { display: block; min-width: 580px; }
+
+  /* Issues List */
+  .issues-list { display: flex; flex-direction: column; gap: 8px; }
+  .issue-item {
+    padding: 9px 12px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--bg-panel-2); font-size: 12.5px;
+  }
+  .issue-item.err { border-color: rgba(239,68,68,0.5); background: var(--err-dim); }
+  .issue-item.warn { border-color: rgba(245,158,11,0.45); background: var(--warn-dim); }
+  .issue-item.ok { border-color: rgba(34,197,94,0.4); background: var(--ok-dim); }
+
+  /* Code Tabs */
+  .tabs-bar {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 10px;
+  }
+  .tab-btn { background: transparent; border: 1px solid transparent; color: var(--text-muted); padding: 5px 11px; font-size: 12px; }
+  .tab-btn:hover { background: var(--bg-panel-2); color: var(--text-main); border-color: var(--border); }
+  .tab-btn.active { background: var(--accent-dim); border-color: rgba(56,189,248,0.45); color: #bae6fd; }
+
+  pre.code-out {
+    background: #0b0f17; border: 1px solid var(--border); border-radius: 6px;
+    padding: 12px; font-family: var(--mono); font-size: 11.5px; line-height: 1.5;
+    color: #e2e8f0; overflow: auto; max-height: 360px; white-space: pre-wrap; word-break: break-all;
+  }
+
+  .webhook-row {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px;
+  }
+  .webhook-row input { flex: 1; min-width: 240px; font-family: var(--mono); font-size: 12px; }
+
+  .toast {
+    position: fixed; bottom: 20px; right: 20px;
+    background: #0f172a; border: 1px solid var(--accent); color: #e0f2fe;
+    padding: 10px 16px; border-radius: 6px; font-family: var(--mono); font-size: 12.5px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    opacity: 0; transform: translateY(8px); transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none; z-index: 1000;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">B24</div>
+      <div>
+        <h1>
+          Bitrix24 Batch Dependency &amp; $result[...] Visual Builder
+          <span class="badge accent">FILE:// READY</span>
+          <span class="badge">LIMIT: 50 CMD / 2 REQ/S</span>
+        </h1>
+        <div class="subtitle">Визуальный конструктор batch-цепочек, детектор разрывов $result[...] на границе 50 команд и генератор curl / b24jssdk / REST 3.0 / Python</div>
+      </div>
+    </div>
+    <div class="bar-group">
+      <button id="btnAddStep" class="primary">+ Добавить шаг</button>
+      <select id="presetMethodSelect" title="Быстрая вставка типового метода Битрикс24">
+        <option value="">Быстрый шаблон метода...</option>
+        <option value="crm.lead.get">crm.lead.get (Получить лид)</option>
+        <option value="crm.contact.add">crm.contact.add (Создать контакт)</option>
+        <option value="crm.company.add">crm.company.add (Создать компанию)</option>
+        <option value="crm.deal.add">crm.deal.add (Создать сделку)</option>
+        <option value="crm.item.add">crm.item.add (Смарт-процесс SPA)</option>
+        <option value="crm.timeline.comment.add">crm.timeline.comment.add (Комментарий)</option>
+        <option value="tasks.task.add">tasks.task.add (Поставить задачу)</option>
+        <option value="user.get">user.get (Найти сотрудника)</option>
+      </select>
+    </div>
+  </header>
+
+  <!-- Demo & Settings Bar -->
+  <section class="demo-bar">
+    <div class="bar-group">
+      <span style="font-size:12px; font-weight:700; color:var(--text-muted);">Демо (10s Aha!):</span>
+      <button class="demo-btn active" data-demo="crm_pipeline">1. Лид → Контакт → Сделка (с ошибкой порядка)</button>
+      <button class="demo-btn" data-demo="chunk_overflow">2. Лимит 50 команд (55 шагов + Chunk Break)</button>
+      <button class="demo-btn" data-demo="spa_flow">3. Смарт-процесс (SPA) + Таймлайн</button>
+    </div>
+    <div class="bar-group">
+      <label style="font-size:12px; color:var(--text-muted); display:flex; align-items:center; gap:6px;">
+        halt:
+        <select id="haltSelect">
+          <option value="0" selected>0 (продолжать при ошибке)</option>
+          <option value="1">1 (остановить при ошибке)</option>
+        </select>
+      </label>
+      <button id="btnAutoFixOrder" title="Попробовать отсортировать шаги топологически по зависимостям $result[...]">Авто-сортировка по $result</button>
+    </div>
+  </section>
+
+  <!-- KPI Strip -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label"><span>Всего команд</span><span id="kpiChunksBadge" class="badge accent">1 чанк</span></div>
+      <div class="kpi-value" id="kpiTotalSteps">0</div>
+      <div class="kpi-sub" id="kpiTimeEst">~0.5 сек (лимит 2 req/sec)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>Ссылки $result[...]</span><span id="kpiRefsBadge" class="badge">0 связей</span></div>
+      <div class="kpi-value" id="kpiRefsCount">0</div>
+      <div class="kpi-sub">Межшаговые подстановки</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>Целостность графа</span><span id="kpiHealthBadge" class="badge ok">OK</span></div>
+      <div class="kpi-value" id="kpiErrorsCount">0</div>
+      <div class="kpi-sub" id="kpiHealthSub">Ошибок порядка и чанков нет</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label"><span>Размер payload</span><span class="badge">batch.json</span></div>
+      <div class="kpi-value" id="kpiPayloadSize">0 B</div>
+      <div class="kpi-sub" id="kpiChunkSummary">Лимит 50 команд/запрос</div>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <div class="workspace">
+    <!-- Left: Steps Editor -->
+    <div>
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Шаги batch-пакета (порядок выполнения сверху вниз)</div>
+          <span style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">Синтаксис ссылки: <code>$result[key][ID]</code></span>
+        </div>
+        <div id="stepsList" class="steps-list"></div>
+      </section>
+    </div>
+
+    <!-- Right: DAG Graph + Diagnostics + Code Generator -->
+    <div>
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Граф зависимостей $result[...] и чанков</div>
+          <span class="badge">50 команд = 1 HTTP batch</span>
+        </div>
+        <div class="dag-wrap">
+          <svg id="dagSvg" width="640" height="180"></svg>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Аудит зависимостей и лимитов</div>
+          <span id="auditCountBadge" class="badge ok">0 проблем</span>
+        </div>
+        <div id="issuesList" class="issues-list"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Готовый код и Query-String</div>
+          <button id="btnCopyCode" class="primary" style="padding:4px 11px; font-size:12px;">Копировать код</button>
+        </div>
+
+        <div class="webhook-row">
+          <input type="text" id="webhookUrl" value="https://portal.bitrix24.ru/rest/1/your_webhook_token/" placeholder="https://your-portal.bitrix24.ru/rest/1/token/">
+        </div>
+
+        <div class="tabs-bar">
+          <button class="tab-btn active" data-code="curl">cURL (batch.json)</button>
+          <button class="tab-btn" data-code="b24jssdk">b24jssdk (TS/JS)</button>
+          <button class="tab-btn" data-code="rest3">REST 3.0 (Idempotency)</button>
+          <button class="tab-btn" data-code="python">Python (requests)</button>
+          <button class="tab-btn" data-code="raw">Raw cmd[...] Query</button>
+        </div>
+
+        <pre id="codeOut" class="code-out"></pre>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  const MAX_BATCH_SIZE = 50;
+
+  // =========================================================================
+  // 1. METHOD TEMPLATES & DEMOS
+  // =========================================================================
+  const METHOD_TEMPLATES = {
+    'crm.lead.get': { id: 1024 },
+    'crm.contact.add': { fields: { NAME: 'Иван', LAST_NAME: 'Петров', PHONE: [{ VALUE: '+79990001122', VALUE_TYPE: 'WORK' }] } },
+    'crm.company.add': { fields: { TITLE: 'ООО Вектор', INDUSTRY: 'IT' } },
+    'crm.deal.add': { fields: { TITLE: 'Сделка из лида', CONTACT_ID: '$result[contact]', STAGE_ID: 'NEW', OPPORTUNITY: 150000 } },
+    'crm.item.add': { entityTypeId: 128, fields: { title: 'Заявка SPA #1', contactId: '$result[contact]', ufCrm5_Priority: 'HIGH' } },
+    'crm.timeline.comment.add': { fields: { ENTITY_ID: '$result[deal]', ENTITY_TYPE: 'deal', COMMENT: 'Создано автоматически через batch' } },
+    'tasks.task.add': { fields: { TITLE: 'Связаться с клиентом', RESPONSIBLE_ID: '$result[lead][ASSIGNED_BY_ID]', UF_CRM_TASK: ['D_$result[deal]'] } },
+    'user.get': { FILTER: { ACTIVE: 'Y', EMAIL: 'manager@company.ru' } }
+  };
+
+  function buildChunkOverflowDemo() {
+    const steps = [];
+    steps.push({ key: 'lead', method: 'crm.lead.get', paramsText: JSON.stringify({ id: 500 }, null, 2) });
+    for (let i = 1; i <= 50; i++) {
+      const idxStr = String(i).padStart(2, '0');
+      steps.push({
+        key: `item_${idxStr}`,
+        method: 'crm.timeline.comment.add',
+        paramsText: JSON.stringify({
+          fields: { ENTITY_ID: '$result[lead][ID]', ENTITY_TYPE: 'lead', COMMENT: `Авто-лог #${idxStr}` }
+        }, null, 2)
+      });
+    }
+    // Step #52 (Chunk 2!) tries to reference 'item_01' from Chunk 1 AND 'lead' from Chunk 1!
+    steps.push({
+      key: 'deal_after_50',
+      method: 'crm.deal.add',
+      paramsText: JSON.stringify({
+        fields: { TITLE: 'Сделка за границей 50 команд', ORIGIN_ID: '$result[item_01]', LEAD_ID: '$result[lead][ID]' }
+      }, null, 2)
+    });
+    steps.push({
+      key: 'notify',
+      method: 'crm.timeline.comment.add',
+      paramsText: JSON.stringify({
+        fields: { ENTITY_ID: '$result[deal_after_50]', ENTITY_TYPE: 'deal', COMMENT: 'Успех внутри Чанка 2' }
+      }, null, 2)
+    });
+    return steps;
+  }
+
+  const DEMOS = {
+    crm_pipeline: [
+      {
+        key: 'lead',
+        method: 'crm.lead.get',
+        paramsText: JSON.stringify({ id: 404 }, null, 2)
+      },
+      {
+        key: 'deal',
+        method: 'crm.deal.add',
+        paramsText: JSON.stringify({
+          fields: {
+            TITLE: 'Внедрение Битрикс24',
+            CONTACT_ID: '$result[contact]',
+            ASSIGNED_BY_ID: '$result[lead][ASSIGNED_BY_ID]',
+            OPPORTUNITY: 250000
+          }
+        }, null, 2)
+      },
+      {
+        key: 'contact',
+        method: 'crm.contact.add',
+        paramsText: JSON.stringify({
+          fields: {
+            NAME: '$result[lead][NAME]',
+            LAST_NAME: '$result[lead][LAST_NAME]',
+            ASSIGNED_BY_ID: '$result[lead][ASSIGNED_BY_ID]'
+          }
+        }, null, 2)
+      },
+      {
+        key: 'task',
+        method: 'tasks.task.add',
+        paramsText: JSON.stringify({
+          fields: {
+            TITLE: 'Провести созвон по сделке',
+            RESPONSIBLE_ID: '$result[lead][ASSIGNED_BY_ID]',
+            UF_CRM_TASK: ['D_$result[deal]']
+          }
+        }, null, 2)
+      }
+    ],
+    chunk_overflow: buildChunkOverflowDemo(),
+    spa_flow: [
+      {
+        key: 'contact',
+        method: 'crm.contact.add',
+        paramsText: JSON.stringify({ fields: { NAME: 'Алексей', LAST_NAME: 'Смирнов' } }, null, 2)
+      },
+      {
+        key: 'spa',
+        method: 'crm.item.add',
+        paramsText: JSON.stringify({
+          entityTypeId: 128,
+          fields: { title: 'Заявка на аудит', contactId: '$result[contact]', stageId: 'DT128_1:NEW' }
+        }, null, 2)
+      },
+      {
+        key: 'comment',
+        method: 'crm.timeline.comment.add',
+        paramsText: JSON.stringify({
+          fields: { ENTITY_ID: '$result[spa][item][id]', ENTITY_TYPE: 'DYNAMIC_128', COMMENT: 'Смарт-процесс создан' }
+        }, null, 2)
+      }
+    ]
+  };
+
+  // =========================================================================
+  // 2. BITRIX24 QUERY SERIALIZER & $result[...] ANALYZER
+  // =========================================================================
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  // Serializes nested JS object into Bitrix24 bracket notation: fields[NAME]=val
+  function toBitrixQueryPairs(obj, prefix, out) {
+    if (!out) out = [];
+    if (obj === null || obj === undefined) return out;
+    if (Array.isArray(obj)) {
+      obj.forEach((v, i) => toBitrixQueryPairs(v, `${prefix}[${i}]`, out));
+    } else if (typeof obj === 'object') {
+      for (const [k, v] of Object.entries(obj)) {
+        const nextKey = prefix ? `${prefix}[${k}]` : k;
+        toBitrixQueryPairs(v, nextKey, out);
+      }
+    } else {
+      out.push([prefix, String(obj)]);
+    }
+    return out;
+  }
+
+  function buildCmdString(step, encodeValues) {
+    let parsed = {};
+    try { parsed = JSON.parse(step.paramsText || '{}'); } catch (_) { parsed = {}; }
+    const pairs = toBitrixQueryPairs(parsed, '', []);
+    if (pairs.length === 0) return step.method;
+    const qs = pairs.map(([k, v]) => {
+      if (encodeValues) return `${encodeURIComponent(k)}=${encodeURIComponent(v)}`;
+      return `${k}=${v}`;
+    }).join('&');
+    return `${step.method}?${qs}`;
+  }
+
+  // Extract all $result[targetKey][...] references from paramsText
+  function extractResultRefs(text) {
+    const refs = [];
+    const re = /\$result\[([a-zA-Z0-9_.-]+)\]((?:\[[^\]]*\])*)/g;
+    let m;
+    while ((m = re.exec(text || '')) !== null) {
+      refs.push({ targetKey: m[1], path: m[2] || '', raw: m[0] });
+    }
+    return refs;
+  }
+
+  function analyzeBatch(steps) {
+    const keyToIdx = new Map();
+    const duplicateKeys = new Set();
+    const parsedSteps = steps.map((s, idx) => {
+      const key = (s.key || '').trim();
+      if (keyToIdx.has(key)) duplicateKeys.add(key);
+      else if (key) keyToIdx.set(key, idx);
+
+      let jsonValid = true;
+      try { JSON.parse(s.paramsText || '{}'); } catch (_) { jsonValid = false; }
+
+      const refs = extractResultRefs(s.paramsText);
+      const chunkIdx = Math.floor(idx / MAX_BATCH_SIZE);
+      return {
+        idx,
+        key,
+        method: (s.method || '').trim(),
+        paramsText: s.paramsText,
+        jsonValid,
+        refs,
+        chunkIdx,
+        cmdReadable: buildCmdString(s, false),
+        cmdEncoded: buildCmdString(s, true),
+        errors: []
+      };
+    });
+
+    const issues = [];
+    const edges = [];
+    let totalRefs = 0;
+
+    if (duplicateKeys.size > 0) {
+      issues.push({
+        severity: 'err',
+        code: 'DUPLICATE_KEY',
+        title: `Дублирующиеся ключи шагов: ${Array.from(duplicateKeys).join(', ')}`,
+        detail: 'В объекте cmd ключи должны быть уникальными, иначе второй шаг перезапишет первый.'
+      });
+    }
+
+    for (const st of parsedSteps) {
+      if (!st.key) {
+        st.errors.push('Пустой ключ шага');
+        issues.push({
+          severity: 'err',
+          code: 'EMPTY_KEY',
+          title: `Шаг #${st.idx + 1}: не задан ключ`,
+          detail: 'Укажите уникальный ключ (например, lead или deal).'
+        });
+      }
+      if (!st.jsonValid) {
+        st.errors.push('Невалидный JSON параметров');
+        issues.push({
+          severity: 'err',
+          code: 'INVALID_JSON',
+          title: `Шаг #${st.idx + 1} (${st.key}): ошибка JSON в параметрах`,
+          detail: 'Проверьте запятые и кавычки в теле параметров.'
+        });
+      }
+
+      for (const ref of st.refs) {
+        totalRefs++;
+        const targetIdx = keyToIdx.get(ref.targetKey);
+        if (targetIdx === undefined) {
+          st.errors.push(`Битая ссылка ${ref.raw}`);
+          issues.push({
+            severity: 'err',
+            code: 'BROKEN_REF',
+            title: `Шаг #${st.idx + 1} (${st.key}): ссылка на несуществующий ключ "${ref.targetKey}"`,
+            detail: `Выражение ${ref.raw} не найдёт результат в batch-ответе.`
+          });
+        } else if (targetIdx === st.idx) {
+          st.errors.push(`Самоссылка ${ref.raw}`);
+          issues.push({
+            severity: 'err',
+            code: 'SELF_REF',
+            title: `Шаг #${st.idx + 1} (${st.key}): шаг ссылается сам на себя`,
+            detail: 'Битрикс24 не поддерживает рекурсивные $result ссылки.'
+          });
+        } else if (targetIdx > st.idx) {
+          st.errors.push(`Ошибка порядка: "${ref.targetKey}" идёт ниже (#${targetIdx + 1})`);
+          edges.push({ from: targetIdx, to: st.idx, status: 'forward_err', raw: ref.raw });
+          issues.push({
+            severity: 'err',
+            code: 'FORWARD_REF',
+            title: `Ошибка порядка выполнения: "${st.key}" (#${st.idx + 1}) использует $result[${ref.targetKey}] до его создания`,
+            detail: `Шаг "${ref.targetKey}" находится на позиции #${targetIdx + 1}. В batch команды выполняются строго сверху вниз — поднимите "${ref.targetKey}" выше "${st.key}" (или нажмите «Авто-сортировка»).`
+          });
+        } else {
+          const targetChunk = Math.floor(targetIdx / MAX_BATCH_SIZE);
+          if (targetChunk !== st.chunkIdx) {
+            st.errors.push(`Разрыв чанка! "${ref.targetKey}" в Чанке #${targetChunk + 1}, а "${st.key}" в Чанке #${st.chunkIdx + 1}`);
+            edges.push({ from: targetIdx, to: st.idx, status: 'chunk_break', raw: ref.raw });
+            issues.push({
+              severity: 'err',
+              code: 'CHUNK_BREAK',
+              title: `Разрыв $result[...] на границе лимита 50 команд: "${st.key}" (#${st.idx + 1}) → "${ref.targetKey}" (#${targetIdx + 1})`,
+              detail: `Один запрос batch вмещает максимум ${MAX_BATCH_SIZE} команд. Шаг "${st.key}" попал в Чанк #${st.chunkIdx + 1}, где результат "${ref.targetKey}" из Чанка #${targetChunk + 1} уже недоступен через $result! Нужно подставить ID на клиенте между HTTP-запросами.`
+            });
+          } else {
+            edges.push({ from: targetIdx, to: st.idx, status: 'ok', raw: ref.raw });
+          }
+        }
+      }
+    }
+
+    const numChunks = Math.max(1, Math.ceil(parsedSteps.length / MAX_BATCH_SIZE));
+    if (numChunks > 1) {
+      issues.push({
+        severity: 'warn',
+        code: 'MULTI_CHUNK',
+        title: `Пакет превышает лимит 50 команд (${parsedSteps.length} шагов → ${numChunks} HTTP batch-запроса)`,
+        detail: `Учитывайте rate limit Битрикс24 (2 req/sec): между чанками нужна пауза ~0.5 сек.`
+      });
+    }
+
+    return {
+      steps: parsedSteps,
+      issues,
+      edges,
+      totalRefs,
+      numChunks
+    };
+  }
+
+  // Topological sort by $result[...] dependencies (Kahn's algorithm)
+  function topoSortSteps(steps) {
+    const analysis = analyzeBatch(steps);
+    const n = steps.length;
+    const keyToIdx = new Map();
+    steps.forEach((s, i) => { if (s.key) keyToIdx.set(s.key.trim(), i); });
+
+    const adj = Array.from({ length: n }, () => []);
+    const indeg = new Array(n).fill(0);
+
+    steps.forEach((s, i) => {
+      const refs = extractResultRefs(s.paramsText);
+      const seen = new Set();
+      for (const r of refs) {
+        const dep = keyToIdx.get(r.targetKey);
+        if (dep !== undefined && dep !== i && !seen.has(dep)) {
+          seen.add(dep);
+          adj[dep].push(i);
+          indeg[i]++;
+        }
+      }
+    });
+
+    const queue = [];
+    for (let i = 0; i < n; i++) if (indeg[i] === 0) queue.push(i);
+
+    const order = [];
+    while (queue.length > 0) {
+      const u = queue.shift();
+      order.push(steps[u]);
+      for (const v of adj[u]) {
+        indeg[v]--;
+        if (indeg[v] === 0) queue.push(v);
+      }
+    }
+    if (order.length < n) return null; // Cycle detected
+    return order;
+  }
+
+  // =========================================================================
+  // 3. CODE GENERATORS (cURL, b24jssdk, REST 3.0, Python, Raw)
+  // =========================================================================
+  function buildChunksPayload(analysis, haltVal) {
+    const chunks = [];
+    for (let c = 0; c < analysis.numChunks; c++) {
+      const slice = analysis.steps.slice(c * MAX_BATCH_SIZE, (c + 1) * MAX_BATCH_SIZE);
+      const cmd = {};
+      for (const st of slice) {
+        cmd[st.key || ('step_' + st.idx)] = st.cmdEncoded;
+      }
+      chunks.push({ halt: Number(haltVal), cmd });
+    }
+    return chunks;
+  }
+
+  function generateCode(analysis, mode, webhookUrl, haltVal) {
+    const base = (webhookUrl || 'https://portal.bitrix24.ru/rest/1/token/').replace(/\/+$/, '') + '/';
+    const chunks = buildChunksPayload(analysis, haltVal);
+
+    if (mode === 'curl') {
+      return chunks.map((ch, idx) => {
+        const header = chunks.length > 1 ? `# --- Chunk ${idx + 1}/${chunks.length} (max 50 cmd) ---\n` : '';
+        return header + `curl -X POST "${base}batch.json" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(ch, null, 2)}'`;
+      }).join('\n\n');
+    }
+
+    if (mode === 'b24jssdk') {
+      const cmds = analysis.steps.map(st => {
+        let p = {};
+        try { p = JSON.parse(st.paramsText || '{}'); } catch (_) {}
+        return `  ${JSON.stringify(st.key)}: { method: ${JSON.stringify(st.method)}, params: ${JSON.stringify(p)} }`;
+      }).join(',\n');
+      return `import { B24Hook } from '@bitrix24/b24jssdk';\n\nconst $b24 = new B24Hook({\n  b24Url: ${JSON.stringify(base.replace(/\/rest\/.*$/, ''))},\n  userId: 1,\n  secret: 'YOUR_WEBHOOK_TOKEN'\n});\n\n// Автоматическая нарезка по 50 команд и троттлинг 2 req/sec:\nconst response = await $b24.callBatch({\n${cmds}\n}, ${haltVal === '1'});\nconsole.log(response.getData());`;
+    }
+
+    if (mode === 'rest3') {
+      const uuid = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+        const r = (Math.random() * 16) | 0;
+        return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+      });
+      const rest3Base = base.includes('/rest/api/') ? base : base.replace('/rest/', '/rest/api/');
+      return `# Bitrix24 REST API 3.0 с защитой от дублей (Idempotency-Key)\n` + chunks.map((ch, idx) =>
+        `curl -X POST "${rest3Base}batch" \\\n  -H "Content-Type: application/json" \\\n  -H "Idempotency-Key: ${uuid}-c${idx + 1}" \\\n  -d '${JSON.stringify(ch, null, 2)}'`
+      ).join('\n\n');
+    }
+
+    if (mode === 'python') {
+      return `import time\nimport requests\n\nWEBHOOK = ${JSON.stringify(base)}\nCHUNKS = ${JSON.stringify(chunks, null, 2)}\n\nfor i, payload in enumerate(CHUNKS, 1):\n    resp = requests.post(f"{WEBHOOK}batch.json", json=payload, timeout=15)\n    resp.raise_for_status()\n    data = resp.json().get("result", {})\n    if data.get("result_error"):\n        print(f"[Chunk {i}] Errors:", data["result_error"])\n    else:\n        print(f"[Chunk {i}] OK:", list(data.get("result", {}).keys()))\n    if i < len(CHUNKS):\n        time.sleep(0.55)  # Bitrix24 rate limit: 2 req/sec`;
+    }
+
+    // Raw readable cmd[...] query
+    return analysis.steps.map((st, idx) =>
+      `# [${idx + 1}] Chunk ${st.chunkIdx + 1}\ncmd[${st.key}]=${st.cmdReadable}`
+    ).join('\n');
+  }
+
+  // =========================================================================
+  // 4. UI RENDERING
+  // =========================================================================
+  let steps = JSON.parse(JSON.stringify(DEMOS.crm_pipeline));
+  let activeCodeTab = 'curl';
+  let lastAnalysis = null;
+
+  function renderStepsEditor(analysis) {
+    const wrap = document.getElementById('stepsList');
+    wrap.innerHTML = '';
+
+    analysis.steps.forEach((st, idx) => {
+      const card = document.createElement('div');
+      card.className = 'step-card' + (st.errors.length ? ' has-err' : '') + (idx > 0 && idx % MAX_BATCH_SIZE === 0 ? ' chunk-split' : '');
+
+      const refsHtml = st.refs.length
+        ? st.refs.map(r => `<span class="badge accent">${escHtml(r.raw)}</span>`).join('')
+        : '<span style="color:var(--text-dim)">без $result ссылок</span>';
+
+      const errHtml = st.errors.map(e => `<span class="badge err">${escHtml(e)}</span>`).join('');
+
+      card.innerHTML = `
+        <div class="step-top">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="badge">#${idx + 1}</span>
+            <span class="badge ${st.chunkIdx > 0 ? 'warn' : ''}">C${st.chunkIdx + 1}</span>
+          </div>
+          <div class="step-inputs">
+            <input type="text" class="inp-key" value="${escHtml(st.key)}" placeholder="key (deal)">
+            <input type="text" class="inp-method" value="${escHtml(st.method)}" placeholder="crm.deal.add">
+          </div>
+          <div class="step-actions">
+            <button class="btn-up" title="Поднять выше" ${idx === 0 ? 'disabled' : ''}>↑</button>
+            <button class="btn-down" title="Опустить ниже" ${idx === steps.length - 1 ? 'disabled' : ''}>↓</button>
+            <button class="btn-del danger-btn" title="Удалить шаг">✕</button>
+          </div>
+        </div>
+        <textarea class="step-params" spellcheck="false">${escHtml(st.paramsText)}</textarea>
+        <div class="step-refs">${refsHtml}${errHtml}</div>
+      `;
+
+      card.querySelector('.inp-key').addEventListener('input', (e) => { steps[idx].key = e.target.value; refreshOutputsOnly(); });
+      card.querySelector('.inp-method').addEventListener('input', (e) => { steps[idx].method = e.target.value; refreshOutputsOnly(); });
+      card.querySelector('.step-params').addEventListener('input', (e) => { steps[idx].paramsText = e.target.value; refreshOutputsOnly(); });
+
+      card.querySelector('.btn-up').addEventListener('click', () => {
+        if (idx > 0) {
+          const tmp = steps[idx - 1]; steps[idx - 1] = steps[idx]; steps[idx] = tmp;
+          renderAll();
+        }
+      });
+      card.querySelector('.btn-down').addEventListener('click', () => {
+        if (idx < steps.length - 1) {
+          const tmp = steps[idx + 1]; steps[idx + 1] = steps[idx]; steps[idx] = tmp;
+          renderAll();
+        }
+      });
+      card.querySelector('.btn-del').addEventListener('click', () => {
+        steps.splice(idx, 1);
+        renderAll();
+      });
+
+      wrap.appendChild(card);
+    });
+  }
+
+  function renderDagSvg(analysis) {
+    const svg = document.getElementById('dagSvg');
+    const stList = analysis.steps;
+    // For huge batches (e.g. 55 steps), show key steps + referenced steps + last steps so SVG stays readable
+    let visible = stList;
+    if (stList.length > 16) {
+      const important = new Set([0, 1, 2, 49, 50, 51, stList.length - 1]);
+      for (const e of analysis.edges) { important.add(e.from); important.add(e.to); }
+      visible = stList.filter(s => important.has(s.idx));
+    }
+
+    const nodeW = 148, nodeH = 44, gapX = 28;
+    const width = Math.max(600, 24 + visible.length * (nodeW + gapX));
+    const height = 178;
+    svg.setAttribute('width', width);
+    svg.setAttribute('height', height);
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+
+    const posByIdx = new Map();
+    visible.forEach((s, vi) => {
+      posByIdx.set(s.idx, { x: 16 + vi * (nodeW + gapX), y: 74, step: s });
+    });
+
+    let out = `
+      <defs>
+        <marker id="arrOk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/></marker>
+        <marker id="arrErr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/></marker>
+      </defs>
+    `;
+
+    // Draw edges as top/bottom Bezier arcs
+    analysis.edges.forEach((e, ei) => {
+      const a = posByIdx.get(e.from);
+      const b = posByIdx.get(e.to);
+      if (!a || !b) return;
+      const x1 = a.x + nodeW / 2;
+      const x2 = b.x + nodeW / 2;
+      const isErr = e.status !== 'ok';
+      const arcTop = isErr ? 14 + (ei % 3) * 10 : 146 - (ei % 3) * 8;
+      const yAnchor = isErr ? 74 : 118;
+      const color = isErr ? '#ef4444' : '#38bdf8';
+      const marker = isErr ? 'url(#arrErr)' : 'url(#arrOk)';
+      out += `<path d="M ${x1} ${yAnchor} Q ${(x1 + x2) / 2} ${arcTop}, ${x2} ${yAnchor}" fill="none" stroke="${color}" stroke-width="${isErr ? 2 : 1.5}" ${isErr ? 'stroke-dasharray="4 3"' : ''} marker-end="${marker}"/>`;
+    });
+
+    // Draw nodes
+    for (const { x, y, step } of posByIdx.values()) {
+      const hasErr = step.errors.length > 0;
+      const stroke = hasErr ? '#ef4444' : (step.chunkIdx > 0 ? '#f59e0b' : '#334362');
+      out += `
+        <rect x="${x}" y="${y}" width="${nodeW}" height="${nodeH}" rx="6" fill="#161d2b" stroke="${stroke}" stroke-width="${hasErr ? 2 : 1.5}"/>
+        <text x="${x + 8}" y="${y + 17}" fill="#e6edf7" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700">#${step.idx + 1} ${escHtml(step.key.slice(0, 14))}</text>
+        <text x="${x + 8}" y="${y + 33}" fill="#8b9bb4" font-family="ui-monospace, monospace" font-size="10">${escHtml(step.method.slice(0, 19))} (C${step.chunkIdx + 1})</text>
+      `;
+    }
+
+    if (stList.length > 16) {
+      out += `<text x="16" y="168" fill="#64748b" font-family="ui-monospace, monospace" font-size="10.5">Показаны ключевые шаги из ${stList.length} (красный пунктир = ошибка порядка или разрыв чанка)</text>`;
+    }
+    svg.innerHTML = out;
+  }
+
+  function renderDiagnosticsAndCode(analysis) {
+    lastAnalysis = analysis;
+
+    // KPIs
+    document.getElementById('kpiTotalSteps').textContent = String(analysis.steps.length);
+    document.getElementById('kpiChunksBadge').textContent = `${analysis.numChunks} чанк(а)`;
+    document.getElementById('kpiChunksBadge').className = 'badge ' + (analysis.numChunks > 1 ? 'warn' : 'accent');
+    document.getElementById('kpiTimeEst').textContent = `~${(analysis.numChunks * 0.55).toFixed(1)} сек (лимит 2 req/sec)`;
+
+    document.getElementById('kpiRefsCount').textContent = String(analysis.totalRefs);
+    document.getElementById('kpiRefsBadge').textContent = `${analysis.edges.length} связей`;
+
+    const errCount = analysis.issues.filter(i => i.severity === 'err').length;
+    document.getElementById('kpiErrorsCount').textContent = String(errCount);
+    const hBadge = document.getElementById('kpiHealthBadge');
+    hBadge.textContent = errCount > 0 ? `${errCount} ERR` : 'OK';
+    hBadge.className = 'badge ' + (errCount > 0 ? 'err' : 'ok');
+    document.getElementById('kpiHealthSub').textContent = errCount > 0 ? 'Обнаружены ошибки ссылок/порядка' : 'Граф зависимостей валиден';
+
+    const haltVal = document.getElementById('haltSelect').value;
+    const webhookUrl = document.getElementById('webhookUrl').value;
+    const payloadBytes = new Blob([JSON.stringify(buildChunksPayload(analysis, haltVal))]).size;
+    document.getElementById('kpiPayloadSize').textContent = payloadBytes > 1024 ? (payloadBytes / 1024).toFixed(1) + ' KB' : payloadBytes + ' B';
+
+    // Issues list
+    const issWrap = document.getElementById('issuesList');
+    issWrap.innerHTML = '';
+    const aBadge = document.getElementById('auditCountBadge');
+    aBadge.textContent = `${analysis.issues.length} записей`;
+    aBadge.className = 'badge ' + (errCount > 0 ? 'err' : (analysis.issues.length ? 'warn' : 'ok'));
+
+    if (analysis.issues.length === 0) {
+      issWrap.innerHTML = '<div class="issue-item ok"><strong>Все проверки пройдены:</strong> порядок шагов корректен, ссылки $result[...] валидны, лимит 50 команд не превышен.</div>';
+    } else {
+      for (const iss of analysis.issues) {
+        const div = document.createElement('div');
+        div.className = 'issue-item ' + iss.severity;
+        div.innerHTML = `<div style="font-weight:700; margin-bottom:2px;">${escHtml(iss.title)}</div><div style="color:var(--text-muted); font-size:12px;">${escHtml(iss.detail)}</div>`;
+        issWrap.appendChild(div);
+      }
+    }
+
+    renderDagSvg(analysis);
+    document.getElementById('codeOut').textContent = generateCode(analysis, activeCodeTab, webhookUrl, haltVal);
+  }
+
+  function refreshOutputsOnly() {
+    const analysis = analyzeBatch(steps);
+    renderDiagnosticsAndCode(analysis);
+  }
+
+  function renderAll() {
+    const analysis = analyzeBatch(steps);
+    renderStepsEditor(analysis);
+    renderDiagnosticsAndCode(analysis);
+  }
+
+  // =========================================================================
+  // 5. EVENT BINDINGS
+  // =========================================================================
+  document.querySelectorAll('.demo-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.demo-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const key = btn.getAttribute('data-demo');
+      steps = JSON.parse(JSON.stringify(DEMOS[key]));
+      renderAll();
+      showToast('Загружено демо: ' + key);
+    });
+  });
+
+  document.getElementById('btnAddStep').addEventListener('click', () => {
+    const n = steps.length + 1;
+    steps.push({
+      key: `step_${n}`,
+      method: 'crm.deal.add',
+      paramsText: JSON.stringify({ fields: { TITLE: `Новая сделка #${n}` } }, null, 2)
+    });
+    renderAll();
+  });
+
+  document.getElementById('presetMethodSelect').addEventListener('change', (e) => {
+    const method = e.target.value;
+    if (!method) return;
+    const tpl = METHOD_TEMPLATES[method] || {};
+    const baseKey = method.split('.')[1] || 'step';
+    const uniqueKey = steps.some(s => s.key === baseKey) ? `${baseKey}_${steps.length + 1}` : baseKey;
+    steps.push({ key: uniqueKey, method, paramsText: JSON.stringify(tpl, null, 2) });
+    e.target.value = '';
+    renderAll();
+  });
+
+  document.getElementById('btnAutoFixOrder').addEventListener('click', () => {
+    const sorted = topoSortSteps(steps);
+    if (!sorted) {
+      showToast('Невозможно отсортировать: в $result[...] есть цикл!');
+      return;
+    }
+    steps = sorted;
+    renderAll();
+    showToast('Шаги выстроены в правильном порядке зависимостей!');
+  });
+
+  document.getElementById('haltSelect').addEventListener('change', refreshOutputsOnly);
+  document.getElementById('webhookUrl').addEventListener('input', refreshOutputsOnly);
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeCodeTab = btn.getAttribute('data-code');
+      refreshOutputsOnly();
+    });
+  });
+
+  document.getElementById('btnCopyCode').addEventListener('click', async () => {
+    const txt = document.getElementById('codeOut').textContent;
+    try {
+      await navigator.clipboard.writeText(txt);
+      showToast('Код скопирован в буфер обмена');
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+      showToast('Код скопирован');
+    }
+  });
+
+  // Init
+  renderAll();
+})();
+</script>
+</body>
+</html>

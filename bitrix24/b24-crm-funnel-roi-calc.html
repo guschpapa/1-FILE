@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>B24 CRM Funnel & ROI Calculator // Bitrix24</title>
+<style>
+:root{--bg:#0d1117;--surf:#161b22;--bdr:#30363d;--txt:#e6edf3;--mut:#8b949e;--acc:#2fc6f6;--ok:#3fb950;--warn:#d29922;--err:#f85149;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.5}
+.wrap{max-width:1160px;margin:0 auto;padding:18px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--bdr);padding-bottom:12px;margin-bottom:16px}
+h1{margin:0;font-size:18px;color:var(--acc);font-family:ui-monospace,Consolas,monospace}
+.sub{color:var(--mut);font-size:12px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:var(--surf);border:1px solid var(--bdr);padding:14px;border-radius:6px}
+.card h2{margin:0 0 10px;font-size:14px;color:var(--acc);text-transform:uppercase;letter-spacing:.4px}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 4px}
+input,select,textarea{width:100%;background:var(--bg);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;padding:7px 9px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+textarea{min-height:120px;resize:vertical}
+button{background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;padding:6px 11px;font-size:12px;cursor:pointer;font-family:ui-monospace,Consolas,monospace}
+button:hover{border-color:var(--acc);color:var(--acc)}
+button.primary{background:rgba(47,198,246,.15);border-color:var(--acc);color:var(--acc);font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+pre{background:var(--bg);border:1px solid var(--bdr);padding:10px;border-radius:4px;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:12px;margin:8px 0 0;white-space:pre-wrap;word-break:break-word}
+.badge{display:inline-block;padding:2px 7px;border-radius:3px;font-size:11px;font-family:ui-monospace,Consolas,monospace;border:1px solid var(--bdr)}
+.ok{color:var(--ok);border-color:var(--ok)}
+.warn{color:var(--warn);border-color:var(--warn)}
+.err{color:var(--err);border-color:var(--err)}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+th,td{border:1px solid var(--bdr);padding:6px 8px;text-align:left}
+th{background:rgba(255,255,255,.03);color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>B24 CRM Funnel & ROI Calculator</h1>
+      <div class="sub">Калькулятор конверсий воронки Битрикс24, CAC, LTV и ROMI с SVG-визуализацией</div>
+    </div>
+    <div class="btns" style="margin:0">
+      <button type="button" class="primary" onclick="loadDemo()">Загрузить демо-данные</button>
+    </div>
+  </header>
+  <div class="row">
+  <div class="card">
+    <h2>Метрики воронки</h2>
+    <label>Бюджет на маркетинг (₽)</label><input id="f-bud" type="number" value="150000" oninput="calcFunnel()"/>
+    <label>Новые лиды (шт)</label><input id="f-leads" type="number" value="500" oninput="calcFunnel()"/>
+    <label>Конверсия Лид → Сделка (%)</label><input id="f-c1" type="number" value="32" oninput="calcFunnel()"/>
+    <label>Конверсия Сделка → Успех (%)</label><input id="f-c2" type="number" value="25" oninput="calcFunnel()"/>
+    <label>Средний чек (₽)</label><input id="f-chk" type="number" value="18000" oninput="calcFunnel()"/>
+  </div>
+  <div class="card">
+    <h2>Экономика и SVG-воронка</h2>
+    <div id="f-kpi"></div>
+    <svg id="f-svg" viewBox="0 0 360 170" style="width:100%;margin-top:10px;background:var(--bg);border:1px solid var(--bdr)"></svg>
+  </div>
+</div>
+</div>
+<script>
+function copyText(id){
+  var el=document.getElementById(id);
+  var txt=el.value!==undefined?el.value:el.textContent;
+  navigator.clipboard.writeText(txt).then(function(){alert('Скопировано в буфер обмена');});
+}
+function dlFile(name,content,mime){
+  var b=new Blob([content],{type:mime||'text/plain;charset=utf-8'});
+  var u=URL.createObjectURL(b);var a=document.createElement('a');
+  a.href=u;a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(u);},200);
+}
+
+function calcFunnel(){
+  var bud=+document.getElementById('f-bud').value||0;
+  var leads=+document.getElementById('f-leads').value||0;
+  var c1=(+document.getElementById('f-c1').value||0)/100;
+  var c2=(+document.getElementById('f-c2').value||0)/100;
+  var chk=+document.getElementById('f-chk').value||0;
+  var deals=Math.round(leads*c1);
+  var won=Math.round(deals*c2);
+  var rev=won*chk;
+  var cpl=leads?Math.round(bud/leads):0;
+  var cac=won?Math.round(bud/won):0;
+  var romi=bud?Math.round(((rev-bud)/bud)*100):0;
+  document.getElementById('f-kpi').innerHTML=
+    '<span class="badge">Сделок: '+deals+'</span> <span class="badge ok">Продаж: '+won+'</span> <span class="badge">Выручка: '+rev.toLocaleString()+' ₽</span><br><br>'+
+    '<span class="badge">CPL: '+cpl+' ₽</span> <span class="badge">CAC: '+cac+' ₽</span> <span class="badge '+(romi>=0?'ok':'err')+'">ROMI: '+romi+'%</span>';
+  var w1=300,w2=Math.max(40,300*c1),w3=Math.max(25,w2*c2);
+  document.getElementById('f-svg').innerHTML=
+    '<rect x="'+((360-w1)/2)+'" y="15" width="'+w1+'" height="36" fill="#2fc6f6" opacity="0.35"/><text x="180" y="38" fill="#e6edf3" text-anchor="middle" font-size="12">Лиды: '+leads+'</text>'+
+    '<rect x="'+((360-w2)/2)+'" y="65" width="'+w2+'" height="36" fill="#2fc6f6" opacity="0.6"/><text x="180" y="88" fill="#e6edf3" text-anchor="middle" font-size="12">Сделки: '+deals+'</text>'+
+    '<rect x="'+((360-w3)/2)+'" y="115" width="'+w3+'" height="36" fill="#3fb950" opacity="0.8"/><text x="180" y="138" fill="#0d1117" font-weight="bold" text-anchor="middle" font-size="12">Успех: '+won+'</text>';
+}
+function loadDemo(){calcFunnel();}
+loadDemo();
+
+</script>
+</body>
+</html>

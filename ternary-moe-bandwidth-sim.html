@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>Ternary &amp; MoE Bandwidth Simulator — Калькулятор tok/s и квантования</title>
+  <link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;Ternary &amp; MoE Bandwidth Simulator&quot;,&quot;short_name&quot;:&quot;MoE Sim&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#0b1120&quot;,&quot;theme_color&quot;:&quot;#a855f7&quot;}" />
+  <style>
+    :root { --bg:#0b1120; --surface:#111827; --surface2:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#a855f7; --mono:ui-monospace,Consolas,monospace; }
+    [data-theme="light"] { --bg:#f8fafc; --surface:#fff; --surface2:#f1f5f9; --border:#cbd5e1; --text:#0f172a; --muted:#475569; --accent:#9333ea; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    header { display:flex; justify-content:space-between; align-items:center; padding:12px 20px; background:var(--surface); border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap; }
+    .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(168,85,247,.15); color:#d8b4fe; border:1px solid rgba(168,85,247,.4); }
+    button, select { background:var(--surface2); color:var(--text); border:1px solid var(--border); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; }
+    button.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:700; }
+    main { flex:1; padding:16px 20px; max-width:1360px; width:100%; margin:0 auto; display:grid; gap:14px; }
+    .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; background:var(--surface); padding:14px; border-radius:10px; border:1px solid var(--border); }
+    label { display:grid; gap:6px; font-size:12px; color:var(--muted); }
+    input[type="range"] { width:100%; accent-color:var(--accent); }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; }
+    .kpi { font-size:24px; font-weight:700; font-family:var(--mono); margin-top:4px; color:#d8b4fe; }
+    canvas { width:100%; height:300px; background:#05080f; border:1px solid var(--border); border-radius:10px; display:block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:10px;font-weight:700;">
+      <span>⚡ Ternary &amp; MoE Bandwidth Simulator</span>
+      <span class="badge">FILE:// READY</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="btn-demo" class="primary">⚡ Пресет Ternary-MoE 70B</button>
+      <button id="btn-theme">🌓 Тема</button>
+      <button id="btn-fs">⛶ Полный экран</button>
+    </div>
+  </header>
+  <main>
+    <div class="controls">
+      <label>Железо (VRAM / Bandwidth)
+        <select id="hw">
+          <option value="24,1008">RTX 4090 (24 GB / 1008 GB/s)</option>
+          <option value="32,1792">RTX 5090 (32 GB / 1792 GB/s)</option>
+          <option value="12,360">RTX 3060 (12 GB / 360 GB/s)</option>
+          <option value="64,400">Apple M2 Max (64 GB / 400 GB/s)</option>
+          <option value="128,90">CPU DDR5 Dual-Ch (128 GB / 90 GB/s)</option>
+        </select>
+      </label>
+      <label>Квантование весов
+        <select id="quant">
+          <option value="1.58">Ternary 1.58-bit (BitNet/Bonsai)</option>
+          <option value="2.5">IQ2_XS (2.5 bpw)</option>
+          <option value="4.85" selected>Q4_K_M (4.85 bpw)</option>
+          <option value="8.5">Q8_0 (8.5 bpw)</option>
+          <option value="16">FP16 (16 bpw)</option>
+        </select>
+      </label>
+      <label>Всего параметров: <strong id="lbl-p" style="color:var(--text)">32B</strong>
+        <input id="params" type="range" min="3" max="120" value="32" />
+      </label>
+      <label>Активных параметров (MoE): <strong id="lbl-act" style="color:var(--text)">100% (Dense)</strong>
+        <input id="active" type="range" min="10" max="100" value="100" step="5" />
+      </label>
+    </div>
+    <div class="kpis">
+      <div class="card"><div class="muted">Размер весов модели</div><div id="k-wt" class="kpi">0 GB</div></div>
+      <div class="card"><div class="muted">Активно за токен (MoE)</div><div id="k-act" class="kpi">0 GB</div></div>
+      <div class="card"><div class="muted">Оценка скорости (Memory-Bound)</div><div id="k-tps" class="kpi">0 tok/s</div></div>
+      <div class="card"><div class="muted">Режим размещения</div><div id="k-fit" class="kpi">—</div></div>
+    </div>
+    <canvas id="chart" width="1100" height="300"></canvas>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    const canvas = $('chart'), ctx = canvas.getContext('2d');
+
+    function calc() {
+      const [vram, bw] = $('hw').value.split(',').map(Number);
+      const bpw = Number($('quant').value);
+      const totalB = Number($('params').value);
+      const actPct = Number($('active').value) / 100;
+
+      $('lbl-p').textContent = totalB + 'B';
+      $('lbl-act').textContent = actPct === 1 ? '100% (Dense)' : `${Math.round(actPct * 100)}% (${(totalB * actPct).toFixed(1)}B active)`;
+
+      const weightGB = (totalB * 1e9 * (bpw / 8)) / 1e9;
+      const activeGB = weightGB * actPct;
+      const fitsVRAM = weightGB + 2 <= vram;
+      const effBW = fitsVRAM ? bw * 0.78 : (vram / Math.max(weightGB, 1)) * bw * 0.4 + 45;
+      const tps = effBW / Math.max(activeGB, 0.2);
+
+      $('k-wt').textContent = weightGB.toFixed(1) + ' GB';
+      $('k-act').textContent = activeGB.toFixed(2) + ' GB';
+      $('k-tps').textContent = tps.toFixed(1) + ' tok/s';
+      $('k-fit').textContent = fitsVRAM ? '100% GPU VRAM' : 'CPU+GPU Offload';
+      $('k-fit').style.color = fitsVRAM ? '#22c55e' : '#f59e0b';
+
+      drawChart(vram, bw, totalB, actPct);
+    }
+
+    function drawChart(vram, bw, totalB, actPct) {
+      ctx.fillStyle = '#05080f'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const quants = [
+        { name: '1.58-bit Ternary', bpw: 1.58, col: '#22c55e' },
+        { name: 'IQ2_XS (2.5b)', bpw: 2.5, col: '#38bdf8' },
+        { name: 'Q4_K_M (4.85b)', bpw: 4.85, col: '#a855f7' },
+        { name: 'Q8_0 (8.5b)', bpw: 8.5, col: '#f59e0b' },
+        { name: 'FP16 (16b)', bpw: 16, col: '#ef4444' }
+      ];
+      const vals = quants.map(q => {
+        const w = totalB * (q.bpw / 8);
+        const eff = (w + 2 <= vram) ? bw * 0.78 : 55;
+        return eff / Math.max(w * actPct, 0.2);
+      });
+      const maxV = Math.max(...vals, 10);
+      quants.forEach((q, i) => {
+        const x = 60 + i * 200;
+        const h = (vals[i] / maxV) * 200;
+        ctx.fillStyle = q.col;
+        ctx.fillRect(x, 240 - h, 110, h);
+        ctx.fillStyle = '#f8fafc'; ctx.font = '13px monospace';
+        ctx.fillText(vals[i].toFixed(1) + ' t/s', x + 15, 232 - h);
+        ctx.fillStyle = '#94a3b8'; ctx.font = '12px sans-serif';
+        ctx.fillText(q.name, x, 268);
+      });
+    }
+
+    ['hw', 'quant', 'params', 'active'].forEach(id => $(id).oninput = calc);
+    $('btn-demo').onclick = () => { $('hw').value = '24,1008'; $('quant').value = '1.58'; $('params').value = 70; $('active').value = 25; calc(); };
+    $('btn-theme').onclick = () => document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+    $('btn-fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    calc();
+  </script>
+</body>
+</html>

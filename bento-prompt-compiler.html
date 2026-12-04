@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>Bento-Box Prompt Compiler &amp; Context-Slip Guard</title>
+  <link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;Bento-Box Prompt Compiler&quot;,&quot;short_name&quot;:&quot;Bento Prompt&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#0b1120&quot;,&quot;theme_color&quot;:&quot;#38bdf8&quot;}" />
+  <style>
+    :root { --bg:#0b1120; --surface:#111827; --surface2:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; --mono:ui-monospace,Consolas,monospace; }
+    [data-theme="light"] { --bg:#f8fafc; --surface:#fff; --surface2:#f1f5f9; --border:#cbd5e1; --text:#0f172a; --muted:#475569; --accent:#0284c7; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    header { display:flex; justify-content:space-between; align-items:center; padding:12px 20px; background:var(--surface); border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap; }
+    .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(56,189,248,.15); color:var(--accent); border:1px solid rgba(56,189,248,.4); }
+    button { background:var(--surface2); color:var(--text); border:1px solid var(--border); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; }
+    button.primary { background:var(--accent); color:#0b1120; border-color:var(--accent); font-weight:700; }
+    main { flex:1; padding:16px 20px; max-width:1440px; width:100%; margin:0 auto; display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    @media(max-width:950px){ main{ grid-template-columns:1fr; } }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
+    .panel-head { padding:10px 14px; background:var(--surface2); border-bottom:1px solid var(--border); font-weight:600; font-size:13px; display:flex; justify-content:space-between; align-items:center; }
+    .fields { padding:12px; display:grid; gap:10px; }
+    label { display:grid; gap:4px; font-size:12px; color:var(--muted); }
+    textarea, pre { margin:0; width:100%; background:#05080f; color:#e2e8f0; border:1px solid var(--border); border-radius:8px; padding:10px; font-family:var(--mono); font-size:12px; outline:none; white-space:pre-wrap; }
+    textarea { min-height:76px; resize:vertical; }
+    .lints { padding:10px 14px; display:grid; gap:6px; border-top:1px solid var(--border); background:var(--surface2); font-size:12px; }
+    .pill { display:inline-block; padding:2px 7px; border-radius:5px; font-size:11px; font-family:var(--mono); margin-right:6px; }
+    .pill.warn { background:rgba(245,158,11,.15); color:var(--warn); }
+    .pill.ok { background:rgba(34,197,94,.15); color:var(--ok); }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:10px;font-weight:700;">
+      <span>🍱 Bento-Box Prompt Compiler &amp; Context-Slip Guard</span>
+      <span class="badge">FILE:// READY</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="btn-demo" class="primary">⚡ Загрузить демо-данные</button>
+      <button id="btn-clean">🧹 Убрать штампы</button>
+      <button id="btn-copy">📋 Копировать XML</button>
+      <button id="btn-theme">🌓 Тема</button>
+      <button id="btn-fs">⛶ Полный экран</button>
+    </div>
+  </header>
+  <main>
+    <div class="panel">
+      <div class="panel-head"><span>Модульные блоки (Bento-Box)</span><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input id="chk-wakeup" type="checkbox" checked /> Wakeup-Call от Context Slip</label></div>
+      <div class="fields">
+        <label>1. &lt;role&gt; — Роль и фокус (без воды)<textarea id="f-role"></textarea></label>
+        <label>2. &lt;infrastructure&gt; — Стек, окружение, API<textarea id="f-infra"></textarea></label>
+        <label>3. &lt;tasks&gt; — Императивная задача<textarea id="f-tasks"></textarea></label>
+        <label>4. &lt;constraints&gt; — Жёсткие запреты (Negative Constraints)<textarea id="f-const"></textarea></label>
+        <label>5. &lt;acceptance&gt; — Критерии приёмки и формат вывода<textarea id="f-acc"></textarea></label>
+      </div>
+      <div id="lints" class="lints"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span>Скомпилированный XML-промпт</span><span id="tok-lbl" style="font-family:var(--mono);font-size:12px;color:var(--accent)">0 tok</span></div>
+      <pre id="out" style="flex:1;min-height:460px;border:0;border-radius:0;"></pre>
+    </div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    const ids = ['f-role', 'f-infra', 'f-tasks', 'f-const', 'f-acc'];
+    const clicheRe = /(You are an? (?:world-class |senior )?expert[^.]*\.?|Ты —? ?(?:опытный |ведущий )?эксперт[^.]*\.?|Think step by step\.?|Думай шаг за шагом\.?|Please be very careful\.?)/gi;
+
+    function compile() {
+      const role = $('f-role').value.trim();
+      const infra = $('f-infra').value.trim();
+      const tasks = $('f-tasks').value.trim();
+      const cons = $('f-const').value.trim();
+      const acc = $('f-acc').value.trim();
+      const wakeup = $('chk-wakeup').checked ? `\n  <context_slip_guard>\n    Before acting on long context, output a 3-bullet status check of active constraints and current goal.\n  </context_slip_guard>` : '';
+
+      const xml = `<system_prompt>\n  <role>\n    ${role || '...'}\n  </role>\n  <infrastructure>\n    ${infra || '...'}\n  </infrastructure>\n  <tasks>\n    ${tasks || '...'}\n  </tasks>\n  <constraints>\n    ${cons || '...'}\n  </constraints>\n  <acceptance_criteria>\n    ${acc || '...'}\n  </acceptance_criteria>${wakeup}\n</system_prompt>`;
+      $('out').textContent = xml;
+      $('tok-lbl').textContent = `~${Math.ceil(xml.length / 3.6)} tok`;
+
+      const full = ids.map(i => $(i).value).join(' ');
+      const issues = [];
+      const m = full.match(clicheRe);
+      if (m) issues.push(`<span class="pill warn">WATER</span> Найдены пустые штампы (${m.length}): "${m[0].slice(0, 40)}" — они тратят токены без прироста качества.`);
+      if (/concise|кратко/i.test(full) && /detailed|подробно|exhaustive/i.test(full)) issues.push(`<span class="pill warn">CONFLICT</span> Противоречие: одновременно запрошены "кратко" и "подробно".`);
+      if (!cons) issues.push(`<span class="pill warn">NO_GUARD</span> Не заданы жёсткие запреты (&lt;constraints&gt;).`);
+      $('lints').innerHTML = issues.length ? issues.join('<br/>') : '<span class="pill ok">CLEAN</span> Штампов и противоречий не обнаружено.';
+
+      localStorage.setItem('bento_prompt_v1', JSON.stringify(ids.map(i => $(i).value)));
+    }
+
+    $('btn-clean').onclick = () => {
+      ids.forEach(i => $(i).value = $(i).value.replace(clicheRe, '').replace(/\s{2,}/g, ' ').trim());
+      compile();
+    };
+    $('btn-demo').onclick = () => {
+      $('f-role').value = 'You are an expert senior code reviewer. Проверяй диффы с упором на безопасность и граничные случаи.';
+      $('f-infra').value = 'Python 3.12, FastAPI, PostgreSQL 16, Docker Compose.';
+      $('f-tasks').value = 'Найди баги, гонки и утечки секретов в переданном патче. Отвечай кратко и максимально подробно.';
+      $('f-const').value = 'Не выдумывай несуществующие файлы. Не переписывай код целиком без запроса.';
+      $('f-acc').value = 'Список проблем в Markdown: файл, строка, риск, минимальный фикс.';
+      compile();
+    };
+    $('btn-copy').onclick = () => navigator.clipboard.writeText($('out').textContent);
+    $('btn-theme').onclick = () => document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+    $('btn-fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    ids.forEach(i => $(i).oninput = compile);
+    $('chk-wakeup').onchange = compile;
+
+    const saved = localStorage.getItem('bento_prompt_v1');
+    if (saved) { try { JSON.parse(saved).forEach((v, idx) => $(ids[idx]).value = v); } catch {} }
+    compile();
+  </script>
+</body>
+</html>

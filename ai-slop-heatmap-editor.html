@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI-SLOP &amp; GPTISM HEATMAP EDITOR</title>
+  <style>
+    :root[data-theme="black"] {
+      --bg: #000000;
+      --surface: #0a0a0a;
+      --surface-2: #121214;
+      --border: #262626;
+      --border-strong: #3f3f46;
+      --text: #e5e5e5;
+      --muted: #8a8a93;
+      --accent: #00e5ff;
+      --accent-dim: rgba(0, 229, 255, 0.12);
+      --ok: #22c55e;
+      --ok-dim: rgba(34, 197, 94, 0.14);
+      --warn: #f59e0b;
+      --warn-dim: rgba(245, 158, 11, 0.18);
+      --danger: #ef4444;
+      --danger-dim: rgba(239, 68, 68, 0.22);
+      --struct: #22d3ee;
+      --struct-dim: rgba(34, 211, 238, 0.16);
+      --grid: rgba(255, 255, 255, 0.035);
+      --grid-major: rgba(255, 255, 255, 0.07);
+    }
+    :root[data-theme="dark"] {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-2: #1c222b;
+      --border: #30363d;
+      --border-strong: #484f58;
+      --text: #c9d1d9;
+      --muted: #8b949e;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.12);
+      --ok: #3fb950;
+      --ok-dim: rgba(63, 185, 80, 0.14);
+      --warn: #d29922;
+      --warn-dim: rgba(210, 153, 34, 0.20);
+      --danger: #f85149;
+      --danger-dim: rgba(248, 81, 73, 0.22);
+      --struct: #38bdf8;
+      --struct-dim: rgba(56, 189, 248, 0.18);
+      --grid: rgba(56, 189, 248, 0.04);
+      --grid-major: rgba(56, 189, 248, 0.08);
+    }
+    :root[data-theme="light"] {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #cbd5e1;
+      --border-strong: #94a3b8;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-dim: rgba(2, 132, 199, 0.10);
+      --ok: #15803d;
+      --ok-dim: rgba(21, 128, 61, 0.12);
+      --warn: #b45309;
+      --warn-dim: rgba(245, 158, 11, 0.22);
+      --danger: #b91c1c;
+      --danger-dim: rgba(239, 68, 68, 0.20);
+      --struct: #0369a1;
+      --struct-dim: rgba(2, 132, 199, 0.16);
+      --grid: rgba(15, 23, 42, 0.04);
+      --grid-major: rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      background-image:
+        linear-gradient(to right, var(--grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid) 1px, transparent 1px),
+        linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px);
+      background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+    }
+
+    .mono { font-family: ui-monospace, "JetBrains Mono", "Fira Code", Consolas, monospace; }
+
+    .app-shell {
+      display: grid;
+      grid-template-rows: 46px 1fr 26px;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Topbar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 12px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+      overflow-x: auto;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .brand-mark { color: var(--accent); font-size: 15px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      border-radius: 2px;
+      white-space: nowrap;
+    }
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    .sep {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+
+    button, select {
+      font-family: inherit;
+      font-size: 12px;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 4px 9px;
+      cursor: pointer;
+      border-radius: 2px;
+      white-space: nowrap;
+      transition: border-color 0.12s, background-color 0.12s;
+    }
+    button:hover, select:hover {
+      border-color: var(--border-strong);
+      background: var(--bg);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.primary {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    button.primary:hover {
+      background: var(--accent);
+      color: var(--bg);
+    }
+    button.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    /* Main 3-column workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 1fr 310px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-right: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .pane:last-child { border-right: none; }
+
+    .pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 12px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .pane-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      text-transform: none;
+      letter-spacing: 0;
+      font-weight: 500;
+    }
+
+    /* Left Pane: Textarea */
+    #editor-input {
+      flex: 1;
+      width: 100%;
+      resize: none;
+      border: none;
+      outline: none;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 14px;
+      line-height: 1.68;
+      overflow-y: auto;
+    }
+    #editor-input::placeholder { color: var(--muted); opacity: 0.7; }
+
+    /* Middle Pane: Heatmap */
+    .heatmap-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg);
+    }
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .filter-pills {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .sev-btn {
+      font-size: 11px;
+      padding: 2px 7px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot.high { background: var(--danger); }
+    .dot.medium { background: var(--warn); }
+    .dot.structural { background: var(--struct); }
+
+    #heatmap-view {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      font-size: 14px;
+      line-height: 1.68;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .empty-state {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 24px 8px;
+      text-align: center;
+      border: 1px dashed var(--border);
+      background: var(--surface);
+    }
+
+    /* Highlight Marks */
+    mark.slop {
+      color: inherit;
+      padding: 1px 3px;
+      margin: 0 1px;
+      border-radius: 2px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: filter 0.1s, transform 0.1s;
+    }
+    mark.slop:hover { filter: brightness(1.15); }
+    mark.slop.selected {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    mark.slop.sev-high {
+      background: var(--danger-dim);
+      border-bottom-color: var(--danger);
+    }
+    mark.slop.sev-medium {
+      background: var(--warn-dim);
+      border-bottom-color: var(--warn);
+    }
+    mark.slop.sev-structural {
+      background: var(--struct-dim);
+      border-bottom-color: var(--struct);
+    }
+
+    /* Inline Action Popover / Bar */
+    #action-popover {
+      position: fixed;
+      z-index: 100;
+      width: 320px;
+      max-width: calc(100vw - 24px);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      padding: 10px 12px;
+      display: none;
+      border-radius: 3px;
+    }
+    #action-popover.open { display: block; }
+    .pop-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .pop-badge {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 2px;
+      letter-spacing: 0.05em;
+    }
+    .pop-badge.high { background: var(--danger-dim); color: var(--danger); border: 1px solid var(--danger); }
+    .pop-badge.medium { background: var(--warn-dim); color: var(--warn); border: 1px solid var(--warn); }
+    .pop-badge.structural { background: var(--struct-dim); color: var(--struct); border: 1px solid var(--struct); }
+    .pop-close {
+      padding: 1px 6px;
+      font-size: 11px;
+      line-height: 1.2;
+    }
+    .pop-match {
+      font-weight: 600;
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+    .pop-reason {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .pop-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .pop-actions button {
+      font-size: 11px;
+      padding: 4px 8px;
+    }
+    .pop-actions button.delete-btn {
+      border-color: var(--danger);
+      color: var(--danger);
+      background: var(--danger-dim);
+    }
+    .pop-actions button.delete-btn:hover {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    /* Right Pane: Telemetry & Metrics */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--surface);
+      overflow-y: auto;
+    }
+    .metric-card {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .metric-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .score-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .score-big {
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .score-label {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 2px;
+    }
+    .progress-track {
+      height: 8px;
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+    }
+    .stat-box .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+    .stat-box .v { font-size: 14px; font-weight: 700; margin-top: 2px; }
+
+    .sparkline-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 6px;
+      margin-top: 8px;
+    }
+    #rhythm-svg {
+      width: 100%;
+      height: 46px;
+      display: block;
+    }
+
+    .repeat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .repeat-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 7px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 11px;
+    }
+    .repeat-count {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* Statusbar */
+    .statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 1020px) {
+      .workspace {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: 1fr 220px;
+      }
+      .sidebar {
+        grid-column: 1 / -1;
+        border-top: 1px solid var(--border);
+        flex-direction: row;
+        overflow-x: auto;
+      }
+      .metric-card {
+        min-width: 240px;
+        border-bottom: none;
+        border-right: 1px solid var(--border);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">◈</span>
+        <span>AI-SLOP HEATMAP EDITOR</span>
+        <span class="pill mono">FILE:// READY</span>
+        <span class="pill mono" id="detected-lang-pill">AUTO</span>
+      </div>
+
+      <div class="toolbar-group">
+        <button type="button" class="primary" id="btn-demo-ru" title="Загрузить русский текст с ИИ-штампами">Демо: RU</button>
+        <button type="button" class="primary" id="btn-demo-en" title="Load English AI-slop sample">Демо: EN</button>
+        <button type="button" id="btn-demo-mix" title="Загрузить двуязычный пример">RU+EN</button>
+        <div class="sep"></div>
+        <label class="mono" style="font-size:11px;color:var(--muted);">Язык:</label>
+        <select id="lang-filter" aria-label="Фильтр языка">
+          <option value="auto">Auto (RU+EN)</option>
+          <option value="ru">Только RU</option>
+          <option value="en">Only EN</option>
+        </select>
+        <div class="sep"></div>
+        <button type="button" id="btn-undo" disabled title="Отменить последнюю правку из тепловой карты">↶ Отменить</button>
+        <button type="button" id="btn-clear" title="Очистить редактор">Очистить</button>
+        <div class="sep"></div>
+        <button type="button" id="btn-copy">Копировать текст</button>
+        <button type="button" id="btn-download">Скачать .md</button>
+        <div class="sep"></div>
+        <select id="theme-select" aria-label="Тема оформления" title="Тема интерфейса">
+          <option value="dark">Dark</option>
+          <option value="black">Black</option>
+          <option value="light">Light</option>
+        </select>
+      </div>
+    </header>
+
+    <!-- Main 3-Pane Workspace -->
+    <main class="workspace">
+      <!-- Left: Raw Textarea -->
+      <section class="pane">
+        <div class="pane-head">
+          <span>Исходный черновик (Редактор)</span>
+          <div class="pane-head-actions mono">
+            <span id="editor-counts">0 слов · 0 симв.</span>
+          </div>
+        </div>
+        <textarea id="editor-input" spellcheck="false" placeholder="Вставьте сюда черновик статьи, поста или письма — или нажмите «Демо: RU» / «Демо: EN» сверху, чтобы мгновенно увидеть тепловую карту LLM-штампов..."></textarea>
+      </section>
+
+      <!-- Center: Interactive Heatmap -->
+      <section class="pane">
+        <div class="pane-head">
+          <span>Тепловая карта (Клик по фрагменту → правка)</span>
+          <div class="pane-head-actions mono">
+            <span id="hits-summary">0 совпадений</span>
+          </div>
+        </div>
+        <div class="heatmap-wrap">
+          <div class="filter-bar">
+            <div class="filter-pills">
+              <button type="button" class="sev-btn active" data-sev="all">Все</button>
+              <button type="button" class="sev-btn" data-sev="high"><span class="dot high"></span>Критические <span class="mono" id="cnt-high">0</span></button>
+              <button type="button" class="sev-btn" data-sev="medium"><span class="dot medium"></span>Средние <span class="mono" id="cnt-medium">0</span></button>
+              <button type="button" class="sev-btn" data-sev="structural"><span class="dot structural"></span>Структура <span class="mono" id="cnt-structural">0</span></button>
+            </div>
+            <span class="mono" style="font-size:11px;color:var(--muted);" id="fixes-applied">Правок: 0</span>
+          </div>
+          <div id="heatmap-view"></div>
+        </div>
+      </section>
+
+      <!-- Right: Metrics & Rhythm -->
+      <aside class="sidebar">
+        <div class="metric-card">
+          <div class="metric-title">
+            <span>Индекс синтетичности</span>
+            <span class="mono" id="slop-verdict-tag">—</span>
+          </div>
+          <div class="score-row">
+            <span class="score-big mono" id="synthetic-score">0%</span>
+            <span class="score-label mono" id="synthetic-badge">Ожидание</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="synthetic-bar"></div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box">
+              <div class="k">Штампов / 100 сл.</div>
+              <div class="v mono" id="metric-density">0.0</div>
+            </div>
+            <div class="stat-box">
+              <div class="k">Длинные тире (—)</div>
+              <div class="v mono" id="metric-emdash">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-title">
+            <span>Ритм предложений (Burstiness)</span>
+            <span class="mono" id="burst-label">—</span>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box">
+              <div class="k">Предложений</div>
+              <div class="v mono" id="metric-sentences">0</div>
+            </div>
+            <div class="stat-box">
+              <div class="k">Ср. длина (сл.)</div>
+              <div class="v mono" id="metric-avglen">0.0</div>
+            </div>
+            <div class="stat-box">
+              <div class="k">Разброс (σ)</div>
+              <div class="v mono" id="metric-stddev">0.0</div>
+            </div>
+            <div class="stat-box">
+              <div class="k">Вариация (CV)</div>
+              <div class="v mono" id="metric-cv">0.00</div>
+            </div>
+          </div>
+          <div class="sparkline-box" title="Длина каждого предложения (в словах). Ровный забор = признак генерации LLM.">
+            <svg id="rhythm-svg" viewBox="0 0 260 46" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+
+        <div class="metric-card" style="flex:1;">
+          <div class="metric-title">
+            <span>Топ повторов слов</span>
+            <span class="mono">≥ 2 раз</span>
+          </div>
+          <div class="repeat-list" id="repeat-list">
+            <div style="color:var(--muted);font-size:11px;">Нет данных</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Statusbar -->
+    <footer class="statusbar mono">
+      <span id="status-msg">Готов к анализу. Всё работает локально в браузере (zero-cloud).</span>
+      <span>Словарь: <span id="dict-count">0</span> паттернов RU/EN</span>
+    </footer>
+  </div>
+
+  <!-- Inline Popover for Highlighted Span -->
+  <div id="action-popover" role="dialog" aria-label="Варианты правки">
+    <div class="pop-head">
+      <span class="pop-badge" id="pop-badge">HIGH</span>
+      <button type="button" class="pop-close" id="pop-close" title="Закрыть (Esc)">✕</button>
+    </div>
+    <div class="pop-match mono" id="pop-match"></div>
+    <div class="pop-reason" id="pop-reason"></div>
+    <div class="pop-actions" id="pop-actions"></div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =========================================================================
+      // 1. DOCK_THEME BRIDGE & LOCAL THEME
+      // =========================================================================
+      var themeSelect = document.getElementById("theme-select");
+      function applyTheme(theme) {
+        if (theme === "black" || theme === "dark" || theme === "light") {
+          document.documentElement.setAttribute("data-theme", theme);
+          themeSelect.value = theme;
+        }
+      }
+      themeSelect.addEventListener("change", function () {
+        applyTheme(themeSelect.value);
+      });
+      window.addEventListener("message", function (event) {
+        var d = event && event.data;
+        if (d && d.type === "DOCK_THEME" && typeof d.theme === "string") {
+          applyTheme(d.theme);
+        }
+      });
+
+      // =========================================================================
+      // 2. BILINGUAL AI-SLOP & GPTISM DICTIONARY (85+ PATTERNS)
+      // =========================================================================
+      // severity: "high" | "medium" | "structural"
+      // lang: "ru" | "en"
+      var RULES = [
+        // --- EN: HIGH (Blatant GPTisms) ---
+        { id: "en-delve", lang: "en", sev: "high", re: /\bdelv(?:e|es|ed|ing)(?:\s+(?:into|deeper\s+into))?\b/gi, reason: "Классический маркер ChatGPT/Claude (#1 по частоте).", suggestions: ["explore", "examine", "dig into", "look at"] },
+        { id: "en-tapestry", lang: "en", sev: "high", re: /\b(?:rich\s+)?tapestry(?:\s+of)?\b/gi, reason: "Заезженная метафора LLM для описания разнообразия.", suggestions: ["mix of", "network of", "range of"] },
+        { id: "en-testament", lang: "en", sev: "high", re: /\b(?:stands\s+as\s+a\s+|is\s+a\s+)?testament\s+to\b/gi, reason: "Пафосный ИИ-штамп вместо простого «показывает/доказывает».", suggestions: ["shows", "proves", "reflects"] },
+        { id: "en-fast-paced", lang: "en", sev: "high", re: /\bin\s+today'?s\s+(?:fast-paced|rapidly\s+evolving|ever-changing|digital|modern)\s+(?:world|landscape|era|age)\b/gi, reason: "Шаблонное вступление из учебника по промптингу.", suggestions: ["Today", "Currently"], deletable: true },
+        { id: "en-landscape", lang: "en", sev: "high", re: /\b(?:evolving|digital|competitive|modern)\s+landscape\b/gi, reason: "Абстрактный канцелярит LLM.", suggestions: ["market", "field", "industry", "space"] },
+        { id: "en-game-changer", lang: "en", sev: "high", re: /\bgame[- ]changer\b/gi, reason: "Избитый маркетинговый штамп ИИ.", suggestions: ["major shift", "breakthrough", "big advantage"] },
+        { id: "en-embark", lang: "en", sev: "high", re: /\bembark(?:s|ed|ing)?\s+on\s+(?:a\s+|this\s+)?(?:journey|quest|adventure|path)\b/gi, reason: "Патетика генеративного текста.", suggestions: ["start", "begin", "take on"] },
+        { id: "en-beacon", lang: "en", sev: "high", re: /\bbeacon\s+of\s+(?:hope|innovation|light|excellence)\b/gi, reason: "Гипербола, характерная для LLM.", suggestions: ["leader in", "example of", "model of"] },
+        { id: "en-symphony", lang: "en", sev: "high", re: /\bsymphony\s+of\b/gi, reason: "Искусственная поэтизация.", suggestions: ["blend of", "combination of"] },
+        { id: "en-double-edged", lang: "en", sev: "high", re: /\bdouble-edged\s+sword\b/gi, reason: "Клише для описания плюсов и минусов.", suggestions: ["trade-off", "mixed blessing", "risk and reward"] },
+        { id: "en-unleash", lang: "en", sev: "high", re: /\bunleash(?:es|ed|ing)?\s+(?:the\s+)?(?:full\s+)?potential\b/gi, reason: "Маркетинговый штамп LLM.", suggestions: ["use", "apply", "get more from"] },
+        { id: "en-unlock", lang: "en", sev: "high", re: /\bunlock(?:s|ed|ing)?\s+(?:new\s+)?(?:possibilities|potential|insights|opportunities)\b/gi, reason: "Частый оборот в выводах ИИ.", suggestions: ["enable", "open up", "create"] },
+        { id: "en-ever-evolving", lang: "en", sev: "high", re: /\bever-evolving\b/gi, reason: "Штамп-заглушка для описания изменений.", suggestions: ["changing", "shifting", "dynamic"] },
+        { id: "en-paradigm", lang: "en", sev: "high", re: /\bparadigm\s+shift\b/gi, reason: "Тяжеловесное корпоративное клише.", suggestions: ["major change", "new approach"] },
+        { id: "en-treasure-trove", lang: "en", sev: "high", re: /\btreasure\s+trove\s+of\b/gi, reason: "Вычурный оборот LLM.", suggestions: ["collection of", "source of", "lots of"] },
+        { id: "en-spearhead", lang: "en", sev: "high", re: /\bspearhead(?:s|ed|ing)?\b/gi, reason: "Типичный ИИ-глагол для резюме и отчётов.", suggestions: ["lead", "drive", "run"] },
+        { id: "en-realm", lang: "en", sev: "high", re: /\bin\s+the\s+realm\s+of\b/gi, reason: "Книжный канцелярит вместо простого «in».", suggestions: ["in", "within", "for"] },
+        { id: "en-cornerstone", lang: "en", sev: "high", re: /\bcornerstone\s+of\b/gi, reason: "Заезженная метафора важности.", suggestions: ["core of", "basis of", "key part of"] },
+
+        // --- EN: MEDIUM (Filler, Hedges, Corporate Slop) ---
+        { id: "en-pivotal", lang: "en", sev: "medium", re: /\bpivotal(?:\s+role)?\b/gi, reason: "Сверхчастотное слово в ответах GPT-4/Claude.", suggestions: ["key", "central", "important"] },
+        { id: "en-seamless", lang: "en", sev: "medium", re: /\bseamless(?:ly)?\b/gi, reason: "Рекламный штамп без конкретики.", suggestions: ["smooth", "direct", "without friction"] },
+        { id: "en-elevate", lang: "en", sev: "medium", re: /\belevat(?:e|es|ed|ing)\b/gi, reason: "Искусственное завышение стиля.", suggestions: ["improve", "boost", "raise"] },
+        { id: "en-foster", lang: "en", sev: "medium", re: /\bfoster(?:s|ed|ing)?\b/gi, reason: "Канцелярский глагол LLM.", suggestions: ["encourage", "build", "support"] },
+        { id: "en-leverage", lang: "en", sev: "medium", re: /\bleverag(?:e|es|ed|ing)\b/gi, reason: "Корпоративный жаргон вместо «use».", suggestions: ["use", "apply", "rely on"] },
+        { id: "en-worth-noting", lang: "en", sev: "medium", re: /\bit(?:'s|\s+is)\s+worth\s+noting(?:\s+that)?\b/gi, reason: "Вода-связка, не несущая смысла.", suggestions: ["Note that"], deletable: true },
+        { id: "en-underscore", lang: "en", sev: "medium", re: /\bunderscor(?:e|es|ed|ing)\b/gi, reason: "Частый академический штамп ИИ.", suggestions: ["highlight", "show", "stress"] },
+        { id: "en-paramount", lang: "en", sev: "medium", re: /\bof\s+paramount\s+importance\b|\bparamount\b/gi, reason: "Чрезмерно напыщенное слово.", suggestions: ["critical", "essential", "vital"] },
+        { id: "en-myriad", lang: "en", sev: "medium", re: /\bmyriad(?:\s+of)?\b/gi, reason: "Вычурный синоним «many».", suggestions: ["many", "countless", "various"] },
+        { id: "en-multifaceted", lang: "en", sev: "medium", re: /\bmultifaceted\b/gi, reason: "Любимое прилагательное LLM.", suggestions: ["complex", "varied", "layered"] },
+        { id: "en-holistic", lang: "en", sev: "medium", re: /\bholistic(?:\s+approach)?\b/gi, reason: "Размытый консалтинговый термин.", suggestions: ["full", "complete", "end-to-end"] },
+        { id: "en-robust", lang: "en", sev: "medium", re: /\brobust\b/gi, reason: "Универсальный эпитет ИИ для всего подряд.", suggestions: ["strong", "reliable", "solid"] },
+        { id: "en-nuanced", lang: "en", sev: "medium", re: /\bnuanced\b/gi, reason: "Штамп для имитации глубины анализа.", suggestions: ["subtle", "detailed", "balanced"] },
+        { id: "en-intricate", lang: "en", sev: "medium", re: /\bintricate\b/gi, reason: "Чрезмерно частое слово при описании систем.", suggestions: ["complex", "detailed", "fine"] },
+        { id: "en-meticulous", lang: "en", sev: "medium", re: /\bmeticulous(?:ly)?\b/gi, reason: "ИИ-штамп для описания аккуратности.", suggestions: ["careful", "thorough", "exact"] },
+        { id: "en-beacon-crucial", lang: "en", sev: "medium", re: /\bplay(?:s|ed|ing)?\s+a\s+crucial\s+role\b/gi, reason: "Растянутая конструкция.", suggestions: ["matter", "are essential", "drive"] },
+        { id: "en-synergy", lang: "en", sev: "medium", re: /\bsynerg(?:y|ies|istic)\b/gi, reason: "Корпоративное клише.", suggestions: ["teamwork", "combined effect"] },
+        { id: "en-cutting-edge", lang: "en", sev: "medium", re: /\bcutting-edge\b/gi, reason: "Банальный эпитет новизны.", suggestions: ["modern", "latest", "advanced"] },
+        { id: "en-harness", lang: "en", sev: "medium", re: /\bharness(?:es|ed|ing)?\s+(?:the\s+)?power\b/gi, reason: "Штамп про использование технологий.", suggestions: ["use", "apply"] },
+        { id: "en-in-conclusion", lang: "en", sev: "medium", re: /\b(?:in\s+conclusion|to\s+sum\s+up|ultimately),?\s*/gi, reason: "Школьно-шаблонное завершение.", suggestions: ["Overall, ", "In short, "], deletable: true },
+        { id: "en-moreover", lang: "en", sev: "medium", re: /^(?:moreover|furthermore|additionally),?\s+/gim, reason: "Механическая связка в начале абзаца.", suggestions: ["Also, ", "Plus, "], deletable: true },
+        { id: "en-nexus", lang: "en", sev: "high", re: /\bnexus\s+(?:of|between)\b/gi, reason: "Заезженное слово-маркер GPT-4.", suggestions: ["link between", "hub for", "intersection of"] },
+        { id: "en-kaleidoscope", lang: "en", sev: "high", re: /\bkaleidoscope\s+of\b/gi, reason: "Искусственная поэтизация разнообразия.", suggestions: ["mix of", "variety of"] },
+        { id: "en-linchpin", lang: "en", sev: "high", re: /\blinchpin\s+of\b/gi, reason: "Вычурный синоним «key part».", suggestions: ["key part of", "core of"] },
+        { id: "en-bolster", lang: "en", sev: "medium", re: /\bbolster(?:s|ed|ing)?\b/gi, reason: "Частый деловой штамп LLM.", suggestions: ["strengthen", "support", "boost"] },
+        { id: "en-navigate", lang: "en", sev: "medium", re: /\bnavigat(?:e|es|ed|ing)\s+the\s+(?:complexities|challenges|landscape)\b/gi, reason: "Шаблонная метафора «навигации по сложностям».", suggestions: ["handle", "deal with", "work through"] },
+        { id: "en-tailored", lang: "en", sev: "medium", re: /\btailored\s+(?:to\s+meet|solutions?|approach)\b/gi, reason: "Рекламное клише.", suggestions: ["built for", "custom", "made for"] },
+
+        // --- RU: HIGH (Явные ИИ-штампы и кальки) ---
+        { id: "ru-testament", lang: "ru", sev: "high", re: /является\s+ярким\s+свидетельством(?:\s+того,?\s+что)?/gi, reason: "Дословная калька английского «is a testament to».", suggestions: ["показывает", "подтверждает", "говорит о том, что"] },
+        { id: "ru-fast-paced", lang: "ru", sev: "high", re: /в\s+современном\s+(?:быстро\s+меняющемся|динамичном|стремительном|цифровом)\s+мире/gi, reason: "Абсолютный рекордсмен среди ИИ-вступлений.", suggestions: ["Сегодня", "Сейчас"], deletable: true },
+        { id: "ru-horizons", lang: "ru", sev: "high", re: /открыва(?:ет|ют|л|ла)\s+новые\s+горизонты/gi, reason: "Пафосное клише генеративных текстов.", suggestions: ["даёт новые возможности", "позволяет делать больше"] },
+        { id: "ru-dive-into", lang: "ru", sev: "high", re: /погрузиться\s+в\s+(?:удивительный\s+)?мир/gi, reason: "Калька с «dive/delve into the world of».", suggestions: ["разобраться в", "изучить", "посмотреть на"] },
+        { id: "ru-tapestry", lang: "ru", sev: "high", re: /(?:богат(?:ая|ой|ую)|сложн(?:ая|ой|ую))\s+палитра|гобелен\s+событий/gi, reason: "Калька с «rich tapestry».", suggestions: ["сочетание", "набор", "разнообразие"] },
+        { id: "ru-beacon", lang: "ru", sev: "high", re: /маяк(?:ом)?\s+(?:надежды|инноваций|прогресса)/gi, reason: "Переводная гипербола GPT.", suggestions: ["ориентир", "лидер", "пример"] },
+        { id: "ru-game-changer", lang: "ru", sev: "high", re: /меня(?:ет|ют)\s+правила\s+игры/gi, reason: "Прямая калька «game-changer».", suggestions: ["сильно влияет", "ломает привычный подход", "даёт преимущество"] },
+        { id: "ru-cornerstone", lang: "ru", sev: "high", re: /краеугольн(?:ый|ым|ого)\s+камень|камнем/gi, reason: "Тяжеловесный штамп вместо «основа».", suggestions: ["основа", "база", "главная часть"] },
+        { id: "ru-unlock", lang: "ru", sev: "high", re: /раскрыть\s+(?:весь\s+|полный\s+)?потенциал/gi, reason: "Маркетинговая калька «unlock full potential».", suggestions: ["использовать возможности", "выжать максимум"] },
+        { id: "ru-journey", lang: "ru", sev: "high", re: /отправиться\s+в\s+(?:увлекательное\s+)?путешествие/gi, reason: "Калька «embark on a journey» в нетуристическом контексте.", suggestions: ["начать путь", "попробовать", "заняться"] },
+        { id: "ru-symphony", lang: "ru", sev: "high", re: /симфония\s+(?:вкусов|смыслов|технологий|данных)/gi, reason: "Вычурная метафора ИИ.", suggestions: ["сочетание", "синтез"] },
+        { id: "ru-catalyst", lang: "ru", sev: "high", re: /мощн(?:ый|ым)\s+катализатор(?:ом)?/gi, reason: "Избитое образное сравнение.", suggestions: ["толчок", "ускоритель", "причина"] },
+        { id: "ru-double-edged", lang: "ru", sev: "high", re: /палк(?:а|ой)\s+о\s+двух\s+концах|обоюдоостр(?:ый|ым)\s+меч/gi, reason: "Шаблонное описание компромисса.", suggestions: ["компромисс", "имеет и плюсы, и минусы"] },
+        { id: "ru-unprecedented", lang: "ru", sev: "high", re: /беспрецедентн(?:ый|ые|ым|ого)\s+(?:рост|масштаб|уровень|возможности)/gi, reason: "Завышенная оценка без цифр.", suggestions: ["быстрый", "заметный", "резкий"] },
+
+        // --- RU: MEDIUM (Канцелярит и вводная вода) ---
+        { id: "ru-pivotal", lang: "ru", sev: "medium", re: /игра(?:ет|ют|л|ла)\s+(?:ключевую|решающую|важнейшую)\s+роль/gi, reason: "Калька «plays a pivotal role» — почти всегда можно сказать короче.", suggestions: ["критически важен", "определяет", "главное здесь —"] },
+        { id: "ru-comprehensive", lang: "ru", sev: "medium", re: /комплексн(?:ый|ым|ого|ому)\s+подход(?:ом|а|у)?/gi, reason: "Размытый канцелярит без деталей.", suggestions: ["системный подход", "проработка со всех сторон"] },
+        { id: "ru-seamless", lang: "ru", sev: "medium", re: /бесшовн(?:ая|ой|ую|ое)\s+интеграци(?:я|и|ю)|бесшовно/gi, reason: "Рекламный штамп «seamless integration».", suggestions: ["простая стыковка", "работает без сбоев", "нативная связка"] },
+        { id: "ru-worth-noting", lang: "ru", sev: "medium", re: /(?:особенно\s+)?важно\s+отметить,?\s*(?:что)?|стоит\s+(?:подчеркнуть|отметить),?\s*(?:что)?/gi, reason: "Пустая вводная, которую можно смело выкинуть.", suggestions: ["При этом"], deletable: true },
+        { id: "ru-summary", lang: "ru", sev: "medium", re: /подводя\s+итог(?:и)?,?\s*(?:можно\s+сказать,?\s*(?:что)?)?/gi, reason: "Шаблонная связка перед выводом.", suggestions: ["В сухом остатке:", "Коротко:"], deletable: true },
+        { id: "ru-in-conclusion", lang: "ru", sev: "medium", re: /в\s+заключение\s+(?:хочется|стоит|можно)\s+(?:отметить|сказать)/gi, reason: "Канцелярское завершение абзаца.", suggestions: ["Итог:"], deletable: true },
+        { id: "ru-landscape", lang: "ru", sev: "medium", re: /цифров(?:ой|ом|ого)\s+ландшафт(?:е|а)?/gi, reason: "Калька «digital landscape».", suggestions: ["рынок", "среда", "индустрия"] },
+        { id: "ru-effective-tool", lang: "ru", sev: "medium", re: /(?:мощный|эффективный|незаменимый)\s+инструмент/gi, reason: "Общая фраза без фактов.", suggestions: ["рабочий способ", "удобное решение"] },
+        { id: "ru-allows-us", lang: "ru", sev: "medium", re: /позволя(?:ет|ют)\s+не\s+только\s+/gi, reason: "Синтаксическая заготовка LLM.", suggestions: ["помогает "] },
+        { id: "ru-moreover", lang: "ru", sev: "medium", re: /(?:^|\n)\s*(?:более\s+того|кроме\s+того|помимо\s+этого|таким\s+образом),?\s+/gi, reason: "Автоматическая связка в начале абзаца.", suggestions: ["\nПри этом ", "\nА ещё "], deletable: true },
+        { id: "ru-ecosystem", lang: "ru", sev: "medium", re: /динамичн(?:ая|ой|ую)\s+экосистем(?:а|е|у)/gi, reason: "Корпоративное клише.", suggestions: ["среда", "связка сервисов"] },
+        { id: "ru-individual", lang: "ru", sev: "medium", re: /индивидуальн(?:ый|ым|ого)\s+подход/gi, reason: "Штамп из лендингов.", suggestions: ["настройка под задачу", "персональная работа"] },
+        { id: "ru-new-level", lang: "ru", sev: "medium", re: /вывести\s+на\s+(?:качественно\s+)?новый\s+уровень/gi, reason: "Калька «take to the next level».", suggestions: ["заметно улучшить", "ускорить", "масштабировать"] },
+        { id: "ru-wide-spectrum", lang: "ru", sev: "medium", re: /широк(?:ий|ого|ом)\s+спектр\s+(?:задач|возможностей|услуг|решений)/gi, reason: "Размытое обобщение.", suggestions: ["разные задачи", "множество сценариев"] },
+        { id: "ru-balance", lang: "ru", sev: "medium", re: /идеальн(?:ый|ым)\s+баланс\s+между/gi, reason: "ИИ-формула для описания компромисса.", suggestions: ["разумное сочетание"] },
+        { id: "ru-future-belongs", lang: "ru", sev: "medium", re: /будущее\s+(?:принадлежит|за\s+теми)/gi, reason: "Лозунг вместо аргумента.", suggestions: ["дальше выиграют те"] },
+        { id: "ru-paradigm", lang: "ru", sev: "high", re: /смен(?:а|у|ой)\s+парадигм(?:ы)?/gi, reason: "Тяжеловесная калька «paradigm shift».", suggestions: ["резкое изменение", "новый подход"] },
+        { id: "ru-navigation", lang: "ru", sev: "medium", re: /лавировать\s+в\s+(?:сложном|бурном)\s+(?:море|мире|потоке)/gi, reason: "Напыщенная метафора LLM.", suggestions: ["разбираться в", "справляться с"] },
+        { id: "ru-unique-opp", lang: "ru", sev: "medium", re: /уникальн(?:ая|ую|ые)\s+возможност(?:ь|и)/gi, reason: "Обесцененный маркетинговый штамп.", suggestions: ["шанс", "способ", "вариант"] },
+        { id: "ru-crucial-step", lang: "ru", sev: "medium", re: /решающ(?:ий|им)\s+шаг(?:ом)?\s+на\s+пути\s+к/gi, reason: "Пафосная связка.", suggestions: ["важный шаг к", "способ прийти к"] },
+        { id: "ru-not-secret", lang: "ru", sev: "medium", re: /ни\s+для\s+кого\s+не\s+секрет,?\s*(?:что)?/gi, reason: "Вода-вступление, не добавляющая фактов.", suggestions: ["Известно, что"], deletable: true },
+        { id: "ru-raises-bar", lang: "ru", sev: "medium", re: /поднима(?:ет|ют)\s+планку\s+(?:качества|стандартов)?/gi, reason: "Рекламное клише.", suggestions: ["улучшает результат", "задаёт новый стандарт"] },
+
+        // --- STRUCTURAL PATTERNS (RU & EN) ---
+        { id: "st-not-just-en", lang: "en", sev: "structural", re: /\bnot\s+(?:just|only)\s+[^.!?\n]{2,45},\s+(?:but(?:\s+also)?|it(?:'s|\s+is))\s+[^.!?\n]{2,45}/gi, reason: "Контрастная рамка «not just X, but Y» — любимая конструкция ChatGPT/Claude.", suggestions: ["Упростить до прямого утверждения"] },
+        { id: "st-not-just-ru", lang: "ru", sev: "structural", re: /не\s+(?:просто|только)\s+[^.!?\n]{2,45},?\s+(?:а(?:\s+и)?|но\s+и)\s+[^.!?\n]{2,45}/gi, reason: "Типичная антитеза LLM «не просто X, а Y».", suggestions: ["Сказать прямо без противопоставления"] },
+        { id: "st-from-to-en", lang: "en", sev: "structural", re: /\bfrom\s+[a-z][a-z\s-]{2,25}\s+to\s+[a-z][a-z\s-]{2,25}(?=[,.\n])/gi, reason: "Шаблон перечисления диапазона «from X to Y».", suggestions: ["Привести 1–2 конкретных примера"] },
+        { id: "st-from-to-ru", lang: "ru", sev: "structural", re: /\bот\s+[а-яё][а-яё\s-]{2,25}\s+до\s+[а-яё][а-яё\s-]{2,25}(?=[,.\n])/gi, reason: "Шаблонный охват «от X до Y».", suggestions: ["Назвать конкретные пункты"] },
+        { id: "st-triple-en", lang: "en", sev: "structural", re: /\b[a-z]{4,14},\s+[a-z]{4,14},\s+and\s+[a-z]{4,14}\b/gi, reason: "Тройной ряд «X, Y, and Z» — ритмический тик LLM (Rule of Three).", suggestions: ["Оставить 1–2 точных слова"] },
+        { id: "st-triple-ru", lang: "ru", sev: "structural", re: /[а-яё]{4,16},\s+[а-яё]{4,16}\s+и\s+[а-яё]{4,16}/gi, reason: "Тройное перечисление «X, Y и Z» — частая ритмика ИИ.", suggestions: ["Сократить до 1–2 точных слов"] },
+        { id: "st-emdash", lang: "all", sev: "structural", re: /\s*—\s*/g, reason: "Длинное тире (—). В умеренном количестве нормально, но LLM часто ставят по 2–4 тире на абзац.", suggestions: [", ", ": ", ". "], deletable: false }
+      ];
+
+      document.getElementById("dict-count").textContent = String(RULES.length);
+
+      // =========================================================================
+      // 3. DEMO TEXTS
+      // =========================================================================
+      var DEMO_RU = [
+        "В современном быстро меняющемся мире искусственный интеллект играет ключевую роль в трансформации бизнеса. Это не просто модный тренд, а настоящий катализатор изменений, который открывает новые горизонты для команд от стартапов до крупных корпораций.",
+        "",
+        "Бесшовная интеграция нейросетей в рабочие процессы является ярким свидетельством того, как технологии меняют правила игры. Важно отметить, что комплексный подход позволяет не только ускорить рутину, но и раскрыть весь потенциал сотрудников — создавая идеальный баланс между скоростью, качеством и креативностью.",
+        "",
+        "Более того, современные платформы предлагают широкий спектр задач — от автоматизации отчётов до глубокой аналитики данных — и позволяют вывести продукт на качественно новый уровень. Подводя итог, можно сказать, что будущее принадлежит тем, кто готов погрузиться в мир новых инструментов уже сегодня."
+      ].join("\n");
+
+      var DEMO_EN = [
+        "In today's fast-paced digital landscape, artificial intelligence plays a pivotal role in reshaping how teams operate. It is not just a passing trend, but a true game-changer that stands as a testament to human ingenuity.",
+        "",
+        "As organizations embark on this journey, seamless integration and a holistic approach are of paramount importance. It's worth noting that robust automation can elevate productivity, foster innovation, and unlock new possibilities — from daily workflows to strategic planning.",
+        "",
+        "Moreover, when we delve deeper into the rich tapestry of modern tools, we see an intricate, nuanced, and multifaceted ecosystem. In conclusion, companies that leverage these cutting-edge capabilities will unleash the full potential of their teams."
+      ].join("\n");
+
+      var DEMO_MIX = DEMO_RU + "\n\n---\n\n" + DEMO_EN;
+
+      // =========================================================================
+      // 4. STOPWORDS & LINGUISTIC HELPERS
+      // =========================================================================
+      var STOP_RU = new Set([
+        "и","в","во","не","что","он","на","я","с","со","как","а","то","все","она","так","его","но","да","ты","к","у","же","вы","за","бы","по","только","ее","мне","было","вот","от","меня","еще","нет","о","из","ему","теперь","когда","даже","ну","вдруг","ли","если","уже","или","ни","быть","был","него","до","вас","нибудь","опять","уж","вам","ведь","там","потом","себя","ничего","ей","может","они","тут","где","есть","надо","ней","для","мы","тебя","их","чем","была","сам","чтоб","без","будто","чего","раз","тоже","себе","под","будет","ж","тогда","кто","этот","того","потому","этого","какой","совсем","ним","здесь","этом","один","почти","мой","тем","чтобы","нее","сейчас","были","куда","зачем","всех","никогда","можно","при","наконец","два","об","другой","хоть","после","над","больше","тот","через","эти","нас","про","всего","них","какая","много","разве","три","эту","моя","впрочем","хорошо","свою","этой","перед","иногда","лучше","чуть","том","нельзя","такой","им","более","всегда","конечно","всю","между","это","как","при","для","или","чтобы"
+      ]);
+      var STOP_EN = new Set([
+        "the","be","to","of","and","a","in","that","have","i","it","for","not","on","with","he","as","you","do","at","this","but","his","by","from","they","we","say","her","she","or","an","will","my","one","all","would","there","their","what","so","up","out","if","about","who","get","which","go","me","when","make","can","like","time","no","just","him","know","take","people","into","year","your","good","some","could","them","see","other","than","then","now","look","only","come","its","over","think","also","back","after","use","two","how","our","work","first","well","way","even","new","want","because","any","these","give","day","most","us","is","are","was","were","been","has","had","does","did","such","very","more","may","should"
+      ]);
+
+      function detectLanguage(text) {
+        var cyr = (text.match(/[а-яёА-ЯЁ]/g) || []).length;
+        var lat = (text.match(/[a-zA-Z]/g) || []).length;
+        if (cyr === 0 && lat === 0) return "auto";
+        if (cyr > lat * 1.5) return "ru";
+        if (lat > cyr * 1.5) return "en";
+        return "mix";
+      }
+
+      // =========================================================================
+      // 5. STATE & ELEMENTS
+      // =========================================================================
+      var editorInput = document.getElementById("editor-input");
+      var heatmapView = document.getElementById("heatmap-view");
+      var langFilterEl = document.getElementById("lang-filter");
+      var detectedLangPill = document.getElementById("detected-lang-pill");
+      var editorCountsEl = document.getElementById("editor-counts");
+      var hitsSummaryEl = document.getElementById("hits-summary");
+      var cntHighEl = document.getElementById("cnt-high");
+      var cntMediumEl = document.getElementById("cnt-medium");
+      var cntStructuralEl = document.getElementById("cnt-structural");
+      var fixesAppliedEl = document.getElementById("fixes-applied");
+
+      var syntheticScoreEl = document.getElementById("synthetic-score");
+      var syntheticBadgeEl = document.getElementById("synthetic-badge");
+      var syntheticBarEl = document.getElementById("synthetic-bar");
+      var slopVerdictTagEl = document.getElementById("slop-verdict-tag");
+      var metricDensityEl = document.getElementById("metric-density");
+      var metricEmdashEl = document.getElementById("metric-emdash");
+      var metricSentencesEl = document.getElementById("metric-sentences");
+      var metricAvglenEl = document.getElementById("metric-avglen");
+      var metricStddevEl = document.getElementById("metric-stddev");
+      var metricCvEl = document.getElementById("metric-cv");
+      var rhythmSvg = document.getElementById("rhythm-svg");
+      var burstLabelEl = document.getElementById("burst-label");
+      var repeatListEl = document.getElementById("repeat-list");
+      var statusMsgEl = document.getElementById("status-msg");
+
+      var popoverEl = document.getElementById("action-popover");
+      var popBadgeEl = document.getElementById("pop-badge");
+      var popMatchEl = document.getElementById("pop-match");
+      var popReasonEl = document.getElementById("pop-reason");
+      var popActionsEl = document.getElementById("pop-actions");
+      var popCloseEl = document.getElementById("pop-close");
+
+      var btnUndo = document.getElementById("btn-undo");
+      var activeSeverityFilter = "all";
+      var undoStack = [];
+      var fixesCount = 0;
+      var currentMatches = [];
+      var selectedMatchIdx = -1;
+
+      // =========================================================================
+      // 6. ANALYSIS ENGINE (DETERMINISTIC, OFFSET-BASED)
+      // =========================================================================
+      var SEV_RANK = { high: 3, medium: 2, structural: 1 };
+
+      function findMatches(text, langMode) {
+        if (!text) return [];
+        var raw = [];
+        for (var i = 0; i < RULES.length; i++) {
+          var rule = RULES[i];
+          if (langMode === "ru" && rule.lang === "en") continue;
+          if (langMode === "en" && rule.lang === "ru") continue;
+
+          rule.re.lastIndex = 0;
+          var m;
+          while ((m = rule.re.exec(text)) !== null) {
+            if (m[0].length === 0) {
+              rule.re.lastIndex++;
+              continue;
+            }
+            var start = m.index;
+            var end = start + m[0].length;
+            // Trim leading newline if regex matched \n at start
+            if (text[start] === "\n") {
+              start++;
+            }
+            if (start < end) {
+              raw.push({
+                start: start,
+                end: end,
+                text: text.slice(start, end),
+                rule: rule
+              });
+            }
+          }
+        }
+
+        // Sort: start asc, higher severity first, longer match first
+        raw.sort(function (a, b) {
+          if (a.start !== b.start) return a.start - b.start;
+          var sr = SEV_RANK[b.rule.sev] - SEV_RANK[a.rule.sev];
+          if (sr !== 0) return sr;
+          return (b.end - b.start) - (a.end - a.start);
+        });
+
+        // Resolve overlaps greedily
+        var resolved = [];
+        var cursor = 0;
+        for (var j = 0; j < raw.length; j++) {
+          var item = raw[j];
+          if (item.start >= cursor) {
+            resolved.push(item);
+            cursor = item.end;
+          }
+        }
+        return resolved;
+      }
+
+      function computeSentences(text) {
+        if (!text.trim()) return [];
+        // Protect common abbreviations and decimals before splitting
+        var safe = text
+          .replace(/(\d)\.(\d)/g, "$1\u0001$2")
+          .replace(/\b(т\.д|т\.п|и\s+др|e\.g|i\.e|Dr|Mr|Ms|vs)\./gi, "$1\u0001");
+        var parts = safe.split(/(?:[.!?…]+|\n{2,})/);
+        var lengths = [];
+        for (var i = 0; i < parts.length; i++) {
+          var s = parts[i].replace(/\u0001/g, ".").trim();
+          if (!s) continue;
+          var words = s.match(/[a-zA-Zа-яёА-ЯЁ0-9-]+/g);
+          if (words && words.length > 0) {
+            lengths.push(words.length);
+          }
+        }
+        return lengths;
+      }
+
+      function computeRepeats(text, langMode) {
+        var words = text.toLowerCase().match(/[a-zа-яё]{3,}/g) || [];
+        var counts = Object.create(null);
+        for (var i = 0; i < words.length; i++) {
+          var w = words[i];
+          if ((langMode !== "en" && STOP_RU.has(w)) || (langMode !== "ru" && STOP_EN.has(w))) continue;
+          counts[w] = (counts[w] || 0) + 1;
+        }
+        var arr = [];
+        for (var k in counts) {
+          if (counts[k] >= 2) arr.push([k, counts[k]]);
+        }
+        arr.sort(function (a, b) {
+          if (b[1] !== a[1]) return b[1] - a[1];
+          return a[0].localeCompare(b[0]);
+        });
+        return arr.slice(0, 8);
+      }
+
+      function renderSparkline(lengths) {
+        rhythmSvg.innerHTML = "";
+        if (lengths.length === 0) return;
+        var w = 260;
+        var h = 46;
+        var maxLen = Math.max.apply(null, lengths.concat([10]));
+        var count = lengths.length;
+        var gap = count > 40 ? 1 : 2;
+        var barW = Math.max(2, (w - gap * (count - 1)) / count);
+
+        for (var i = 0; i < count; i++) {
+          var barH = Math.max(3, Math.round((lengths[i] / maxLen) * (h - 6)));
+          var rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+          rect.setAttribute("x", String(i * (barW + gap)));
+          rect.setAttribute("y", String(h - barH));
+          rect.setAttribute("width", String(barW));
+          rect.setAttribute("height", String(barH));
+          rect.setAttribute("fill", "var(--accent)");
+          rect.setAttribute("opacity", "0.82");
+          var title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+          title.textContent = "Предл. " + (i + 1) + ": " + lengths[i] + " сл.";
+          rect.appendChild(title);
+          rhythmSvg.appendChild(rect);
+        }
+      }
+
+      function analyzeAndRender() {
+        var text = editorInput.value;
+        var detected = detectLanguage(text);
+        detectedLangPill.textContent = detected === "auto" ? "AUTO" : detected.toUpperCase();
+
+        var filterVal = langFilterEl.value;
+        var effectiveLang = filterVal === "auto" ? (detected === "ru" || detected === "en" ? detected : "auto") : filterVal;
+
+        var wordMatches = text.match(/[a-zA-Zа-яёА-ЯЁ0-9-]+/g) || [];
+        var wordCount = wordMatches.length;
+        editorCountsEl.textContent = wordCount + " слов · " + text.length + " симв.";
+
+        currentMatches = findMatches(text, effectiveLang);
+
+        // Count by severity
+        var cHigh = 0, cMed = 0, cStruct = 0, emDashCount = 0;
+        for (var i = 0; i < currentMatches.length; i++) {
+          var m = currentMatches[i];
+          if (m.rule.id === "st-emdash") emDashCount++;
+          if (m.rule.sev === "high") cHigh++;
+          else if (m.rule.sev === "medium") cMed++;
+          else cStruct++;
+        }
+        cntHighEl.textContent = String(cHigh);
+        cntMediumEl.textContent = String(cMed);
+        cntStructuralEl.textContent = String(cStruct);
+        hitsSummaryEl.textContent = currentMatches.length + " совпадений";
+
+        // Render Heatmap DOM safely
+        renderHeatmapDOM(text, currentMatches);
+
+        // Burstiness
+        var sentLengths = computeSentences(text);
+        metricSentencesEl.textContent = String(sentLengths.length);
+        var mean = 0, stddev = 0, cv = 0;
+        if (sentLengths.length > 0) {
+          var sum = 0;
+          for (var s = 0; s < sentLengths.length; s++) sum += sentLengths[s];
+          mean = sum / sentLengths.length;
+          var sq = 0;
+          for (var s2 = 0; s2 < sentLengths.length; s2++) {
+            sq += Math.pow(sentLengths[s2] - mean, 2);
+          }
+          stddev = Math.sqrt(sq / sentLengths.length);
+          cv = mean > 0 ? stddev / mean : 0;
+        }
+        metricAvglenEl.textContent = mean.toFixed(1);
+        metricStddevEl.textContent = stddev.toFixed(1);
+        metricCvEl.textContent = cv.toFixed(2);
+        renderSparkline(sentLengths);
+
+        if (sentLengths.length < 3) {
+          burstLabelEl.textContent = "Мало данных";
+          burstLabelEl.style.color = "var(--muted)";
+        } else if (cv < 0.28) {
+          burstLabelEl.textContent = "Ровный (ИИ-ритм)";
+          burstLabelEl.style.color = "var(--danger)";
+        } else if (cv < 0.45) {
+          burstLabelEl.textContent = "Умеренный";
+          burstLabelEl.style.color = "var(--warn)";
+        } else {
+          burstLabelEl.textContent = "Живой ритм";
+          burstLabelEl.style.color = "var(--ok)";
+        }
+
+        // Em-dash & density
+        metricEmdashEl.textContent = String(emDashCount);
+        var weightedSlop = cHigh * 3 + cMed * 1.5 + Math.max(0, cStruct - (emDashCount > 2 ? 0 : emDashCount)) * 1.5;
+        var densityPer100 = wordCount > 0 ? (currentMatches.length / wordCount) * 100 : 0;
+        metricDensityEl.textContent = densityPer100.toFixed(1);
+
+        // Synthetic Index (0-100%)
+        var score = 0;
+        if (wordCount > 0) {
+          var slopComponent = Math.min(68, (weightedSlop / Math.max(wordCount, 20)) * 320);
+          var rhythmPenalty = (sentLengths.length >= 3 && cv < 0.35) ? Math.round((0.35 - cv) * 65) : 0;
+          var emdashPenalty = (wordCount > 20 && (emDashCount / wordCount) * 100 > 1.5) ? Math.min(12, emDashCount * 3) : 0;
+          score = Math.max(0, Math.min(100, Math.round(slopComponent + rhythmPenalty + emdashPenalty)));
+        }
+
+        syntheticScoreEl.textContent = score + "%";
+        syntheticBarEl.style.width = score + "%";
+
+        if (wordCount === 0) {
+          syntheticBadgeEl.textContent = "Ожидание";
+          syntheticBadgeEl.style.background = "var(--bg)";
+          syntheticBadgeEl.style.color = "var(--muted)";
+          syntheticBarEl.style.background = "var(--muted)";
+          slopVerdictTagEl.textContent = "—";
+        } else if (score >= 60) {
+          syntheticBadgeEl.textContent = "Высокий AI-Slop";
+          syntheticBadgeEl.style.background = "var(--danger-dim)";
+          syntheticBadgeEl.style.color = "var(--danger)";
+          syntheticBarEl.style.background = "var(--danger)";
+          slopVerdictTagEl.textContent = "CRITICAL";
+        } else if (score >= 30) {
+          syntheticBadgeEl.textContent = "Есть штампы";
+          syntheticBadgeEl.style.background = "var(--warn-dim)";
+          syntheticBadgeEl.style.color = "var(--warn)";
+          syntheticBarEl.style.background = "var(--warn)";
+          slopVerdictTagEl.textContent = "MODERATE";
+        } else {
+          syntheticBadgeEl.textContent = "Живой текст";
+          syntheticBadgeEl.style.background = "var(--ok-dim)";
+          syntheticBadgeEl.style.color = "var(--ok)";
+          syntheticBarEl.style.background = "var(--ok)";
+          slopVerdictTagEl.textContent = "CLEAN";
+        }
+
+        // Top Repeats
+        var repeats = computeRepeats(text, effectiveLang);
+        repeatListEl.innerHTML = "";
+        if (repeats.length === 0) {
+          var emptyRep = document.createElement("div");
+          emptyRep.style.cssText = "color:var(--muted);font-size:11px;";
+          emptyRep.textContent = wordCount > 0 ? "Частых повторов нет" : "Нет данных";
+          repeatListEl.appendChild(emptyRep);
+        } else {
+          for (var r = 0; r < repeats.length; r++) {
+            var row = document.createElement("div");
+            row.className = "repeat-item";
+            var wSpan = document.createElement("span");
+            wSpan.textContent = repeats[r][0];
+            var cSpan = document.createElement("span");
+            cSpan.className = "repeat-count mono";
+            cSpan.textContent = "×" + repeats[r][1];
+            row.appendChild(wSpan);
+            row.appendChild(cSpan);
+            repeatListEl.appendChild(row);
+          }
+        }
+      }
+
+      function renderHeatmapDOM(text, matches) {
+        heatmapView.innerHTML = "";
+        if (!text) {
+          var empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = "Здесь появится тепловая карта. Нажмите «Демо: RU» или «Демо: EN», чтобы увидеть разбор сразу.";
+          heatmapView.appendChild(empty);
+          return;
+        }
+
+        var frag = document.createDocumentFragment();
+        var cursor = 0;
+
+        for (var i = 0; i < matches.length; i++) {
+          var m = matches[i];
+          if (activeSeverityFilter !== "all" && m.rule.sev !== activeSeverityFilter) {
+            continue;
+          }
+          if (m.start > cursor) {
+            frag.appendChild(document.createTextNode(text.slice(cursor, m.start)));
+          }
+          var mark = document.createElement("mark");
+          mark.className = "slop sev-" + m.rule.sev + (i === selectedMatchIdx ? " selected" : "");
+          mark.dataset.idx = String(i);
+          mark.title = m.rule.reason;
+          mark.textContent = text.slice(m.start, m.end);
+          frag.appendChild(mark);
+          cursor = m.end;
+        }
+
+        if (cursor < text.length) {
+          frag.appendChild(document.createTextNode(text.slice(cursor)));
+        }
+        heatmapView.appendChild(frag);
+      }
+
+      // =========================================================================
+      // 7. INTERACTIVE POPOVER & SMART REPLACEMENT
+      // =========================================================================
+      function closePopover() {
+        popoverEl.classList.remove("open");
+        selectedMatchIdx = -1;
+        var prev = heatmapView.querySelector("mark.selected");
+        if (prev) prev.classList.remove("selected");
+      }
+
+      function matchCase(original, replacement) {
+        if (!original || !replacement) return replacement;
+        var first = original.trim().charAt(0);
+        if (first && first === first.toUpperCase() && first !== first.toLowerCase()) {
+          return replacement.charAt(0).toUpperCase() + replacement.slice(1);
+        }
+        return replacement;
+      }
+
+      function applyEdit(matchIdx, replacementText, isDelete) {
+        var m = currentMatches[matchIdx];
+        if (!m) return;
+
+        var text = editorInput.value;
+        undoStack.push(text);
+        btnUndo.disabled = false;
+
+        var before = text.slice(0, m.start);
+        var after = text.slice(m.end);
+        var newText;
+
+        if (isDelete) {
+          // Clean up surrounding spaces/punctuation when deleting an introductory phrase
+          after = after.replace(/^[,\s]+/, function (sep) {
+            return before.endsWith("\n") || before.length === 0 || /[.!?]\s*$/.test(before) ? "" : " ";
+          });
+          // Capitalize next letter if at sentence start
+          if (before.length === 0 || /(?:^|[.!?]\s+|\n\s*)$/.test(before)) {
+            after = after.replace(/^\s*([a-zа-яё])/, function (_, ch) {
+              return ch.toUpperCase();
+            });
+          }
+          newText = (before.replace(/[ \t]+$/, "") + (before && !before.endsWith("\n") && after && !after.startsWith("\n") ? " " : "") + after.replace(/^[ \t]+/, "")).replace(/ {2,}/g, " ");
+        } else {
+          var adapted = matchCase(m.text, replacementText);
+          newText = before + adapted + after;
+        }
+
+        editorInput.value = newText;
+        fixesCount++;
+        fixesAppliedEl.textContent = "Правок: " + fixesCount;
+        statusMsgEl.textContent = isDelete ? "Удалён штамп: «" + m.text + "»" : "Заменено «" + m.text + "» → «" + replacementText + "»";
+        closePopover();
+        analyzeAndRender();
+      }
+
+      heatmapView.addEventListener("click", function (e) {
+        var mark = e.target.closest("mark.slop");
+        if (!mark) {
+          closePopover();
+          return;
+        }
+        var idx = parseInt(mark.dataset.idx, 10);
+        var m = currentMatches[idx];
+        if (!m) return;
+
+        selectedMatchIdx = idx;
+        var prev = heatmapView.querySelector("mark.selected");
+        if (prev) prev.classList.remove("selected");
+        mark.classList.add("selected");
+
+        popBadgeEl.textContent = m.rule.sev.toUpperCase();
+        popBadgeEl.className = "pop-badge " + m.rule.sev;
+        popMatchEl.textContent = "«" + m.text + "»";
+        popReasonEl.textContent = m.rule.reason;
+        popActionsEl.innerHTML = "";
+
+        var suggestions = m.rule.suggestions || [];
+        for (var i = 0; i < suggestions.length; i++) {
+          (function (sug) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            if (m.rule.sev === "structural" && suggestions.length === 1 && m.rule.id !== "st-emdash") {
+              btn.textContent = "Совет: " + sug;
+              btn.disabled = true;
+              btn.title = "Отредактируйте структуру вручную в левой панели";
+            } else {
+              btn.textContent = "→ " + sug;
+              btn.addEventListener("click", function () {
+                applyEdit(idx, sug, false);
+              });
+            }
+            popActionsEl.appendChild(btn);
+          })(suggestions[i]);
+        }
+
+        if (m.rule.deletable) {
+          var delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "delete-btn";
+          delBtn.textContent = "✕ Удалить вводную";
+          delBtn.addEventListener("click", function () {
+            applyEdit(idx, "", true);
+          });
+          popActionsEl.appendChild(delBtn);
+        }
+
+        // Position popover near clicked mark
+        popoverEl.classList.add("open");
+        var rect = mark.getBoundingClientRect();
+        var popRect = popoverEl.getBoundingClientRect();
+        var left = Math.min(window.innerWidth - popRect.width - 12, Math.max(12, rect.left));
+        var top = rect.bottom + 6;
+        if (top + popRect.height > window.innerHeight - 12) {
+          top = Math.max(12, rect.top - popRect.height - 6);
+        }
+        popoverEl.style.left = left + "px";
+        popoverEl.style.top = top + "px";
+      });
+
+      popCloseEl.addEventListener("click", closePopover);
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closePopover();
+      });
+
+      // =========================================================================
+      // 8. TOOLBAR & FILTER CONTROLS
+      // =========================================================================
+      var filterButtons = document.querySelectorAll(".sev-btn");
+      for (var fb = 0; fb < filterButtons.length; fb++) {
+        filterButtons[fb].addEventListener("click", function () {
+          for (var k = 0; k < filterButtons.length; k++) filterButtons[k].classList.remove("active");
+          this.classList.add("active");
+          activeSeverityFilter = this.getAttribute("data-sev") || "all";
+          closePopover();
+          renderHeatmapDOM(editorInput.value, currentMatches);
+        });
+      }
+
+      editorInput.addEventListener("input", function () {
+        closePopover();
+        analyzeAndRender();
+      });
+
+      langFilterEl.addEventListener("change", function () {
+        closePopover();
+        analyzeAndRender();
+      });
+
+      function loadDemo(text, label) {
+        undoStack = [];
+        btnUndo.disabled = true;
+        fixesCount = 0;
+        fixesAppliedEl.textContent = "Правок: 0";
+        editorInput.value = text;
+        closePopover();
+        analyzeAndRender();
+        statusMsgEl.textContent = "Загружен демо-текст (" + label + "). Кликните по цветным фрагментам справа для правки.";
+      }
+
+      document.getElementById("btn-demo-ru").addEventListener("click", function () { loadDemo(DEMO_RU, "RU"); });
+      document.getElementById("btn-demo-en").addEventListener("click", function () { loadDemo(DEMO_EN, "EN"); });
+      document.getElementById("btn-demo-mix").addEventListener("click", function () { loadDemo(DEMO_MIX, "RU+EN"); });
+
+      btnUndo.addEventListener("click", function () {
+        if (undoStack.length === 0) return;
+        editorInput.value = undoStack.pop();
+        btnUndo.disabled = undoStack.length === 0;
+        if (fixesCount > 0) fixesCount--;
+        fixesAppliedEl.textContent = "Правок: " + fixesCount;
+        closePopover();
+        analyzeAndRender();
+        statusMsgEl.textContent = "Последняя правка отменена.";
+      });
+
+      document.getElementById("btn-clear").addEventListener("click", function () {
+        if (editorInput.value) {
+          undoStack.push(editorInput.value);
+          btnUndo.disabled = false;
+        }
+        editorInput.value = "";
+        closePopover();
+        analyzeAndRender();
+        statusMsgEl.textContent = "Редактор очищен.";
+      });
+
+      document.getElementById("btn-copy").addEventListener("click", function () {
+        var text = editorInput.value;
+        if (!text) {
+          statusMsgEl.textContent = "Нечего копировать — текст пуст.";
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            statusMsgEl.textContent = "Очищенный текст скопирован в буфер обмена (" + text.length + " симв.).";
+          }).catch(function () {
+            fallbackCopy(text);
+          });
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fallbackCopy(text) {
+        editorInput.select();
+        try {
+          document.execCommand("copy");
+          statusMsgEl.textContent = "Текст скопирован в буфер обмена.";
+        } catch (err) {
+          statusMsgEl.textContent = "Не удалось скопировать автоматически — выделите текст вручную.";
+        }
+      }
+
+      document.getElementById("btn-download").addEventListener("click", function () {
+        var text = editorInput.value;
+        if (!text) {
+          statusMsgEl.textContent = "Нечего скачивать — текст пуст.";
+          return;
+        }
+        var blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "cleaned-text.md";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        statusMsgEl.textContent = "Файл cleaned-text.md сохранён.";
+      });
+
+      // Initial render
+      analyzeAndRender();
+    })();
+  </script>
+</body>
+</html>

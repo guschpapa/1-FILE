@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>Prompt Regression &amp; Rubrics Diff Matrix — A/B тест промптов</title>
+  <link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;Prompt Regression Matrix&quot;,&quot;short_name&quot;:&quot;Prompt Eval&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#0b1120&quot;,&quot;theme_color&quot;:&quot;#a855f7&quot;}" />
+  <style>
+    :root { --bg:#0b1120; --surface:#111827; --surface2:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#a855f7; --ok:#22c55e; --err:#ef4444; --mono:ui-monospace,Consolas,monospace; }
+    [data-theme="light"] { --bg:#f8fafc; --surface:#fff; --surface2:#f1f5f9; --border:#cbd5e1; --text:#0f172a; --muted:#475569; --accent:#9333ea; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    header { display:flex; justify-content:space-between; align-items:center; padding:12px 20px; background:var(--surface); border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap; }
+    .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(168,85,247,.15); color:#d8b4fe; border:1px solid rgba(168,85,247,.4); }
+    button { background:var(--surface2); color:var(--text); border:1px solid var(--border); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; }
+    button.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:700; }
+    main { flex:1; padding:16px 20px; max-width:1440px; width:100%; margin:0 auto; display:grid; gap:14px; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    @media(max-width:900px){ .grid2{ grid-template-columns:1fr; } }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
+    .panel-head { padding:10px 14px; background:var(--surface2); border-bottom:1px solid var(--border); font-weight:600; font-size:13px; display:flex; justify-content:space-between; }
+    textarea { width:100%; min-height:140px; background:#05080f; color:#e2e8f0; border:0; padding:12px; font-family:var(--mono); font-size:12px; resize:vertical; outline:none; }
+    table { width:100%; border-collapse:collapse; font-size:12px; font-family:var(--mono); }
+    th, td { padding:8px 10px; border-bottom:1px solid var(--border); text-align:left; }
+    .pill { padding:2px 7px; border-radius:5px; font-size:11px; }
+    .pill.ok { background:rgba(34,197,94,.15); color:var(--ok); }
+    .pill.err { background:rgba(239,68,68,.15); color:var(--err); }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:10px;font-weight:700;">
+      <span>🧪 Prompt Regression &amp; Rubrics Diff Matrix</span>
+      <span class="badge">FILE:// READY</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="btn-demo" class="primary">⚡ Загрузить демо-данные</button>
+      <button id="btn-eval">▶ Прогнать матрицу</button>
+      <button id="btn-md">📄 Экспорт Markdown</button>
+      <button id="btn-theme">🌓 Тема</button>
+      <button id="btn-fs">⛶ Полный экран</button>
+    </div>
+  </header>
+  <main>
+    <div class="grid2">
+      <div class="panel"><div class="panel-head"><span>Ответ модели A (Baseline)</span></div><textarea id="out-a" placeholder="Вставьте вывод промпта A..."></textarea></div>
+      <div class="panel"><div class="panel-head"><span>Ответ модели B (Candidate)</span></div><textarea id="out-b" placeholder="Вставьте вывод промпта B..."></textarea></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span>Рубрики (по 1 на строку: json | max_chars:N | no_words:w1,w2 | must:regex)</span></div>
+      <textarea id="rubrics" style="min-height:90px;">json
+max_chars:500
+no_words:delve,tapestry,certainly,конечно
+must:status|id</textarea>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span>Матрица регрессий A vs B</span><span id="score-lbl" style="font-family:var(--mono);color:#d8b4fe;">—</span></div>
+      <table><thead><tr><th>Рубрика</th><th>Baseline (A)</th><th>Candidate (B)</th><th>Дельта</th></tr></thead><tbody id="rows"></tbody></table>
+    </div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    let lastResults = [];
+
+    function checkRubric(text, rule) {
+      const r = rule.trim();
+      if (!r) return null;
+      if (r === 'json') {
+        try { JSON.parse(text); return { ok: true, msg: 'Valid JSON' }; }
+        catch (e) { return { ok: false, msg: 'Invalid JSON' }; }
+      }
+      if (r.startsWith('max_chars:')) {
+        const lim = Number(r.split(':')[1]);
+        return { ok: text.length <= lim, msg: `${text.length}/${lim} chars` };
+      }
+      if (r.startsWith('no_words:')) {
+        const bad = r.slice(9).split(',').map(s => s.trim()).filter(Boolean);
+        const hit = bad.filter(w => new RegExp(`\\b${w}\\b`, 'i').test(text));
+        return { ok: hit.length === 0, msg: hit.length ? `Найдено: ${hit.join(',')}` : 'Чисто' };
+      }
+      if (r.startsWith('must:')) {
+        const re = new RegExp(r.slice(5), 'i');
+        return { ok: re.test(text), msg: re.test(text) ? 'Совпало' : 'Отсутствует' };
+      }
+      return { ok: text.includes(r), msg: text.includes(r) ? 'Найдено' : 'Нет' };
+    }
+
+    function runEval() {
+      const a = $('out-a').value.trim(), b = $('out-b').value.trim();
+      const rules = $('rubrics').value.split('\n').map(s => s.trim()).filter(Boolean);
+      lastResults = rules.map(rule => {
+        const ra = checkRubric(a, rule), rb = checkRubric(b, rule);
+        let delta = 'UNCHANGED';
+        if (!ra.ok && rb.ok) delta = 'FIXED (+1)';
+        if (ra.ok && !rb.ok) delta = 'REGRESSION (-1)';
+        return { rule, ra, rb, delta };
+      });
+      const passA = lastResults.filter(x => x.ra.ok).length;
+      const passB = lastResults.filter(x => x.rb.ok).length;
+      $('score-lbl').textContent = `A: ${passA}/${lastResults.length} | B: ${passB}/${lastResults.length}`;
+      $('rows').innerHTML = lastResults.map(x => `
+        <tr>
+          <td>${x.rule}</td>
+          <td><span class="pill ${x.ra.ok ? 'ok' : 'err'}">${x.ra.ok ? 'PASS' : 'FAIL'}</span> ${x.ra.msg}</td>
+          <td><span class="pill ${x.rb.ok ? 'ok' : 'err'}">${x.rb.ok ? 'PASS' : 'FAIL'}</span> ${x.rb.msg}</td>
+          <td><span class="pill ${x.delta.includes('REGRESSION') ? 'err' : 'ok'}">${x.delta}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    $('btn-demo').onclick = () => {
+      $('out-a').value = 'Конечно! Вот ответ: {"id": 42, "status": "ok"}';
+      $('out-b').value = '{"id": 42, "status": "ok", "note": "clean output"}';
+      runEval();
+    };
+    $('btn-eval').onclick = runEval;
+    $('btn-md').onclick = () => {
+      const md = ['# Prompt Regression Report', '', '| Rubric | A | B | Delta |', '|---|---|---|---|']
+        .concat(lastResults.map(x => `| ${x.rule} | ${x.ra.ok?'PASS':'FAIL'} (${x.ra.msg}) | ${x.rb.ok?'PASS':'FAIL'} (${x.rb.msg}) | ${x.delta} |`)).join('\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' })); a.download = 'prompt-regression.md'; a.click();
+    };
+    $('btn-theme').onclick = () => document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+    $('btn-fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  </script>
+</body>
+</html>

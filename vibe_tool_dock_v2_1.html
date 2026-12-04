@@ -1,0 +1,3556 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="black">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Vibe-Tool Dock" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23000000'/%3E%3Crect x='4' y='4' width='56' height='56' fill='none' stroke='%2300e5ff' stroke-width='3'/%3E%3Cpath d='M32 14L48 23V41L32 50L16 41V23Z' fill='none' stroke='%2300e5ff' stroke-width='3'/%3E%3Cpath d='M32 32L48 23M32 32V50M32 32L16 23' stroke='%2300e5ff' stroke-width='2.5'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%23000000'/%3E%3Crect x='12' y='12' width='156' height='156' fill='none' stroke='%2300e5ff' stroke-width='8'/%3E%3Cpath d='M90 38L136 64V116L90 142L44 116V64Z' fill='none' stroke='%2300e5ff' stroke-width='8'/%3E%3Cpath d='M90 90L136 64M90 90V142M90 90L44 64' stroke='%2300e5ff' stroke-width='7'/%3E%3C/svg%3E" />
+  <title>VIBE-TOOL DOCK v2.1 // ZERO-BUILD BUNDLER + PWA</title>
+  <style>
+    :root[data-theme="black"] {
+      --bg: #000000;
+      --surface: #0a0a0a;
+      --surface-2: #121214;
+      --border: #262626;
+      --border-strong: #3f3f46;
+      --text: #e5e5e5;
+      --muted: #8a8a93;
+      --accent: #00e5ff;
+      --accent-dim: rgba(0, 229, 255, 0.12);
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --grid: rgba(255, 255, 255, 0.035);
+      --grid-major: rgba(255, 255, 255, 0.07);
+    }
+    :root[data-theme="dark"] {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-2: #1c222b;
+      --border: #30363d;
+      --border-strong: #484f58;
+      --text: #c9d1d9;
+      --muted: #8b949e;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.12);
+      --ok: #3fb950;
+      --warn: #d29922;
+      --danger: #f85149;
+      --grid: rgba(56, 189, 248, 0.04);
+      --grid-major: rgba(56, 189, 248, 0.08);
+    }
+    :root[data-theme="light"] {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #cbd5e1;
+      --border-strong: #94a3b8;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-dim: rgba(2, 132, 199, 0.1);
+      --ok: #15803d;
+      --warn: #b45309;
+      --danger: #b91c1c;
+      --grid: rgba(15, 23, 42, 0.04);
+      --grid-major: rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; border-radius: 0; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background-color: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px; line-height: 1.4;
+      background-image:
+        linear-gradient(to right, var(--grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid) 1px, transparent 1px),
+        linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px);
+      background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+    }
+    .mono { font-family: ui-monospace, "JetBrains Mono", "Fira Code", Consolas, monospace; }
+    .ico { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: square; stroke-linejoin: miter; vertical-align: -2px; flex-shrink: 0; }
+
+    /* Shell */
+    .app-shell {
+      display: grid;
+      grid-template-rows: 46px 1fr 26px;
+      height: 100dvh;
+      width: 100vw;
+    }
+
+    /* Fullscreen Mode (Native + Pseudo Fallback) */
+    .app-shell.stage-fullscreen { grid-template-rows: 1fr; }
+    .app-shell.stage-fullscreen .topbar,
+    .app-shell.stage-fullscreen .sidebar,
+    .app-shell.stage-fullscreen .stage-bar,
+    .app-shell.stage-fullscreen .statusbar,
+    .app-shell.stage-fullscreen .inspector,
+    .app-shell.stage-fullscreen .drawer-backdrop { display: none !important; }
+    .app-shell.stage-fullscreen .workspace { grid-template-columns: 1fr !important; }
+    .app-shell.stage-fullscreen .stage-body { grid-template-columns: 1fr !important; }
+
+    .fs-exit-fab {
+      display: none;
+      position: fixed;
+      top: calc(10px + env(safe-area-inset-top, 0px));
+      right: calc(12px + env(safe-area-inset-right, 0px));
+      z-index: 9998;
+      opacity: 0.34;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 5px 10px;
+      min-height: 30px;
+      font-size: 11px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.15s;
+    }
+    .fs-exit-fab:hover, .fs-exit-fab:focus { opacity: 1; }
+    .app-shell.stage-fullscreen .fs-exit-fab { display: inline-flex; }
+
+    /* Topbar */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 0 10px;
+      background: var(--surface); border-bottom: 1px solid var(--border); z-index: 30;
+    }
+    .brand { display: flex; align-items: center; gap: 7px; font-weight: 700; letter-spacing: 0.05em; font-size: 12px; white-space: nowrap; min-width: 0; }
+    .brand-mark { color: var(--accent); font-size: 15px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px;
+      font-size: 10px; letter-spacing: 0.04em; border: 1px solid var(--border);
+      background: var(--bg); color: var(--muted); border-radius: 2px;
+    }
+    .pill.accent { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+    .pill.warn { border-color: var(--warn); color: var(--warn); }
+    .pill.ok { border-color: var(--ok); color: var(--ok); }
+    .pill.danger { border-color: var(--danger); color: var(--danger); }
+
+    .topbar-actions { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+    .desktop-only { display: none; }
+    .mobile-only { display: inline-flex; }
+    @media (min-width: 960px) {
+      .desktop-only { display: inline-flex; }
+      .mobile-only { display: none; }
+    }
+
+    button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      padding: 5px 9px; min-height: 32px; font-size: 11px;
+      font-family: ui-monospace, "JetBrains Mono", monospace;
+      cursor: pointer; white-space: nowrap;
+      transition: border-color 0.12s, color 0.12s, background 0.12s;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+    button.primary { background: var(--accent); color: #000000; border-color: var(--accent); font-weight: 700; }
+    button.primary:hover:not(:disabled) { filter: brightness(1.1); color: #000000; }
+    button.danger-btn:hover:not(:disabled) { border-color: var(--danger); color: var(--danger); }
+    .btn-sm { padding: 3px 6px; min-height: 26px; font-size: 10px; }
+    .sep { width: 1px; height: 20px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+
+    /* Workspace */
+    .workspace { display: grid; grid-template-columns: 310px 1fr; min-height: 0; position: relative; }
+    .workspace.zen { grid-template-columns: 0 1fr; }
+    .workspace.zen .sidebar { display: none; }
+
+    /* Sidebar */
+    .sidebar {
+      display: flex; flex-direction: column; background: var(--surface);
+      border-right: 1px solid var(--border); min-height: 0; overflow: hidden; z-index: 25;
+    }
+    .drawer-backdrop { display: none; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.65); z-index: 24; }
+
+    @media (max-width: 767px) {
+      .workspace { grid-template-columns: 1fr; }
+      .sidebar {
+        position: absolute; top: 0; bottom: 0; left: 0;
+        width: min(310px, 88vw);
+        transform: translateX(-105%);
+        transition: transform 0.18s ease-out;
+        box-shadow: 6px 0 24px rgba(0, 0, 0, 0.55);
+      }
+      .workspace.drawer-open .sidebar { transform: translateX(0); display: flex; }
+      .workspace.drawer-open .drawer-backdrop { display: block; }
+      button { min-height: 36px; }
+    }
+
+    .dropzone {
+      margin: 10px; padding: 10px; border: 1px dashed var(--border-strong);
+      background: var(--bg); text-align: center; cursor: pointer;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: var(--accent-dim); }
+    .dropzone-title { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; margin-bottom: 3px; }
+    .dropzone-sub { font-size: 10px; color: var(--muted); }
+
+    .ingest-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 10px 8px; border-bottom: 1px solid var(--border); }
+    .search-box { padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+    .input {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 8px; min-height: 34px; font-size: 12px;
+      font-family: ui-monospace, "JetBrains Mono", monospace; outline: none;
+    }
+    .input:focus { border-color: var(--accent); }
+
+    .tag-bar { display: flex; gap: 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; } .tag-bar::-webkit-scrollbar { display: none; } .tag-chip { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; padding: 3px 6px; font-size: 11px; } .tag-cnt { font-size: 9px; opacity: .75; }
+    .tag-chip {
+      padding: 2px 6px; min-height: 22px; font-size: 10px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--muted);
+      cursor: pointer; font-family: ui-monospace, monospace;
+    }
+    .tag-chip.active, .tag-chip:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+    .tool-list { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+    .tool-item {
+      border: 1px solid var(--border); background: var(--bg); padding: 8px;
+      cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 4px; align-items: start;
+    }
+    .tool-item:hover { border-color: var(--border-strong); }
+    .tool-item.active { border-color: var(--accent); background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent); }
+    .tool-name { font-weight: 600; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tool-meta { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 10px; color: var(--muted); flex-wrap: wrap; }
+    .tool-actions { display: flex; gap: 2px; }
+    .tool-actions button { padding: 2px 5px; min-height: 24px; font-size: 10px; border-color: transparent; background: transparent; color: var(--muted); }
+    .tool-actions button:hover { border-color: var(--border); color: var(--accent); background: var(--surface); }
+    .tool-actions button.del:hover { border-color: var(--danger); color: var(--danger); }
+
+    .sidebar-footer {
+      padding: 8px 10px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      font-size: 10px; color: var(--muted); background: var(--surface-2);
+    }
+
+    /* Stage */
+    .stage { display: flex; flex-direction: column; min-height: 0; min-width: 0; position: relative; }
+    .stage-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 5px 10px; background: var(--surface-2); border-bottom: 1px solid var(--border); min-height: 36px;
+    }
+    .stage-title-group { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .stage-title { font-weight: 700; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .stage-controls { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+    .stage-body { flex: 1; display: grid; grid-template-columns: 1fr; min-height: 0; position: relative; }
+    .stage-body.with-inspector { grid-template-columns: 1fr 360px; }
+    .iframe-wrap { position: relative; width: 100%; height: 100%; background: var(--bg); display: flex; flex-direction: column; }
+    iframe#sandbox-frame { width: 100%; height: 100%; border: 0; background: #ffffff; }
+
+    .empty-state { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+    .empty-card { max-width: 580px; width: 100%; background: var(--surface); border: 1px solid var(--border); padding: 22px; }
+    .empty-card h1 { margin: 0 0 8px; font-size: 15px; letter-spacing: 0.05em; }
+    .empty-card p { margin: 0 0 14px; color: var(--muted); font-size: 12px; }
+    .empty-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; text-align: left; }
+    .spec-box { border: 1px solid var(--border); background: var(--bg); padding: 8px; }
+    .spec-box .k { font-size: 10px; color: var(--muted); }
+    .spec-box .v { font-size: 11px; font-weight: 700; color: var(--accent); margin-top: 2px; }
+
+    /* Inspector */
+    .inspector {
+      display: none; flex-direction: column; background: var(--surface);
+      border-left: 1px solid var(--border); min-height: 0; overflow-y: auto; padding: 12px; gap: 12px;
+    }
+    .stage-body.with-inspector .inspector { display: flex; }
+    @media (max-width: 900px) {
+      .stage-body.with-inspector { grid-template-columns: 1fr; }
+      .stage-body.with-inspector .inspector { position: absolute; inset: 0; z-index: 20; border-left: 0; }
+      .empty-grid { grid-template-columns: 1fr; }
+    }
+    .insp-section { border: 1px solid var(--border); background: var(--bg); padding: 10px; }
+    .insp-title { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); margin-bottom: 8px; text-transform: uppercase; }
+    .field { margin-bottom: 8px; }
+    .field label { display: block; font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+    .check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; font-size: 11px; }
+    .check-grid label { display: flex; align-items: center; gap: 5px; cursor: pointer; color: var(--text); }
+    textarea.code-edit {
+      width: 100%; min-height: 160px; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); padding: 8px; font-family: ui-monospace, monospace; font-size: 11px; resize: vertical;
+    }
+    .audit-list { display: flex; flex-direction: column; gap: 4px; font-size: 11px; }
+    .audit-row { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding: 3px 0; }
+    .audit-row:last-child { border-bottom: 0; }
+
+    /* Statusbar */
+    .statusbar {
+      display: flex; align-items: center; justify-content: space-between; padding: 0 10px;
+      background: var(--surface); border-top: 1px solid var(--border); font-size: 10px; color: var(--muted);
+    }
+
+    /* Dialogs */
+    dialog {
+      background: var(--surface); color: var(--text); border: 1px solid var(--accent);
+      padding: 0; width: min(760px, 96vw); max-height: 92dvh; overflow: hidden;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.72); }
+    .dlg-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2);
+      font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+    }
+    .dlg-body { padding: 14px; overflow-y: auto; max-height: 76dvh; }
+    .dlg-foot {
+      display: flex; justify-content: flex-end; gap: 8px;
+      padding: 10px 14px; border-top: 1px solid var(--border); background: var(--surface-2);
+    }
+
+    .cmd-list { margin-top: 8px; border: 1px solid var(--border); max-height: 340px; overflow-y: auto; }
+    .cmd-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 12px; }
+    .cmd-row:last-child { border-bottom: 0; }
+    .cmd-row:hover, .cmd-row.selected { background: var(--accent-dim); color: var(--accent); }
+
+    .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    @media (max-width: 680px) { .mode-grid { grid-template-columns: 1fr; } }
+    .mode-card { border: 1px solid var(--border); background: var(--bg); padding: 10px; cursor: pointer; }
+    .mode-card.active { border-color: var(--accent); background: var(--accent-dim); }
+    .mode-card strong { display: block; font-size: 11px; margin-bottom: 4px; }
+    .mode-card span { font-size: 11px; color: var(--muted); }
+
+    /* Network / Catalog Modal */
+    .net-tabs { display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; flex-wrap: wrap; }
+    .repo-tree { border: 1px solid var(--border); background: var(--bg); max-height: 260px; overflow-y: auto; margin-top: 8px; }
+    .repo-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--border); font-size: 11px; }
+    .repo-row:last-child { border-bottom: 0; }
+    .repo-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; min-width: 0; flex: 1; }
+    .repo-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .cat-toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+    .cat-chips { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
+    .cat-scroll { max-height: 46dvh; overflow-y: auto; padding-right: 2px; }
+    .catalog-card {
+      border: 1px solid var(--border); background: var(--bg); padding: 8px 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px;
+    }
+    .catalog-card:hover { border-color: var(--border-strong); }
+    .cat-meta { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 3px; }
+    .cat-actions { display: flex; gap: 4px; flex-shrink: 0; }
+    @media (max-width: 560px) {
+      .catalog-card { flex-direction: column; align-items: stretch; }
+      .cat-actions { justify-content: flex-end; }
+    }
+    .progress-bar { height: 6px; background: var(--bg); border: 1px solid var(--border); margin-top: 8px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.15s; }
+
+    /* Toast */
+    #toast-stack { position: fixed; right: 12px; bottom: 32px; display: flex; flex-direction: column; gap: 6px; z-index: 9999; pointer-events: none; max-width: min(380px, 92vw); }
+    .toast { background: var(--surface); border: 1px solid var(--accent); color: var(--text); padding: 7px 11px; font-size: 11px; pointer-events: auto; }
+    .toast.warn { border-color: var(--warn); }
+    .toast.danger { border-color: var(--danger); }
+  
+    /* Mobile UX Enhancements */
+    @media (max-width: 767px) {
+      .app-shell {
+        grid-template-rows: calc(48px + env(safe-area-inset-top, 0px)) 1fr calc(26px + env(safe-area-inset-bottom, 0px));
+      }
+      .topbar {
+        padding: env(safe-area-inset-top, 0px) 8px 0;
+        gap: 6px;
+      }
+      .brand { font-size: 11px; }
+      .brand .pill { display: none; }
+      .topbar-actions {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        max-width: 68vw;
+        padding-bottom: 2px;
+      }
+      .topbar-actions::-webkit-scrollbar { display: none; }
+      .stage-bar {
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 6px 8px;
+      }
+      .stage-controls {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .stage-controls::-webkit-scrollbar { display: none; }
+      .input, textarea.code-edit { font-size: 16px !important; }
+      .tool-actions button { min-height: 36px; min-width: 34px; font-size: 12px; }
+      .tag-chip { min-height: 30px; padding: 4px 8px; font-size: 11px; }
+      .empty-state { align-items: flex-start; overflow-y: auto; padding: 12px; }
+      .empty-card { padding: 14px; }
+      .statusbar { padding: 0 8px env(safe-area-inset-bottom, 0px); font-size: 9px; }
+      .sidebar { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    }
+
+  
+    .fav-btn.on { color: #ffb000 !important; border-color: rgba(255,176,0,.4) !important; }
+    .multi-grid { display: none; width: 100%; height: 100%; gap: 4px; background: var(--border); grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; }
+    .multi-grid.cols-1 { grid-template-columns: 1fr; }
+    .multi-pane { display: flex; flex-direction: column; background: var(--surface); min-height: 0; min-width: 0; }
+    .multi-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-family: ui-monospace, monospace; font-size: 11px; gap: 6px; }
+    .multi-head-title { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .multi-pane iframe { flex: 1; width: 100%; height: 100%; border: 0; background: #fff; }
+
+  
+    /* Compact Dense Sidebar */
+    @media (min-width: 768px) {
+      .sidebar { width: 100%; }
+      .workspace { grid-template-columns: 280px 1fr; }
+    }
+    .dropzone { margin: 6px 8px 4px; padding: 6px 8px; }
+    .dropzone-title { font-size: 10px; margin-bottom: 1px; }
+    .dropzone-sub { font-size: 9px; }
+    .ingest-row { padding: 0 8px 6px; gap: 4px; }
+    .search-box { padding: 6px 8px; gap: 5px; }
+    .tool-list { padding: 4px 6px; gap: 3px; }
+    .tool-item { padding: 5px 7px; gap: 3px; grid-template-columns: 1fr !important; }
+    .tool-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 3px; margin-top: 1px; min-width: 0; }
+    .tool-badges { display: flex; align-items: center; gap: 4px; font-size: 9.5px; color: var(--muted); flex-wrap: nowrap; overflow: hidden; min-width: 0; }
+    .tool-badges .pill { padding: 0 4px; font-size: 9px; line-height: 1.3; flex-shrink: 0; }
+    .tool-badges .tag-pill { cursor: pointer; color: var(--accent); border-color: rgba(102,217,239,0.28); }
+    .tool-badges .tag-pill:hover { background: var(--accent); color: #000; }
+    .tool-actions { justify-content: flex-end; flex-shrink: 0; }
+    .tool-name { font-size: 11.5px; display: flex; align-items: center; gap: 4px; }
+    .tool-meta { margin-top: 2px; font-size: 9.5px; gap: 4px; flex-wrap: nowrap; overflow: hidden; }
+    .tool-meta .pill { padding: 0 4px; font-size: 9px; line-height: 1.3; flex-shrink: 0; }
+    .tool-snippet { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+    .tool-actions button { padding: 1px 4px; min-height: 20px; font-size: 10px; }
+
+  
+    /* Mobile Gestures & Bottom Sheet */
+    .edge-swipe-zone { display: none; }
+    .mob-sheet-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 90; }
+    .mob-sheet-backdrop.open { display: block; }
+    .mob-sheet {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 91;
+      background: var(--surface); border-top: 2px solid var(--accent);
+      padding: 10px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+      transform: translateY(105%); transition: transform 0.18s ease-out;
+      display: grid; gap: 6px;
+    }
+    .mob-sheet.open { transform: translateY(0); }
+    .mob-sheet-title { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 700; color: var(--accent); padding: 4px 2px; border-bottom: 1px solid var(--border); margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mob-sheet button { min-height: 42px; justify-content: flex-start; font-size: 13px; padding: 8px 12px; }
+    #argon4-hud { display: none !important; }
+    @media (max-width: 767px) {
+      .app-shell { height: 100dvh; max-height: 100dvh; overflow: hidden; }
+      .workspace { grid-template-columns: 1fr !important; }
+      .sidebar { width: min(330px, 88vw) !important; }
+      .topbar-actions { max-width: none; gap: 4px; }
+      .stage-bar { padding: 5px 8px; gap: 4px 6px; }
+      .stage-title-group { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+      .stage-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+      .stage-controls { justify-content: flex-end; gap: 4px; }
+      .statusbar { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .tool-actions { display: none !important; }
+      .edge-swipe-zone { display: block; position: fixed; left: 0; top: 48px; bottom: 26px; width: 20px; z-index: 29; touch-action: pan-y; }
+      .tool-item { user-select: none; -webkit-user-select: none; }
+    }
+
+  </style>
+
+</head>
+<body>
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M4 17v2h16v-2M12 15V4M8 8l4-4 4 4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M4 17v2h16v-2M12 4v11M8 11l4 4 4-4"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0 2 5.3M20 4v7h-7"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M11 16v4"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L4 14h7l-1 7 9-11h-7l1-7z"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M10 14L20 4M20 14v6H4V4h6"/></symbol>
+  </svg>
+
+  <div class="app-shell" id="app-shell">
+    <button type="button" id="btn-fs-exit" class="fs-exit-fab mono" title="Выйти из полноэкранного режима (ESC / Shift+F)">✕ ВЫЙТИ [ESC]</button>
+
+    <header class="topbar">
+      <div class="brand mono">
+        <button type="button" id="btn-drawer" class="btn-sm" title="Меню утилит"><svg class="ico"><use href="#i-menu"/></svg></button>
+        <span class="brand-mark">⎔</span>
+        <span>VIBE-TOOL DOCK v2.1</span>
+        <span id="env-pill" class="pill">[FILE]</span>
+        <span id="db-pill" class="pill ok">IDB</span>
+        <span id="count-pill" class="pill accent">0 APPS</span>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="btn-pwa-install" class="btn-sm" style="display:none;border-color:var(--ok);color:var(--ok);" title="Установить как PWA приложение">+ PWA</button>
+        <button type="button" id="btn-net" class="primary" title="Каталог 90+ источников / GitHub / URL">
+          <svg class="ico"><use href="#i-globe"/></svg><span class="desktop-only">Каталог / GitHub</span><span class="mobile-only">Каталог</span>
+        </button>
+        <button type="button" id="btn-dock-fs" class="btn-sm" title="Полный экран дока (скрыть панель браузера)">
+          <svg class="ico"><use href="#i-expand"/></svg><span class="desktop-only">Док</span>
+        </button>
+        <button type="button" id="btn-cmd" class="desktop-only" title="Быстрый переход (Ctrl+K)">
+          <svg class="ico"><use href="#i-search"/></svg>Ctrl+K
+        </button>
+        <button type="button" id="btn-paste" class="desktop-only"><svg class="ico"><use href="#i-plus"/></svg>HTML</button>
+        <button type="button" id="btn-demo" class="desktop-only"><svg class="ico"><use href="#i-bolt"/></svg>Демо</button>
+        <span class="sep desktop-only"></span>
+        <button type="button" id="btn-import-json" class="desktop-only">Импорт JSON</button>
+        <button type="button" id="btn-export-json" class="desktop-only">Бэкап JSON</button>
+        <button type="button" id="btn-build" class="desktop-only"><svg class="ico"><use href="#i-box"/></svg>Собрать / PWA</button>
+        <span class="sep desktop-only"></span>
+        <button type="button" data-set-theme="black" class="btn-sm desktop-only">BLK</button>
+        <button type="button" data-set-theme="dark" class="btn-sm desktop-only">DRK</button>
+        <button type="button" data-set-theme="light" class="btn-sm desktop-only">LGT</button>
+        <button type="button" id="btn-mob-actions" class="mobile-only">⋯</button>
+      </div>
+    </header>
+
+    <div class="workspace" id="workspace">
+      <div class="drawer-backdrop" id="drawer-backdrop"></div>
+      <aside class="sidebar">
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Перетащите HTML или ZIP файлы сюда">
+          <div class="dropzone-title mono">[ + ] ПЕРЕТАЩИТЕ .HTML ИЛИ .ZIP (≤ 5 MB)</div>
+          <div class="dropzone-sub mono">кликните для выбора файлов</div>
+          <input type="file" id="file-input" accept=".html,.htm,.zip,text/html,application/zip" multiple hidden />
+          <input type="file" id="folder-input" webkitdirectory directory multiple hidden />
+          <input type="file" id="json-input" accept=".json,application/json" hidden />
+          <input type="file" id="xml-catalog-input" accept=".xml,text/xml,application/xml" hidden />
+        </div>
+        <div class="ingest-row">
+          <button type="button" id="btn-pick-files" class="btn-sm"><svg class="ico"><use href="#i-upload"/></svg>.HTML / .ZIP</button>
+          <button type="button" id="btn-pick-folder" class="btn-sm"><svg class="ico"><use href="#i-upload"/></svg>Папка</button>
+        </div>
+
+        <div class="search-box">
+          <input type="text" id="filter-input" class="input" placeholder="Фильтр по имени или тегу..." />
+          <div class="tag-bar" id="tag-bar"></div>
+        </div>
+
+        <div class="tool-list" id="tool-list"></div>
+
+        <div class="sidebar-footer mono">
+          <span id="total-size">0 KB</span>
+          <div style="display:flex;gap:4px;">
+            <button type="button" id="btn-reset-baked" class="btn-sm" title="Сбросить к зашитому в файл пакету">Сброс</button>
+            <button type="button" id="btn-clear-all" class="btn-sm danger-btn">Очистить</button>
+          </div>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <div class="stage-bar">
+          <div class="stage-title-group">
+            <span id="stage-title" class="stage-title mono">НЕТ АКТИВНОЙ УТИЛИТЫ</span>
+            <span id="stage-badges" style="display:flex;gap:4px;flex-wrap:wrap;"></span>
+          </div>
+          <div class="stage-controls">
+            <button type="button" id="btn-multi" class="btn-sm desktop-only" title="Открыть несколько инструментов одновременно (до 4)">⊞ Мульти</button>
+            <button type="button" id="btn-fullscreen" class="btn-sm" title="Во весь экран (Shift+F)"><svg class="ico"><use href="#i-expand"/></svg></button>
+            <button type="button" id="btn-reload" class="btn-sm" title="Перезапустить iframe"><svg class="ico"><use href="#i-refresh"/></svg></button>
+            <button type="button" id="btn-dl-single" class="btn-sm desktop-only"><svg class="ico"><use href="#i-download"/></svg>.html</button>
+            <button type="button" id="btn-inspector" class="btn-sm"><svg class="ico"><use href="#i-sliders"/></svg>Инспектор</button>
+          </div>
+        </div>
+
+        <div class="stage-body" id="stage-body">
+          <div class="iframe-wrap">
+            <div id="multi-grid" class="multi-grid"></div>
+            <iframe id="sandbox-frame" title="Isolated Tool Sandbox" allowfullscreen allow="fullscreen; clipboard-read; clipboard-write; serial; usb; bluetooth; hid; microphone; camera" style="display:none;"></iframe>
+            <div class="empty-state" id="empty-state" style="display:none;">
+              <div class="empty-card">
+                <h1 class="mono">⎔ VIBE-TOOL DOCK v2.1 // ZERO-BUILD + PWA</h1>
+                <p>Автономный лаунчер, PWA-оболочка и сборщик однофайловых HTML-утилит. Встроен XML-каталог из <strong>90+ проверенных источников</strong> (сборники, OffSec, SDR/железо, Demoscene, LLM, Wiki), IndexedDB и распаковщик <code>.zip</code>.</p>
+                <div class="empty-grid mono">
+                  <div class="spec-box"><div class="k">КАТАЛОГ</div><div class="v" id="empty-cat-count">90+ ИСТОЧНИКОВ</div></div>
+                  <div class="spec-box"><div class="k">РЕЖИМЫ</div><div class="v">FULLSCREEN + PWA</div></div>
+                  <div class="spec-box"><div class="k">СРЕДА</div><div class="v">FILE:// + MOBILE</div></div>
+                </div>
+                <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                  <button type="button" class="primary" id="btn-empty-net"><svg class="ico"><use href="#i-globe"/></svg>Открыть каталог (90+)</button>
+                  <button type="button" id="btn-empty-demo"><svg class="ico"><use href="#i-bolt"/></svg>Демо-утилиты</button>
+                  <button type="button" id="btn-empty-upload"><svg class="ico"><use href="#i-upload"/></svg>.HTML / .ZIP</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="inspector" id="inspector">
+            <div class="insp-section">
+              <div class="insp-title mono">Метаданные и источник</div>
+              <div class="field"><label class="mono">Название</label><input type="text" id="insp-name" class="input" /></div>
+              <div class="field"><label class="mono">Категория / Тег</label><input type="text" id="insp-tag" class="input" /></div>
+              <div class="field"><label class="mono">Описание</label><input type="text" id="insp-desc" class="input" /></div>
+              <div class="field"><label class="mono">URL источника (для автообновления)</label><input type="text" id="insp-url" class="input" placeholder="https://raw.githubusercontent.com/..." /></div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" id="insp-save-meta" class="primary btn-sm" style="flex:1;">Сохранить</button>
+                <button type="button" id="insp-sync-url" class="btn-sm" title="Перезагрузить актуальную версию по URL">Обновить из сети</button>
+              </div>
+            </div>
+
+            <div class="insp-section">
+              <div class="insp-title mono">Статический аудит</div>
+              <div class="audit-list mono" id="insp-audit"></div>
+            </div>
+
+            <div class="insp-section">
+              <div class="insp-title mono">Права песочницы (sandbox)</div>
+              <div class="check-grid mono" id="insp-sandbox">
+                <label><input type="checkbox" value="allow-scripts" /> allow-scripts</label>
+                <label><input type="checkbox" value="allow-forms" /> allow-forms</label>
+                <label><input type="checkbox" value="allow-downloads" /> allow-downloads</label>
+                <label><input type="checkbox" value="allow-modals" /> allow-modals</label>
+                <label><input type="checkbox" value="allow-popups" /> allow-popups</label>
+                <label><input type="checkbox" value="allow-same-origin" /> same-origin*</label>
+              </div>
+            </div>
+
+            <div class="insp-section">
+              <div class="insp-title mono">Исходный HTML (Live Edit)</div>
+              <textarea id="insp-code" class="code-edit" spellcheck="false"></textarea>
+              <div style="display:flex;gap:6px;margin-top:6px;">
+                <button type="button" id="insp-apply-code" class="primary btn-sm" style="flex:1;">Применить и рестарт</button>
+                <button type="button" id="insp-copy-code" class="btn-sm">Копировать</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </div>
+
+    <footer class="statusbar mono">
+      <span id="status-left">INIT...</span>
+      <span class="desktop-only">SHIFT+F: FULLSCREEN // CTRL+K: PALETTE // IDB + PWA</span>
+    </footer>
+  </div>
+
+  <!-- Dialog: Network / GitHub / XML Catalog Loader -->
+  <dialog id="net-dialog">
+    <div class="dlg-head mono">
+      <span>ЗАГРУЗКА ИЗ СЕТИ // КАТАЛОГ, GITHUB &amp; URL</span>
+      <button type="button" class="btn-sm" id="btn-net-close">ESC</button>
+    </div>
+    <div class="dlg-body">
+      <div class="net-tabs">
+        <button type="button" class="net-tab active" data-ntab="catalog" id="tab-btn-catalog">Каталог (90+)</button>
+        <button type="button" class="net-tab" data-ntab="repo">Сканер GitHub (Repo)</button>
+        <button type="button" class="net-tab" data-ntab="scanned">Все .html (список)</button>
+        <button type="button" class="net-tab" data-ntab="url">Один файл (URL)</button>
+      </div>
+
+      <!-- Tab: XML Curated Catalog -->
+      <div id="ntab-catalog">
+        <div class="cat-toolbar">
+          <input type="text" id="cat-search" class="input" placeholder="Поиск по каталогу (BOFH, SDR, kanban, simonw, WebGPU...)" style="flex:1;min-width:200px;" />
+          <label class="mono" style="display:flex;align-items:center;gap:5px;font-size:11px;cursor:pointer;white-space:nowrap;">
+            <input type="checkbox" id="cat-file-only" /> <span>Только [FILE://]</span>
+          </label>
+          <button type="button" id="btn-cat-import-xml" class="btn-sm" title="Загрузить свой XML-каталог">Импорт XML</button>
+          <button type="button" id="btn-cat-export-xml" class="btn-sm" title="Скачать текущий каталог как XML">Экспорт XML</button>
+        </div>
+        <div class="cat-chips" id="cat-chips"></div>
+        <div class="cat-scroll" id="catalog-list"></div>
+      </div>
+
+      <!-- Tab: Scanned Flat List -->
+      <div id="ntab-scanned" style="display:none;">
+        <div class="cat-toolbar">
+          <input type="text" id="scanned-search" class="input" placeholder="Семантический поиск (нейросеть, сеть, звук, шифр, заметки, json...)" style="flex:1;min-width:180px;" />
+          <label class="mono" style="display:flex;align-items:center;gap:5px;font-size:11px;cursor:pointer;white-space:nowrap;">
+            <input type="checkbox" id="scanned-only-new" /> <span>Новые</span>
+          </label>
+          <button type="button" id="btn-scan-all-cat" class="btn-sm primary">🔍 Сканировать все</button>
+          <button type="button" id="btn-scanned-describe" class="btn-sm" title="Сгенерировать русские описания и рейтинг">📝 Описать</button>
+          <button type="button" id="btn-scanned-all" class="btn-sm">☑ Все</button>
+          <button type="button" id="btn-scanned-none" class="btn-sm">☐ Ничего</button>
+          <button type="button" id="btn-scanned-addsel" class="btn-sm primary">+ Добавить (<span id="sc-sel-cnt">0</span>)</button>
+          <button type="button" id="btn-scanned-zip" class="btn-sm" title="Упаковать выбранные (или все показанные) в ZIP">📦 .zip</button>
+          <button type="button" id="btn-scanned-clear" class="btn-sm">🗑</button>
+        </div>
+        <div class="cat-chips" id="scanned-cat-chips" style="margin-bottom:6px;"></div>
+        <div id="scanned-status" class="mono" style="font-size:10px;color:var(--muted);margin-bottom:6px;"></div>
+        <div class="cat-scroll" id="scanned-list"></div>
+      </div>
+
+      <!-- Tab: GitHub Repo Scanner -->
+      <div id="ntab-repo" style="display:none;">
+        <div class="field">
+          <label class="mono">GitHub репозиторий (owner/repo или полная ссылка)</label>
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="gh-repo-input" class="input" placeholder="yurukusa/dev-toolkit или https://github.com/simonw/tools" />
+            <button type="button" id="btn-gh-scan" class="primary">Сканировать</button>
+          </div>
+        </div>
+        <div class="field" style="display:grid;grid-template-columns:1fr auto;gap:6px;align-items:end;">
+          <div>
+            <label class="mono">GitHub Token (опционально, снимает лимит 60 req/h, хранится в localStorage)</label>
+            <input type="password" id="gh-token-input" class="input" placeholder="ghp_... (необязательно)" />
+          </div>
+          <label class="mono" style="display:flex;align-items:center;gap:5px;margin-bottom:8px;cursor:pointer;color:var(--text);">
+            <input type="checkbox" id="gh-inject-base" checked /> <span>&lt;base&gt; jsDelivr</span>
+          </label>
+        </div>
+
+        <div id="gh-tree-controls" style="display:none;margin-top:8px;">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:space-between;">
+            <input type="text" id="gh-tree-filter" class="input" placeholder="Фильтр .html файлов в репо..." style="max-width:260px;" />
+            <div style="display:flex;gap:4px;">
+              <button type="button" id="btn-gh-sel-all" class="btn-sm">Выбрать видимые</button>
+              <button type="button" id="btn-gh-sel-none" class="btn-sm">Снять</button>
+            </div>
+          </div>
+          <div class="repo-tree mono" id="gh-tree-list"></div>
+          <div id="gh-progress-wrap" style="display:none;">
+            <div class="progress-bar"><div class="progress-fill" id="gh-progress-fill"></div></div>
+            <div class="mono" id="gh-progress-text" style="font-size:10px;color:var(--muted);margin-top:4px;"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+            <span class="mono" id="gh-sel-count" style="font-size:11px;color:var(--accent);">Выбрано: 0</span>
+            <button type="button" id="btn-gh-import" class="primary">Импортировать выбранные</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Single URL -->
+      <div id="ntab-url" style="display:none;">
+        <div class="field">
+          <label class="mono">Прямой URL (.html, .zip ≤ 5 MB или ссылка github.com/.../blob/...)</label>
+          <input type="text" id="single-url-input" class="input" placeholder="https://github.com/Dicklesworthstone/your-source-to-prompt.html/blob/main/your-source-to-prompt.html" />
+        </div>
+        <div class="field">
+          <label class="mono">Опциональный CORS-прокси префикс (если сторонний сайт блокирует CORS)</label>
+          <input type="text" id="cors-proxy-input" class="input" placeholder="Оставьте пустым для GitHub / raw / jsDelivr" />
+        </div>
+        <div id="url-error-box" class="insp-section mono" style="display:none;border-color:var(--warn);font-size:11px;"></div>
+        <button type="button" id="btn-fetch-single" class="primary">Загрузить в док</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Dialog: Command Palette -->
+  <dialog id="cmd-dialog">
+    <div class="dlg-head mono">
+      <span>COMMAND PALETTE [CTRL+K] // УТИЛИТЫ, КОМАНДЫ И КАТАЛОГ</span>
+      <button type="button" class="btn-sm" id="btn-cmd-close">ESC</button>
+    </div>
+    <div class="dlg-body">
+      <input type="text" id="cmd-input" class="input" placeholder="Поиск установленных утилит, команд или 90+ источников каталога..." autocomplete="off" />
+      <div class="cmd-list mono" id="cmd-list"></div>
+    </div>
+  </dialog>
+
+  <!-- Dialog: Paste Raw HTML -->
+  <dialog id="paste-dialog">
+    <div class="dlg-head mono">
+      <span>ДОБАВИТЬ УТИЛИТУ ИЗ КОДА HTML</span>
+      <button type="button" class="btn-sm" id="btn-paste-close">ESC</button>
+    </div>
+    <div class="dlg-body">
+      <div class="field"><label class="mono">Название (если пусто — из &lt;title&gt;)</label><input type="text" id="paste-name" class="input" /></div>
+      <div class="field"><label class="mono">Тег / Категория</label><input type="text" id="paste-tag" class="input" value="CUSTOM" /></div>
+      <div class="field"><label class="mono">Исходный HTML</label><textarea id="paste-code" class="code-edit" placeholder="&lt;!DOCTYPE html&gt;..." spellcheck="false"></textarea></div>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" id="btn-paste-cancel">Отмена</button>
+      <button type="button" class="primary" id="btn-paste-confirm">Добавить в док</button>
+    </div>
+  </dialog>
+
+  <!-- Dialog: Build & PWA Export -->
+  <dialog id="build-dialog">
+    <div class="dlg-head mono">
+      <span>СБОРКА АВТОНОМНОГО HTML &amp; PWA-ПАКЕТА</span>
+      <button type="button" class="btn-sm" id="btn-build-close">ESC</button>
+    </div>
+    <div class="dlg-body">
+      <div class="field"><label class="mono">Заголовок итогового лаунчера</label><input type="text" id="build-title" class="input" value="MY VIBE-TOOLBOX" /></div>
+      <div class="field"><label class="mono">Имя выходного файла</label><input type="text" id="build-filename" class="input" value="vibe-dock-packed.html" /></div>
+      <div class="field">
+        <label class="mono">Режим сборки</label>
+        <div class="mode-grid">
+          <div class="mode-card" data-build-mode="launcher">
+            <strong class="mono">[1] PORTABLE LAUNCHER</strong>
+            <span>Лёгкий лаунчер с Fullscreen, мобильным drawer и 3 темами в 1 файле.</span>
+          </div>
+          <div class="mode-card active" data-build-mode="studio">
+            <strong class="mono">[2] FULL STUDIO + PACK</strong>
+            <span>Полный Vibe-Tool Dock v2.1 с зашитыми утилитами и XML-каталогом.</span>
+          </div>
+          <div class="mode-card" data-build-mode="pwa">
+            <strong class="mono">[3] PWA BUNDLE (3 ФАЙЛА)</strong>
+            <span>Скачает <code>index.html</code> + <code>manifest.json</code> + <code>sw.js</code> для установки PWA на HTTPS / GitHub Pages.</span>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label class="mono" style="display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--text);">
+          <input type="checkbox" id="build-theme-bridge" checked />
+          Синхронизировать тему <code>DOCK_THEME</code> во фрейм
+        </label>
+      </div>
+      <div class="insp-section mono" id="build-summary" style="font-size:11px;"></div>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" id="btn-build-cancel">Отмена</button>
+      <button type="button" class="primary" id="btn-build-download"><svg class="ico"><use href="#i-download"/></svg>Сгенерировать</button>
+    </div>
+  </dialog>
+
+  <!-- Dialog: Native Confirm -->
+  <dialog id="confirm-dialog" style="width:min(420px,92vw);">
+    <div class="dlg-head mono">
+      <span id="confirm-title">ПОДТВЕРЖДЕНИЕ</span>
+      <button type="button" class="btn-sm" id="btn-confirm-x">ESC</button>
+    </div>
+    <div class="dlg-body mono" id="confirm-msg" style="font-size:12px;"></div>
+    <div class="dlg-foot">
+      <button type="button" id="btn-confirm-no">Отмена</button>
+      <button type="button" class="primary" id="btn-confirm-yes">Подтвердить</button>
+    </div>
+  </dialog>
+
+  <!-- Dialog: Mobile Actions -->
+  <dialog id="mob-actions-dialog" style="width:min(360px,92vw);">
+    <div class="dlg-head mono">
+      <span>ДЕЙСТВИЯ ДОКА</span>
+      <button type="button" class="btn-sm" id="btn-mob-act-close">ESC</button>
+    </div>
+    <div class="dlg-body" style="display:flex;flex-direction:column;gap:8px;">
+      <button type="button" id="mob-dock-fs"><svg class="ico"><use href="#i-expand"/></svg>Полный экран дока</button>
+      <button type="button" id="mob-fullscreen"><svg class="ico"><use href="#i-expand"/></svg>Утилита во весь экран</button>
+      <button type="button" id="mob-cmd"><svg class="ico"><use href="#i-search"/></svg>Поиск (Ctrl+K)</button>
+      <button type="button" id="mob-paste"><svg class="ico"><use href="#i-plus"/></svg>Вставить HTML</button>
+      <button type="button" id="mob-demo"><svg class="ico"><use href="#i-bolt"/></svg>Загрузить демо-утилиты</button>
+      <button type="button" id="mob-import-json">Импорт JSON</button>
+      <button type="button" id="mob-export-json">Бэкап JSON</button>
+      <button type="button" id="mob-build" class="primary"><svg class="ico"><use href="#i-box"/></svg>Собрать .html / PWA</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:4px;">
+        <button type="button" data-set-theme="black">BLK</button>
+        <button type="button" data-set-theme="dark">DRK</button>
+        <button type="button" data-set-theme="light">LGT</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast-stack" aria-live="polite"></div>
+  <div id="edge-swipe-zone" class="edge-swipe-zone" aria-hidden="true"></div>
+  <div id="mob-sheet-backdrop" class="mob-sheet-backdrop"></div>
+  <div id="mob-sheet" class="mob-sheet" role="dialog" aria-label="Действия с инструментом">
+    <div id="mob-sheet-title" class="mob-sheet-title">Инструмент</div>
+    <button type="button" id="ms-fav">★ Избранное</button>
+    <button type="button" id="ms-up">↑ Поднять выше</button>
+    <button type="button" id="ms-down">↓ Опустить ниже</button>
+    <button type="button" id="ms-insp">ℹ Открыть инспектор</button>
+    <button type="button" id="ms-dl">💾 Скачать .html</button>
+    <button type="button" id="ms-del" class="danger-btn">🗑 Удалить</button>
+    <button type="button" id="ms-cancel">Отмена</button>
+  </div>
+
+  <!-- Embedded XML Catalog (all 9 categories & 90+ curated resources) -->
+  <script id="catalog-xml" type="application/xml"><?xml version="1.0" encoding="UTF-8"?>
+<singlefile_html_resources>
+  <category id="curated_lists" name="Курируемые списки, каталоги и форумы">
+    <resource>
+      <name>charmfrog/awesome-singlefile-tools</name>
+      <url>https://github.com/charmfrog/awesome-singlefile-tools</url>
+      <description>Курируемый список автономных local-first HTML-приложений без зависимостей и сборки (включая Teddy Wiki Lite)</description>
+    </resource>
+    <resource>
+      <name>r/coolgithubprojects — awesome_singlefile_tools</name>
+      <url>https://www.reddit.com/r/coolgithubprojects/comments/1wwepqy/awesome_singlefile_tools_curated_zerodependency/</url>
+      <description>Обсуждение awesome-singlefile-tools на Reddit</description>
+    </resource>
+    <resource>
+      <name>r/localfirst — why deal with node_modules</name>
+      <url>https://www.reddit.com/r/localfirst/comments/1wwekee/why_deal_with_node_modules_when_a_single_html/</url>
+      <description>Обсуждение однофайловых HTML-приложений на Reddit</description>
+    </resource>
+    <resource>
+      <name>tools.simonwillison.net</name>
+      <url>https://tools.simonwillison.net/</url>
+      <description>Эталонная коллекция из 245+ одностраничных HTML+JS утилит Саймона Уиллисона</description>
+    </resource>
+    <resource>
+      <name>tools.simonwillison.net/colophon</name>
+      <url>https://tools.simonwillison.net/colophon</url>
+      <description>Каталог colophon коллекции Саймона Уиллисона</description>
+    </resource>
+    <resource>
+      <name>Useful patterns for building HTML tools</name>
+      <url>https://simonwillison.net/2025/Dec/10/html-tools/</url>
+      <description>Статья Саймона Уиллисона о паттернах создания однофайловых HTML-утилит</description>
+    </resource>
+    <resource>
+      <name>iamsingle.app</name>
+      <url>https://iamsingle.app</url>
+      <description>Специализированный каталог SFWA (Single-File Web Apps) с рейтингом по звёздам GitHub и проверкой автономности</description>
+    </resource>
+    <resource>
+      <name>calebmadrigal/Single-File-Web-Apps</name>
+      <url>https://github.com/calebmadrigal/Single-File-Web-Apps</url>
+      <description>Классический курируемый GitHub-список однофайловых веб-приложений со встроенными ассетами</description>
+    </resource>
+    <resource>
+      <name>GitHub Topic: #single-file-html</name>
+      <url>https://github.com/topics/single-file-html</url>
+      <description>Живой топик GitHub для однофайловых HTML-проектов</description>
+    </resource>
+    <resource>
+      <name>GitHub Topic: #single-file-apps</name>
+      <url>https://github.com/topics/single-file-apps</url>
+      <description>Живой топик GitHub для однофайловых приложений</description>
+    </resource>
+    <resource>
+      <name>GitHub Topic: #no-build-step (HTML)</name>
+      <url>https://github.com/topics/no-build-step?l=html</url>
+      <description>Топик GitHub для HTML-проектов без шага сборки</description>
+    </resource>
+    <resource>
+      <name>Talk TiddlyWiki</name>
+      <url>https://talk.tiddlywiki.org/</url>
+      <description>Форум сообщества TiddlyWiki по самомодифицирующимся HTML-квайнам</description>
+    </resource>
+    <resource>
+      <name>Malleable Systems Collective</name>
+      <url>https://malleable.systems/</url>
+      <description>Сообщество по локальному «пластичному» софту</description>
+    </resource>
+  </category>
+
+  <category id="github_collections" name="Готовые GitHub-коллекции утилит (для GitHub / URL)">
+    <resource env="file://">
+      <name>simonw/tools</name>
+      <url>https://github.com/simonw/tools</url>
+      <description>Исходники коллекции Саймона Уиллисона</description>
+    </resource>
+    <resource env="file://">
+      <name>praveenscience/One-File-Tools</name>
+      <url>https://github.com/praveenscience/One-File-Tools</url>
+      <description>Коллекция лёгких разработческих утилит по принципу «один инструмент = один .html файл»</description>
+    </resource>
+    <resource env="file://">
+      <name>drakeaxelrod/single-html-file-apps</name>
+      <url>https://github.com/drakeaxelrod/single-html-file-apps</url>
+      <description>Подборка автономных одностраничных веб-приложений и портативных демо-утилит без сборки</description>
+    </resource>
+    <resource env="file://">
+      <name>crypdick/tools</name>
+      <url>https://github.com/crypdick/tools</url>
+      <description>Коллекция простых самодостаточных одностраничных HTML-инструментов</description>
+    </resource>
+    <resource env="file://">
+      <name>DFabric/browser-tools</name>
+      <url>https://github.com/DFabric/browser-tools</url>
+      <description>Набор офлайн-утилит для браузера, раздаваемых статикой</description>
+    </resource>
+    <resource env="file://">
+      <name>feddernico/onepage-webapps</name>
+      <url>https://github.com/feddernico/onepage-webapps</url>
+      <description>Коллекция небольших одностраничных веб-приложений на чистых HTML, CSS и JS</description>
+    </resource>
+    <resource env="file://">
+      <name>chicogong/html-tools</name>
+      <url>https://github.com/chicogong/html-tools</url>
+      <description>Коллекция из 1 080+ однофайловых утилит без сборки с акцентом на офлайн и приватность</description>
+    </resource>
+    <resource env="file://">
+      <name>yurukusa/dev-toolkit</name>
+      <url>https://github.com/yurukusa/dev-toolkit</url>
+      <description>Коллекция из 440+ автономных однофайловых .html утилит для разработчиков</description>
+    </resource>
+    <resource env="file://">
+      <name>yurukusa.github.io</name>
+      <url>https://yurukusa.github.io/</url>
+      <description>Витрина коллекции yurukusa/dev-toolkit</description>
+    </resource>
+    <resource env="file://">
+      <name>dave1010/tools</name>
+      <url>https://github.com/dave1010/tools</url>
+      <description>Коллекция браузерных утилит и отладчиков, вдохновлённая simonw/tools</description>
+    </resource>
+    <resource env="file://">
+      <name>tools.dave.engineer</name>
+      <url>https://tools.dave.engineer</url>
+      <description>Витрина коллекции dave1010/tools</description>
+    </resource>
+    <resource env="file://">
+      <name>virtualarchitectures/Browser-Tools</name>
+      <url>https://github.com/virtualarchitectures/Browser-Tools</url>
+      <description>Набор однофайловых утилит для приватности, безопасности и работы с текстом</description>
+    </resource>
+    <resource env="file://">
+      <name>dxviie/tools</name>
+      <url>https://github.com/dxviie/tools</url>
+      <description>Подборка самодостаточных HTML+JS инструментов от David Vandenbogaerde</description>
+    </resource>
+    <resource env="file://">
+      <name>VarunBarad/tools</name>
+      <url>https://github.com/VarunBarad/tools</url>
+      <description>Коллекция одностраничных утилит (вёрстка изображений, подготовка PDF и др.)</description>
+    </resource>
+    <resource env="file://">
+      <name>PromptFerret/tools</name>
+      <url>https://github.com/PromptFerret/tools</url>
+      <description>Открытые одностраничные утилиты для ИИ-воркфлоу, форматирования текста и чат-ботов</description>
+    </resource>
+    <resource env="file://">
+      <name>mmrahmanbappi/100-vanilla-javascript-projects</name>
+      <url>https://github.com/mmrahmanbappi/100-vanilla-javascript-projects</url>
+      <description>100 изолированных мини-приложений на чистом JS в отдельных HTML-демо</description>
+    </resource>
+    <resource env="file://">
+      <name>tools.vinlam.com</name>
+      <url>https://tools.vinlam.com</url>
+      <description>Коллекция лёгких HTML-утилит по паттернам simonw/tools</description>
+    </resource>
+    <resource env="file://">
+      <name>vince-lam</name>
+      <url>https://github.com/vince-lam</url>
+      <description>GitHub-профиль автора tools.vinlam.com</description>
+    </resource>
+    <resource env="file://">
+      <name>huangziwei/tools</name>
+      <url>https://github.com/huangziwei/tools</url>
+      <description>Подборка легковесных утилит в отдельных самодостаточных HTML-документах</description>
+    </resource>
+    <resource env="file://">
+      <name>jbaranski/tools.jeffsoftware.com</name>
+      <url>https://github.com/jbaranski/tools.jeffsoftware.com</url>
+      <description>Набор инженерных одностраничных утилит (TPS, iCal, генераторы) по паттернам simonw/tools</description>
+    </resource>
+    <resource env="file://">
+      <name>sysid/simonw_tools</name>
+      <url>https://github.com/sysid/simonw_tools</url>
+      <description>Расширенный форк и коллекция промпт-сгенерированных HTML-инструментов</description>
+    </resource>
+    <resource env="file://">
+      <name>daniboygg/tools</name>
+      <url>https://github.com/daniboygg/tools</url>
+      <description>Персональная коллекция одностраничных браузерных генераторов и микро-утилит</description>
+    </resource>
+    <resource env="file://">
+      <name>Jaidevstudio/DevToolkit</name>
+      <url>https://github.com/Jaidevstudio/DevToolkit</url>
+      <description>Модульная коллекция веб-утилит для разработчиков на чистых HTML, CSS и JS</description>
+    </resource>
+    <resource env="file://">
+      <name>Vijay-Duke/devtoolbox</name>
+      <url>https://github.com/Vijay-Duke/devtoolbox</url>
+      <description>Минималистичный офлайн-набор инструментов разработчика</description>
+    </resource>
+    <resource env="file://">
+      <name>justhtmls/html-tools</name>
+      <url>https://github.com/justhtmls/html-tools</url>
+      <description>Открытая коллекция однофайловых инструментов JustHTMLs</description>
+    </resource>
+    <resource env="file://">
+      <name>mosquito/swiss-knife</name>
+      <url>https://github.com/mosquito/swiss-knife</url>
+      <description>100% клиентский «швейцарский нож» разработчика без сетевых вызовов</description>
+    </resource>
+  </category>
+
+  <category id="offsec_airgap" name="OffSec, Red-Team, OSINT и Air-Gapped арсенал">
+    <resource env="file://">
+      <name>NakliTechie/BOFH</name>
+      <url>https://github.com/NakliTechie/BOFH</url>
+      <description>Сисадминский/инфобез-комбайн в одном .html (50+ модулей: HEX, JWT, регулярки, кодеки)</description>
+    </resource>
+    <resource env="file://">
+      <name>delbyte/redfront</name>
+      <url>https://github.com/delbyte/redfront</url>
+      <description>Однофайловый OSINT-инструмент для враждебных и узкоканальных сетей</description>
+    </resource>
+    <resource env="file://">
+      <name>osintshifu/querytool</name>
+      <url>https://github.com/osintshifu/querytool</url>
+      <description>Локальный однофайловый конструктор OSINT-запросов и справочник источников</description>
+    </resource>
+    <resource env="file://">
+      <name>Cyber-Autopsie/PenTest-Toolkit-Pro</name>
+      <url>https://github.com/Cyber-Autopsie/PenTest-Toolkit-Pro</url>
+      <description>Офлайновый набор утилит для пентеста и аудита безопасности в одном .html</description>
+    </resource>
+    <resource env="file://">
+      <name>tripping-alien/HackersCheatsheet</name>
+      <url>https://github.com/tripping-alien/HackersCheatsheet</url>
+      <description>Портативная одностраничная шпаргалка с 20+ категориями CLI-команд</description>
+    </resource>
+    <resource env="static-host">
+      <name>atish53481/JWT-Attack-Forge</name>
+      <url>https://github.com/atish53481/JWT-Attack-Forge</url>
+      <description>Однофайловая лаборатория для проверки уязвимостей JWT на Web Crypto API</description>
+    </resource>
+    <resource env="file://">
+      <name>andrii2g/jwt-inspector</name>
+      <url>https://github.com/andrii2g/jwt-inspector</url>
+      <description>Офлайновый однофайловый декодер и верификатор JWT</description>
+    </resource>
+    <resource env="file://">
+      <name>sakimura/sd-jwt-decoder</name>
+      <url>https://github.com/sakimura/sd-jwt-decoder</url>
+      <description>Офлайновый однофайловый декодер и верификатор SD-JWT</description>
+    </resource>
+    <resource env="file://">
+      <name>0dayCTF/reverse-shell-generator</name>
+      <url>https://github.com/0dayCTF/reverse-shell-generator</url>
+      <description>Генератор reverse-shell пейлоадов для CTF и аудитов</description>
+    </resource>
+    <resource env="file://">
+      <name>weibell/reverse-shell-generator</name>
+      <url>https://github.com/weibell/reverse-shell-generator</url>
+      <description>Альтернативный однофайловый генератор reverse-shell пейлоадов</description>
+    </resource>
+    <resource env="static-host">
+      <name>ProfessorQuantumUniverse/QR-Stream</name>
+      <url>https://github.com/ProfessorQuantumUniverse/QR-Stream</url>
+      <description>Оптическая передача файлов через air-gap потоком анимированных QR-кодов</description>
+    </resource>
+    <resource env="file://">
+      <name>gchq/CyberChef</name>
+      <url>https://github.com/gchq/CyberChef</url>
+      <description>Швейцарский нож для криптографии, декодирования и анализа данных (есть однофайловый релиз)</description>
+    </resource>
+    <resource env="file://">
+      <name>Foxanthrope/BurpQuest</name>
+      <url>https://github.com/Foxanthrope/BurpQuest</url>
+      <description>Офлайновая утилита в одном HTML-файле для анализа HTTP/XML-выгрузок Burp Suite</description>
+    </resource>
+    <resource env="file://">
+      <name>Hypervault</name>
+      <url>https://hypervault.github.io</url>
+      <description>Однофайловая клиентская утилита шифрования (Triplesec), генерирующая саморасшифровывающийся .html</description>
+    </resource>
+  </category>
+
+  <category id="hardware_sdr" name="Аппаратный андеграунд (SDR, PCB, WebSerial, WebBluetooth)">
+    <resource env="static-host">
+      <name>diddy-boy/OFFgrid-SDR</name>
+      <url>https://github.com/diddy-boy/OFFgrid-SDR</url>
+      <description>Полностью автономный SDR-радиоприёмник в одном index.html (RTL-SDR, SDRplay, FM/DAB+/FT8)</description>
+    </resource>
+    <resource env="static-host">
+      <name>Hackaday.io: OFFgrid-SDR</name>
+      <url>https://hackaday.io/project/206845-offgrid-sdr</url>
+      <description>Страница проекта OFFgrid-SDR на Hackaday.io</description>
+    </resource>
+    <resource env="file://">
+      <name>VisualGerber</name>
+      <url>https://wespeakenglish.github.io/VisualGerber/</url>
+      <description>2D/3D-просмотрщик печатных плат (Gerber, Excellon, Pick&amp;Place) в одном .html файле</description>
+    </resource>
+    <resource env="file://">
+      <name>Hackaday.io: VisualGerber</name>
+      <url>https://hackaday.io/project/201202-gerber-viewer-that-fits-in-one-html-file</url>
+      <description>Страница проекта VisualGerber на Hackaday.io</description>
+    </resource>
+    <resource env="static-host">
+      <name>R-S-Nithesh/FlashForge</name>
+      <url>https://github.com/R-S-Nithesh/FlashForge</url>
+      <description>Однофайловый WebSerial-флешер .bin-прошивок для ESP32/ESP8266 с терминалом</description>
+    </resource>
+    <resource env="static-host">
+      <name>vqtuan789/Flasher_firmware</name>
+      <url>https://github.com/vqtuan789/Flasher_firmware</url>
+      <description>Автономный однофайловый портал прошивки ESP32 через WebSerial</description>
+    </resource>
+    <resource env="static-host">
+      <name>naseem-shawarba/esp-ble-sdk</name>
+      <url>https://github.com/naseem-shawarba/esp-ble-sdk</url>
+      <description>Однофайловое WebBluetooth-демо для обмена JSON-командами с ESP32 по BLE</description>
+    </resource>
+    <resource env="static-host">
+      <name>kaboom748/ESP-AnalogTV</name>
+      <url>https://github.com/kaboom748/ESP-AnalogTV</url>
+      <description>Автономный однофайловый пульт приёма аналогового видеосигнала для ESP8266/ESP32</description>
+    </resource>
+  </category>
+
+  <category id="demoscene_audio_retro" name="Demoscene, синтезаторы, WebGPU и ретро-эмуляторы">
+    <resource env="file://">
+      <name>mbitsnbites/soundbox</name>
+      <url>https://github.com/mbitsnbites/soundbox</url>
+      <description>Демосценерский HTML5-трекер и синтезатор для 4K/8K-интро</description>
+    </resource>
+    <resource env="file://">
+      <name>padenot/litsynth</name>
+      <url>https://github.com/padenot/litsynth</url>
+      <description>Минималистичный однофайловый WebAudio-синтезатор для лайвкодинга</description>
+    </resource>
+    <resource env="file://">
+      <name>MrCarter421/Yucca-FX-8-Bit</name>
+      <url>https://github.com/MrCarter421/Yucca-FX-8-Bit</url>
+      <description>8-битный чиптюн-синтезатор и генератор SFX в стиле NES в одном .html</description>
+    </resource>
+    <resource env="static-host">
+      <name>csounder/simple-fm-synth</name>
+      <url>https://github.com/csounder/simple-fm-synth</url>
+      <description>2-операторный FM-синтезатор на Csound 7 WASM в одном index.html</description>
+    </resource>
+    <resource env="static-host">
+      <name>TimMikeladze/termenvox</name>
+      <url>https://github.com/TimMikeladze/termenvox</url>
+      <description>Виртуальный терменвокс с трекингом рук через веб-камеру в одном index.html</description>
+    </resource>
+    <resource env="file://">
+      <name>aciderix/portable-retro-games</name>
+      <url>https://github.com/aciderix/portable-retro-games</url>
+      <description>Ретро-эмуляторы (NES, Game Boy) и ROM в Base64 внутри одного офлайнового .html</description>
+    </resource>
+    <resource env="static-host">
+      <name>MarketKernel/html-virtual-pc</name>
+      <url>https://github.com/MarketKernel/html-virtual-pc</url>
+      <description>Эмулятор x86 ПК в одном .html файле с поддержкой загрузки Windows XP</description>
+    </resource>
+    <resource env="file://">
+      <name>js13kGames/resources</name>
+      <url>https://github.com/js13kGames/resources</url>
+      <description>Каталог микро-утилит, генераторов звука (ZzFX/ZzFXM) и упаковщиков демосцены</description>
+    </resource>
+    <resource env="static-host">
+      <name>hepp/webgpu-examples</name>
+      <url>https://github.com/hepp/webgpu-examples</url>
+      <description>Коллекция однофайловых .html-примеров с инлайновыми WGSL-шейдерами под WebGPU</description>
+    </resource>
+    <resource env="static-host">
+      <name>tsherif/webgpu-examples</name>
+      <url>https://github.com/tsherif/webgpu-examples</url>
+      <description>Алгоритмы рендеринга на WebGPU, каждый в отдельном .html файле</description>
+    </resource>
+    <resource env="static-host">
+      <name>Noniv/abyssal-garden</name>
+      <url>https://github.com/Noniv/abyssal-garden</url>
+      <description>Процедурный 3D-мир на WebGPU в одном .html без внешних ассетов</description>
+    </resource>
+  </category>
+
+  <category id="llm_code_markdown" name="LLM, код, Markdown и математика">
+    <resource env="file://">
+      <name>Dicklesworthstone/your-source-to-prompt.html</name>
+      <url>https://github.com/Dicklesworthstone/your-source-to-prompt.html</url>
+      <description>Локальный бандлер кода в промпт в одном .html файле</description>
+    </resource>
+    <resource env="file://">
+      <name>lmg-anon/mikupad</name>
+      <url>https://github.com/lmg-anon/mikupad</url>
+      <description>Полноценный фронтенд и блокнот для работы с LLM внутри одного HTML-файла</description>
+    </resource>
+    <resource env="file://">
+      <name>dmeldrum6/Local-LLM-Chat</name>
+      <url>https://github.com/dmeldrum6/Local-LLM-Chat</url>
+      <description>Лёгкий одностраничный HTML-клиент для локальных моделей (LM Studio, Ollama)</description>
+    </resource>
+    <resource env="file://">
+      <name>karpathy/rendergit</name>
+      <url>https://github.com/karpathy/rendergit</url>
+      <description>Рендерер Git-репозитория в один статический .html с режимами Human View и LLM View</description>
+    </resource>
+    <resource env="file://">
+      <name>julianoczkowski/html</name>
+      <url>https://github.com/julianoczkowski/html</url>
+      <description>Превращение Markdown-заметок и логов в интерактивные однофайловые HTML-дашборды</description>
+    </resource>
+    <resource env="file://">
+      <name>iharnoor/html-everything</name>
+      <url>https://github.com/iharnoor/html-everything</url>
+      <description>Шаблоны для конвертации сырых данных в стильные однофайловые HTML-страницы</description>
+    </resource>
+    <resource env="file://">
+      <name>calebmadrigal/fuzzygraph</name>
+      <url>https://github.com/calebmadrigal/fuzzygraph</url>
+      <description>Однофайловый графический калькулятор с градиентной визуализацией уравнений</description>
+    </resource>
+    <resource env="file://">
+      <name>waelkabli/md-viewer.html</name>
+      <url>https://github.com/waelkabli/md-viewer.html</url>
+      <description>Однофайловый офлайн-просмотрщик и редактор Markdown на File System Access API</description>
+    </resource>
+    <resource env="file://">
+      <name>smford/md-web-renderer</name>
+      <url>https://github.com/smford/md-web-renderer</url>
+      <description>Однофайловый движок (index.html), превращающий папку с Markdown в сайт документации</description>
+    </resource>
+  </category>
+
+  <category id="malleable_productivity" name="Заметки, доски, таблицы, вики и мессенджеры">
+    <resource env="file://">
+      <name>Jermolene/TiddlyWiki5</name>
+      <url>https://github.com/Jermolene/TiddlyWiki5</url>
+      <description>Классическая нелинейная база знаний и вики внутри одного .html файла</description>
+    </resource>
+    <resource env="file://">
+      <name>Alamantus/FeatherWiki</name>
+      <url>https://github.com/Alamantus/FeatherWiki</url>
+      <description>Миниатюрная (~56 KB) персональная вики с сохранением базы прямо в свой .html файл</description>
+    </resource>
+    <resource env="file://">
+      <name>nyblnet/bento</name>
+      <url>https://github.com/nyblnet/bento</url>
+      <description>Bento Slides — полноценный редактор и плеер презентаций внутри одного .bento.html</description>
+    </resource>
+    <resource env="file://">
+      <name>chr15m/slingcode</name>
+      <url>https://github.com/chr15m/slingcode</url>
+      <description>Встроенная в один HTML-файл браузерная IDE и песочница</description>
+    </resource>
+    <resource env="file://">
+      <name>keepworking/nash</name>
+      <url>https://github.com/keepworking/nash</url>
+      <description>Минималистичный автономный блокнот в одном HTML-файле на базе contenteditable</description>
+    </resource>
+    <resource env="file://">
+      <name>robertsdotpm/tiddlyinstall</name>
+      <url>https://github.com/robertsdotpm/tiddlyinstall</url>
+      <description>Однофайловое HTML-приложение для сборки кроссплатформенных инсталляторов</description>
+    </resource>
+    <resource env="file://">
+      <name>JohnEarnest/Decker</name>
+      <url>https://github.com/JohnEarnest/Decker</url>
+      <description>Web-Decker — мультимедийный скетчпад в стиле HyperCard в одном HTML-файле</description>
+    </resource>
+    <resource env="file://">
+      <name>hyperspacesystems/hyperclay-local</name>
+      <url>https://github.com/hyperspacesystems/hyperclay-local</url>
+      <description>Hyperclay — среда для запуска самомодифицирующихся однофайловых HTML-приложений</description>
+    </resource>
+    <resource env="file://">
+      <name>vanyapr/makaroshki</name>
+      <url>https://github.com/vanyapr/makaroshki</url>
+      <description>Macaroni Messenger — однофайловый мессенджер, использующий Git-репозиторий как БД</description>
+    </resource>
+    <resource env="file://">
+      <name>harshhemani/flowboard</name>
+      <url>https://github.com/harshhemani/flowboard</url>
+      <description>Полностью офлайновая однофайловая Kanban-доска без CDN</description>
+    </resource>
+    <resource env="file://">
+      <name>chr15m/kanban-todo</name>
+      <url>https://github.com/chr15m/kanban-todo</url>
+      <description>Текстовая Kanban-доска в одном HTML-файле</description>
+    </resource>
+    <resource env="file://">
+      <name>zohaibus/localsheets</name>
+      <url>https://github.com/zohaibus/localsheets</url>
+      <description>Многолистовые электронные таблицы с формулами в одном .html файле</description>
+    </resource>
+    <resource env="file://">
+      <name>bilalonur/coredraft</name>
+      <url>https://github.com/bilalonur/coredraft</url>
+      <description>Автономная бесконечная доска для скетчинга и диаграмм в одном .html</description>
+    </resource>
+    <resource env="file://">
+      <name>nocodework/offline-whiteboard</name>
+      <url>https://github.com/nocodework/offline-whiteboard</url>
+      <description>Приватная офлайновая доска со стикерами в одном .html файле</description>
+    </resource>
+    <resource env="file://">
+      <name>AleksHood/Inter-Space-Board</name>
+      <url>https://github.com/AleksHood/Inter-Space-Board</url>
+      <description>Визуальная доска для мозговых штурмов в одном .html файле</description>
+    </resource>
+    <resource env="file://">
+      <name>andvolkovs/mindmap-tool-html</name>
+      <url>https://github.com/andvolkovs/mindmap-tool-html</url>
+      <description>Однофайловый редактор интеллект-карт с экспортом в PNG/SVG/PDF</description>
+    </resource>
+    <resource env="file://">
+      <name>ianarawjo/splat</name>
+      <url>https://github.com/ianarawjo/splat</url>
+      <description>Однофайловый редактор аффинных диаграмм с опциональным локальным семантическим поиском</description>
+    </resource>
+  </category>
+
+  <category id="hn_demos" name="Показательные демо с Hacker News (Show HN)">
+    <resource>
+      <name>Show HN: Techno Machine in one HTML file</name>
+      <url>https://news.ycombinator.com/item?id=45344312</url>
+      <description>Техно-секвенсор и синтезатор в одном HTML без внешних библиотек</description>
+    </resource>
+    <resource>
+      <name>Show HN: Emergent</name>
+      <url>https://news.ycombinator.com/item?id=43288126</url>
+      <description>Симулятор искусственной жизни и эволюции в одном HTML-файле (~50 KB)</description>
+    </resource>
+    <resource>
+      <name>Show HN: Single-file private Markdown viewer</name>
+      <url>https://news.ycombinator.com/item?id=45001230</url>
+      <description>Легковесный приватный просмотрщик Markdown в одном файле</description>
+    </resource>
+    <resource>
+      <name>Show HN: Nash</name>
+      <url>https://news.ycombinator.com/item?id=43376785</url>
+      <description>Обсуждение автономного блокнота Nash на Hacker News</description>
+    </resource>
+    <resource>
+      <name>Show HN: TiddlyInstall</name>
+      <url>https://news.ycombinator.com/item?id=45447954</url>
+      <description>Обсуждение однофайлового сборщика инсталляторов TiddlyInstall на Hacker News</description>
+    </resource>
+  </category>
+
+  <category id="packers_and_dorks" name="Упаковщики и поисковые дорки GitHub">
+    <resource>
+      <name>gildas-lormeau/SingleFile</name>
+      <url>https://github.com/gildas-lormeau/SingleFile</url>
+      <description>Расширение для сохранения любой веб-страницы в один автономный .html</description>
+    </resource>
+    <resource>
+      <name>gildas-lormeau/single-file-cli</name>
+      <url>https://github.com/gildas-lormeau/single-file-cli</url>
+      <description>CLI-версия SingleFile</description>
+    </resource>
+    <resource>
+      <name>Y2Z/monolith</name>
+      <url>https://github.com/Y2Z/monolith</url>
+      <description>Быстрый CLI-упаковщик веб-страниц и ресурсов в единый HTML5-документ на Rust</description>
+    </resource>
+    <resource>
+      <name>GitHub Dork: Inspired by simonw/tools</name>
+      <url>https://github.com/search?q=%22inspired+by%22+%22simonw%2Ftools%22+OR+%22tools.simonwillison.net%22&amp;type=repositories</url>
+      <description>Поиск новых репозиториев, вдохновлённых simonw/tools</description>
+    </resource>
+    <resource>
+      <name>GitHub Dork: single HTML file tools</name>
+      <url>https://github.com/search?q=%22single+HTML+file%22+tools+OR+utilities+language%3AHTML&amp;type=repositories&amp;s=updated</url>
+      <description>Поиск свежих HTML-репозиториев с однофайловыми утилитами</description>
+    </resource>
+  </category>
+</singlefile_html_resources></script>
+
+  <script id="prebaked-data" type="application/json">null</script>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const MAX_ZIP_BYTES = 5 * 1024 * 1024;
+      const STORAGE_KEY = "vibe_tool_dock_v2";
+      const CATALOG_XML_KEY = "vibe_tool_dock_catalog_xml_v2";
+      const THEME_KEY = "vibe_tool_dock_theme_v2";
+      const GH_TOKEN_KEY = "vibe_dock_gh_token";
+      const DB_NAME = "VibeToolDockDB";
+      const DB_STORE = "kv";
+      const THEME_COLORS = { black: "#000000", dark: "#0d1117", light: "#f8fafc" };
+
+      const CAT_SHORT = {
+        curated_lists: "СПИСКИ",
+        github_collections: "СБОРНИКИ",
+        offsec_airgap: "OFFSEC",
+        hardware_sdr: "ЖЕЛЕЗО/SDR",
+        demoscene_audio_retro: "DEMOSCENE",
+        llm_code_markdown: "LLM/CODE",
+        malleable_productivity: "WIKI/ДОСКИ",
+        hn_demos: "SHOW HN",
+        packers_and_dorks: "УПАКОВКА"
+      };
+
+      const state = {
+        tools: [],
+        activeId: null,
+        filterText: "",
+        filterTag: "ALL",
+        inspectorOpen: false,
+        zen: false,
+        drawerOpen: false,
+        fullscreen: false,
+        buildMode: "studio",
+        dbBackend: "IDB",
+        deferredInstallPrompt: null,
+        catalogXmlRaw: "",
+        catalogCategories: [],
+        catalogItems: [],
+        catFilter: "ALL",
+        catQuery: "",
+        catFileOnly: false,
+        ghScan: { owner: "", repo: "", branch: "HEAD", files: [] }
+      };
+
+      /* ---------- Utilities ---------- */
+      function uid() { return "t_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7); }
+      function formatKB(bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+        return (bytes / 1048576).toFixed(2) + " MB";
+      }
+      function fnv1a(str) {
+        let h = 0x811c9dc5;
+        for (let i = 0; i < str.length; i++) {
+          h ^= str.charCodeAt(i);
+          h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+        }
+        return (h >>> 0).toString(16).padStart(8, "0");
+      }
+      function esc(s) {
+        return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+      function safeJsonForScript(obj) {
+        return JSON.stringify(obj)
+          .replace(/</g, "\\u003c").replace(/>/g, "\\u003e")
+          .replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+      }
+      function toast(msg, kind) {
+        const stack = document.getElementById("toast-stack");
+        const el = document.createElement("div");
+        el.className = "toast mono" + (kind ? " " + kind : "");
+        el.textContent = msg;
+        stack.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0"; el.style.transition = "opacity 0.2s";
+          setTimeout(() => el.remove(), 220);
+        }, 3600);
+      }
+      function downloadBlob(filename, content, mime) {
+        const blob = new Blob([content], { type: mime || "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 250);
+      }
+
+      /* ---------- PWA Bootstrap (Manifest + Service Worker + Install Prompt) ---------- */
+      function buildManifestJson(title, theme) {
+        const bg = THEME_COLORS[theme] || "#000000";
+        const svgIcon = "data:image/svg+xml," + encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="${bg}"/><rect x="32" y="32" width="448" height="448" fill="none" stroke="#00e5ff" stroke-width="20"/><path d="M256 108L388 184V336L256 412L124 336V184Z" fill="none" stroke="#00e5ff" stroke-width="22"/><path d="M256 260L388 184M256 260V412M256 260L124 184" stroke="#00e5ff" stroke-width="18"/></svg>`
+        );
+        return JSON.stringify({
+          name: title || "Vibe-Tool Dock v2.1",
+          short_name: (title || "VibeDock").slice(0, 14),
+          description: "Zero-Build Single-File HTML Bundler, Launcher & Offline Toolkit",
+          start_url: "./index.html",
+          scope: "./",
+          display: "standalone",
+          background_color: bg,
+          theme_color: bg,
+          icons: [
+            { src: svgIcon, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+            { src: svgIcon, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+          ]
+        }, null, 2);
+      }
+
+      function buildServiceWorkerJs() {
+        return `const CACHE_NAME = "vibe-dock-pwa-v21";
+const SHELL_ASSETS = ["./", "./index.html", "./manifest.json"];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(SHELL_ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (e) => {
+  if (e.request.method !== "GET") return;
+  const url = new URL(e.request.url);
+  if (url.origin !== location.origin) return;
+  e.respondWith(
+    caches.match(e.request).then((cached) => {
+      const net = fetch(e.request).then((res) => {
+        if (res && res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(e.request, clone));
+        }
+        return res;
+      }).catch(() => cached);
+      return cached || net;
+    })
+  );
+});
+`;
+      }
+
+      function initPWA() {
+        const isSecure = location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+        const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+        const envPill = document.getElementById("env-pill");
+
+        if (isStandalone) {
+          envPill.textContent = "[PWA]";
+          envPill.className = "pill ok";
+        } else if (isSecure) {
+          envPill.textContent = "[HTTPS]";
+          envPill.className = "pill accent";
+        } else {
+          envPill.textContent = "[" + (location.protocol || "file:").replace(":", "").toUpperCase() + "]";
+        }
+
+        if (isSecure) {
+          if (!document.querySelector('link[rel="manifest"]')) {
+            const manifestBlob = new Blob([buildManifestJson("Vibe-Tool Dock v2.1", document.documentElement.getAttribute("data-theme") || "black")], { type: "application/manifest+json" });
+            const link = document.createElement("link");
+            link.rel = "manifest";
+            link.id = "dyn-manifest";
+            link.href = URL.createObjectURL(manifestBlob);
+            document.head.appendChild(link);
+          }
+          if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.register("./sw.js").then(() => {
+              if (!isStandalone) { envPill.textContent = "[PWA READY]"; envPill.className = "pill ok"; }
+            }).catch(() => {});
+          }
+        }
+
+        window.addEventListener("beforeinstallprompt", (e) => {
+          e.preventDefault();
+          state.deferredInstallPrompt = e;
+          const btn = document.getElementById("btn-pwa-install");
+          btn.style.display = "inline-flex";
+          envPill.textContent = "[PWA READY]";
+          envPill.className = "pill ok";
+        });
+
+        window.addEventListener("appinstalled", () => {
+          state.deferredInstallPrompt = null;
+          document.getElementById("btn-pwa-install").style.display = "none";
+          envPill.textContent = "[PWA]";
+          envPill.className = "pill ok";
+          toast("[OK] Vibe-Tool Dock установлен как PWA");
+        });
+
+        document.getElementById("btn-pwa-install").onclick = async () => {
+          if (!state.deferredInstallPrompt) return;
+          state.deferredInstallPrompt.prompt();
+          await state.deferredInstallPrompt.userChoice;
+          state.deferredInstallPrompt = null;
+          document.getElementById("btn-pwa-install").style.display = "none";
+        };
+      }
+
+      /* ---------- Fullscreen Mode (Native + Pseudo Fallback) ---------- */
+      function setFullscreenState(on) {
+        state.fullscreen = !!on;
+        document.getElementById("app-shell").classList.toggle("stage-fullscreen", state.fullscreen);
+        document.getElementById("btn-fullscreen").classList.toggle("active", state.fullscreen);
+      }
+
+      async function toggleFullscreen() {
+        if (!getActiveTool() && !state.fullscreen) {
+          toast("[WARN] Сначала выберите утилиту", "warn");
+          return;
+        }
+        if (!state.fullscreen) {
+          setFullscreenState(true);
+          try {
+            if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+              await document.documentElement.requestFullscreen();
+            }
+          } catch (_) { /* Fallback to pseudo-fullscreen on iOS / restricted contexts */ }
+        } else {
+          setFullscreenState(false);
+          try {
+            if (document.fullscreenElement && document.exitFullscreen) {
+              await document.exitFullscreen();
+            }
+          } catch (_) {}
+        }
+      }
+
+      function updateDockFsBtn() {
+        const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        const btn = document.getElementById("btn-dock-fs");
+        if (btn) btn.classList.toggle("active", isFs);
+      }
+
+      async function toggleDockFullscreen() {
+        const doc = document, root = document.documentElement;
+        const isFs = !!(doc.fullscreenElement || doc.webkitFullscreenElement);
+        try {
+          if (!isFs) {
+            const fn = root.requestFullscreen || root.webkitRequestFullscreen;
+            if (fn) await fn.call(root);
+            else toast("[INFO] Браузер не поддерживает Fullscreen API", "warn");
+          } else {
+            const fn = doc.exitFullscreen || doc.webkitExitFullscreen;
+            if (fn) await fn.call(doc);
+          }
+        } catch (_) {
+          toast("[WARN] Fullscreen недоступен в этом контексте", "warn");
+        }
+        updateDockFsBtn();
+      }
+
+      document.addEventListener("fullscreenchange", () => {
+        if (!document.fullscreenElement && state.fullscreen) {
+          setFullscreenState(false);
+        }
+        updateDockFsBtn();
+      });
+      document.addEventListener("webkitfullscreenchange", updateDockFsBtn);
+
+      /* ---------- Native Confirm Modal ---------- */
+      function askConfirm(title, message) {
+        return new Promise((resolve) => {
+          const dlg = document.getElementById("confirm-dialog");
+          document.getElementById("confirm-title").textContent = title;
+          document.getElementById("confirm-msg").textContent = message;
+          const cleanup = (val) => { dlg.close(); resolve(val); };
+          document.getElementById("btn-confirm-yes").onclick = () => cleanup(true);
+          document.getElementById("btn-confirm-no").onclick = () => cleanup(false);
+          document.getElementById("btn-confirm-x").onclick = () => cleanup(false);
+          dlg.showModal();
+        });
+      }
+
+      /* ---------- XML Catalog Parser & Manager ---------- */
+      function parseCatalogXml(xmlText) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(xmlText, "application/xml");
+        if (doc.querySelector("parsererror")) {
+          throw new Error("Ошибка синтаксиса XML-каталога");
+        }
+        const categories = [];
+        const items = [];
+        doc.querySelectorAll("category").forEach((catEl) => {
+          const catId = catEl.getAttribute("id") || "other";
+          const catName = catEl.getAttribute("name") || catId;
+          const catShort = CAT_SHORT[catId] || catId.toUpperCase().slice(0, 12);
+          const resEls = Array.from(catEl.querySelectorAll("resource"));
+          categories.push({ id: catId, name: catName, short: catShort, count: resEls.length });
+          resEls.forEach((r) => {
+            const name = (r.querySelector("name")?.textContent || "").trim();
+            const url = (r.querySelector("url")?.textContent || "").trim();
+            const desc = (r.querySelector("description")?.textContent || "").trim();
+            const env = (r.getAttribute("env") || "").trim();
+            const ghMatch = url.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/i);
+            const repo = ghMatch ? `${ghMatch[1]}/${ghMatch[2]}` : "";
+            const isGithubRepo = Boolean(repo && !["topics", "search", "orgs"].includes(ghMatch[1].toLowerCase()));
+            const isCollection = isGithubRepo && catId === "github_collections";
+            const isQuickApp = isGithubRepo && ["offsec_airgap", "hardware_sdr", "demoscene_audio_retro", "llm_code_markdown", "malleable_productivity"].includes(catId);
+            items.push({ name, url, desc, env, catId, catName, catShort, repo: isGithubRepo ? repo : "", isGithubRepo, isCollection, isQuickApp });
+          });
+        });
+        return { categories, items };
+      }
+
+      async function loadCatalog() {
+        const savedXml = await dbGet(CATALOG_XML_KEY);
+        const embeddedXml = document.getElementById("catalog-xml")?.textContent || "";
+        const raw = (typeof savedXml === "string" && savedXml.trim()) ? savedXml : embeddedXml;
+        try {
+          const parsed = parseCatalogXml(raw);
+          state.catalogXmlRaw = raw;
+          state.catalogCategories = parsed.categories;
+          state.catalogItems = parsed.items;
+          document.getElementById("tab-btn-catalog").textContent = `Каталог (${parsed.items.length})`;
+          const emptyCnt = document.getElementById("empty-cat-count");
+          if (emptyCnt) emptyCnt.textContent = `${parsed.items.length} ИСТОЧНИКОВ`;
+        } catch (err) {
+          toast("[ERR] " + err.message, "danger");
+        }
+      }
+
+      function isCatalogItemInstalled(item) {
+        if (!state.tools.length) return false;
+        const needle = (item.repo || item.url || "").toLowerCase();
+        if (!needle) return false;
+        return state.tools.some((t) =>
+          (t.sourceUrl && t.sourceUrl.toLowerCase().includes(needle)) ||
+          (t.desc && t.desc.toLowerCase().includes(needle))
+        );
+      }
+
+      function renderCatalog() {
+        const chipsBox = document.getElementById("cat-chips");
+        const listBox = document.getElementById("catalog-list");
+        const q = state.catQuery.trim().toLowerCase();
+
+        chipsBox.innerHTML = [
+          `<button type="button" class="tag-chip ${state.catFilter === "ALL" ? "active" : ""}" data-cat="ALL">ВСЕ (${state.catalogItems.length})</button>`,
+          ...state.catalogCategories.map((c) =>
+            `<button type="button" class="tag-chip ${state.catFilter === c.id ? "active" : ""}" data-cat="${esc(c.id)}" title="${esc(c.name)}">${esc(c.short)} (${c.count})</button>`
+          )
+        ].join("");
+        chipsBox.querySelectorAll("[data-cat]").forEach((b) => b.onclick = () => {
+          state.catFilter = b.dataset.cat;
+          renderCatalog();
+        });
+
+        const filtered = state.catalogItems.filter((it) => {
+          if (state.catFilter !== "ALL" && it.catId !== state.catFilter) return false;
+          if (state.catFileOnly && it.env !== "file://") return false;
+          if (q) {
+            const hay = `${it.name} ${it.desc} ${it.repo} ${it.url} ${it.catShort}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        listBox.innerHTML = filtered.map((it, idx) => {
+          const installed = isCatalogItemInstalled(it);
+          const envBadge = it.env === "file://"
+            ? `<span class="pill ok">FILE://</span>`
+            : (it.env === "static-host" ? `<span class="pill warn">STATIC</span>` : "");
+          const instBadge = installed ? `<span class="pill ok">✓ В ДОКЕ</span>` : "";
+
+          let actions = "";
+          if (it.isQuickApp) {
+            actions = `
+              <button type="button" class="btn-sm primary" data-cat-quick="${idx}" title="Если в репо 1 HTML — установит сразу; иначе откроет выбор">⚡ В док</button>
+              <button type="button" class="btn-sm" data-cat-scan="${idx}" title="Сканировать дерево репо">Дерево</button>
+              <a href="${esc(it.url)}" target="_blank" rel="noopener" style="text-decoration:none;"><button type="button" class="btn-sm" title="Открыть в браузере"><svg class="ico"><use href="#i-ext"/></svg></button></a>
+            `;
+          } else if (it.isGithubRepo) {
+            actions = `
+              <button type="button" class="btn-sm primary" data-cat-scan="${idx}">Сканировать</button>
+              <a href="${esc(it.url)}" target="_blank" rel="noopener" style="text-decoration:none;"><button type="button" class="btn-sm" title="Открыть на GitHub"><svg class="ico"><use href="#i-ext"/></svg></button></a>
+            `;
+          } else {
+            actions = `
+              <button type="button" class="btn-sm" data-cat-url="${idx}" title="Попробовать загрузить как URL">URL</button>
+              <a href="${esc(it.url)}" target="_blank" rel="noopener" style="text-decoration:none;"><button type="button" class="btn-sm primary">Открыть ↗</button></a>
+            `;
+          }
+
+          return `<div class="catalog-card">
+            <div style="min-width:0;flex:1;">
+              <div class="cat-meta mono">
+                <strong style="font-size:12px;">${esc(it.name)}</strong>
+                <span class="pill accent">${esc(it.catShort)}</span>
+                ${envBadge}${instBadge}
+              </div>
+              <div style="font-size:11px;color:var(--muted);">${esc(it.desc)}</div>
+            </div>
+            <div class="cat-actions">${actions}</div>
+          </div>`;
+        }).join("") || `<div class="mono" style="padding:18px;text-align:center;color:var(--muted);font-size:11px;">[ ПО ЗАПРОСУ НИЧЕГО НЕ НАЙДЕНО ]</div>`;
+
+        listBox.querySelectorAll("[data-cat-scan]").forEach((b) => b.onclick = () => {
+          const it = filtered[Number(b.dataset.catScan)];
+          switchNetTab("repo");
+          document.getElementById("gh-repo-input").value = it.repo;
+          scanGitHubRepo(it.repo, false);
+        });
+        listBox.querySelectorAll("[data-cat-quick]").forEach((b) => b.onclick = () => {
+          const it = filtered[Number(b.dataset.catQuick)];
+          switchNetTab("repo");
+          document.getElementById("gh-repo-input").value = it.repo;
+          scanGitHubRepo(it.repo, true);
+        });
+        listBox.querySelectorAll("[data-cat-url]").forEach((b) => b.onclick = () => {
+          const it = filtered[Number(b.dataset.catUrl)];
+          switchNetTab("url");
+          document.getElementById("single-url-input").value = it.url;
+          document.getElementById("single-url-input").focus();
+        });
+      }
+
+      /* ---------- Zero-Dependency ZIP Extractor (<= 5 MB, Stored + Deflate) ---------- */
+      async function extractHtmlFromZip(arrayBuffer, zipName) {
+        if (arrayBuffer.byteLength > MAX_ZIP_BYTES) {
+          throw new Error(`Архив ${zipName} (${formatKB(arrayBuffer.byteLength)}) превышает лимит 5.0 MB`);
+        }
+        const bytes = new Uint8Array(arrayBuffer);
+        const view = new DataView(arrayBuffer);
+        let eocd = -1;
+        for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+          if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+        }
+        if (eocd === -1) throw new Error("Некорректный ZIP-архив (EOCD не найден)");
+
+        const totalEntries = view.getUint16(eocd + 10, true);
+        let cdOffset = view.getUint32(eocd + 16, true);
+        const decoder = new TextDecoder("utf-8");
+        const results = [];
+
+        for (let n = 0; n < totalEntries; n++) {
+          if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
+          const method = view.getUint16(cdOffset + 10, true);
+          const compSize = view.getUint32(cdOffset + 20, true);
+          const nameLen = view.getUint16(cdOffset + 28, true);
+          const extraLen = view.getUint16(cdOffset + 30, true);
+          const commentLen = view.getUint16(cdOffset + 32, true);
+          const localOffset = view.getUint32(cdOffset + 42, true);
+          const fileName = decoder.decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+          cdOffset += 46 + nameLen + extraLen + commentLen;
+
+          if (!/\.(html|htm)$/i.test(fileName) || fileName.startsWith("__MACOSX/")) continue;
+          if (view.getUint32(localOffset, true) !== 0x04034b50) continue;
+
+          const lNameLen = view.getUint16(localOffset + 26, true);
+          const lExtraLen = view.getUint16(localOffset + 28, true);
+          const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+          const compData = bytes.subarray(dataStart, dataStart + compSize);
+
+          let html = "";
+          if (method === 0) {
+            html = decoder.decode(compData);
+          } else if (method === 8) {
+            if (typeof DecompressionStream === "undefined") {
+              throw new Error("Браузер не поддерживает DecompressionStream для сжатых ZIP");
+            }
+            const ds = new DecompressionStream("deflate-raw");
+            const writer = ds.writable.getWriter();
+            writer.write(compData);
+            writer.close();
+            const outBuf = await new Response(ds.readable).arrayBuffer();
+            html = decoder.decode(outBuf);
+          } else {
+            continue;
+          }
+          if (html.trim()) {
+            results.push({ fileName: fileName.split("/").pop(), html });
+          }
+        }
+        return results;
+      }
+
+      /* ---------- IndexedDB Persistence with localStorage fallback ---------- */
+      let dbPromise = null;
+      function openDB() {
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise((resolve) => {
+          if (!("indexedDB" in window)) { state.dbBackend = "LS"; return resolve(null); }
+          try {
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => { state.dbBackend = "LS"; resolve(null); };
+          } catch (_) {
+            state.dbBackend = "LS"; resolve(null);
+          }
+        });
+        return dbPromise;
+      }
+
+      async function dbGet(key) {
+        const db = await openDB();
+        if (db) {
+          return new Promise((resolve) => {
+            try {
+              const tx = db.transaction(DB_STORE, "readonly");
+              const req = tx.objectStore(DB_STORE).get(key);
+              req.onsuccess = () => resolve(req.result ?? null);
+              req.onerror = () => resolve(null);
+            } catch (_) { resolve(null); }
+          });
+        }
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : null;
+        } catch (_) { return null; }
+      }
+
+      async function dbSet(key, value) {
+        const db = await openDB();
+        if (db) {
+          return new Promise((resolve) => {
+            try {
+              const tx = db.transaction(DB_STORE, "readwrite");
+              tx.objectStore(DB_STORE).put(value, key);
+              tx.oncomplete = () => resolve(true);
+              tx.onerror = () => resolve(false);
+            } catch (_) { resolve(false); }
+          });
+        }
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+          return true;
+        } catch (_) {
+          toast("[WARN] Хранилище переполнено — сохраните через «Собрать .html» или «Бэкап JSON»", "warn");
+          return false;
+        }
+      }
+
+      function saveState() {
+        const cleanTools = state.tools.map((t) => ({
+          id: t.id, name: t.name, tag: t.tag, desc: t.desc,
+          fileName: t.fileName, sourceUrl: t.sourceUrl || "",
+          sandbox: t.sandbox, html: t.html
+        }));
+        dbSet(STORAGE_KEY, { tools: cleanTools, activeId: state.activeId });
+      }
+
+      function getPrebakedTools() {
+        const el = document.getElementById("prebaked-data");
+        if (!el || !el.textContent.trim() || el.textContent.trim() === "null") return [];
+        try {
+          const arr = JSON.parse(el.textContent);
+          return Array.isArray(arr) ? arr : [];
+        } catch (_) { return []; }
+      }
+
+      async function loadInitialState() {
+        const saved = await dbGet(STORAGE_KEY);
+        document.getElementById("db-pill").textContent = state.dbBackend;
+        if (saved && Array.isArray(saved.tools) && saved.tools.length) {
+          state.tools = saved.tools.map((t) => { t.analysis = analyzeHtml(t.html, t.fileName); return t; });
+          state.activeId = saved.activeId || state.tools[0].id;
+          return;
+        }
+        const baked = getPrebakedTools();
+        if (baked.length) {
+          state.tools = baked.map((t) => { t.analysis = analyzeHtml(t.html, t.fileName); return t; });
+          state.activeId = state.tools[0].id;
+        }
+      }
+
+      /* ---------- Static HTML Analyzer ---------- */
+      function analyzeHtml(html, fallbackName) {
+        const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        let title = titleMatch ? titleMatch[1].replace(/\s+/g, " ").trim() : "";
+        if (!title) title = (fallbackName || "Untitled Tool").replace(/\.(html|htm)$/i, "");
+        const bytes = new Blob([html]).size;
+        return {
+          title,
+          bytes,
+          hash: fnv1a(html),
+          scriptCount: (html.match(/<script\b/gi) || []).length,
+          styleCount: (html.match(/<style\b/gi) || []).length,
+          hasModule: /<script[^>]+type\s*=\s*["']module["']/i.test(html),
+          usesStorage: /\b(localStorage|sessionStorage|indexedDB)\b/.test(html),
+          externalDeps: (html.match(/(?:src|href)\s*=\s*["']https?:\/\/[^"']+["']/gi) || []).length
+        };
+      }
+
+      function inferTag(name, html) {
+        const s = (name + " " + html.slice(0, 1200)).toLowerCase();
+        if (/keenetic|ip|cidr|subnet|dns|http|nginx|ssh|wireguard|route/.test(s)) return "NET";
+        if (/regex|json|yaml|base64|cron|diff|sql|jwt|hex/.test(s)) return "DEV";
+        if (/token|llm|prompt|gguf|model|gpt|claude|ollama/.test(s)) return "AI";
+        if (/sdr|serial|esp32|gerber|ble|usb/.test(s)) return "HW";
+        if (/calc|tax|budget|converter|unit|math|formula/.test(s)) return "CALC";
+        if (/csv|chart|table|plot|graph|data/.test(s)) return "DATA";
+        return "TOOL";
+      }
+
+      function upsertTool(html, fileName, customName, customTag, customDesc, sourceUrl) {
+        const meta = analyzeHtml(html, fileName);
+        const existing = state.tools.find((t) =>
+          (sourceUrl && t.sourceUrl === sourceUrl) || t.analysis.hash === meta.hash
+        );
+        if (existing) {
+          existing.html = html;
+          existing.analysis = meta;
+          if (sourceUrl) existing.sourceUrl = sourceUrl;
+          return { tool: existing, updated: true };
+        }
+        const rec = {
+          id: uid(),
+          name: (customName && customName.trim()) ? customName.trim() : meta.title,
+          tag: (customTag && customTag.trim()) ? customTag.trim().toUpperCase() : inferTag(meta.title, html),
+          desc: customDesc || "",
+          fileName: fileName || (meta.title.toLowerCase().replace(/[^a-z0-9а-яё_-]+/gi, "-") + ".html"),
+          sourceUrl: sourceUrl || "",
+          html,
+          sandbox: ["allow-scripts", "allow-forms", "allow-downloads", "allow-modals"],
+          analysis: meta
+        };
+        state.tools.push(rec);
+        return { tool: rec, updated: false };
+      }
+
+      /* ---------- GitHub & Network Helpers ---------- */
+      function normalizeSingleUrl(rawUrl) {
+        const u = rawUrl.trim();
+        const blobMatch = u.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/i);
+        if (blobMatch) {
+          return {
+            fetchUrl: `https://raw.githubusercontent.com/${blobMatch[1]}/${blobMatch[2]}/${blobMatch[3]}/${blobMatch[4]}`,
+            baseHref: `https://cdn.jsdelivr.net/gh/${blobMatch[1]}/${blobMatch[2]}@${blobMatch[3]}/${blobMatch[4].split("/").slice(0, -1).join("/")}/`,
+            fileName: blobMatch[4].split("/").pop()
+          };
+        }
+        return { fetchUrl: u, baseHref: "", fileName: (u.split("/").pop() || "remote-tool.html").split("?")[0] };
+      }
+
+      function parseGitHubRepoSpec(raw) {
+        const s = raw.trim().replace(/\/+$/, "");
+        const urlMatch = s.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?(?:\/tree\/([^/]+))?(?:\/.*)?$/i);
+        if (urlMatch) return { owner: urlMatch[1], repo: urlMatch[2], branch: urlMatch[3] || "HEAD" };
+        const shortMatch = s.match(/^([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+)$/);
+        if (shortMatch) return { owner: shortMatch[1], repo: shortMatch[2], branch: "HEAD" };
+        return null;
+      }
+
+      function injectBaseTag(html, baseHref) {
+        if (!baseHref || /<base\b/i.test(html)) return html;
+        if (/<head[^>]*>/i.test(html)) {
+          return html.replace(/<head[^>]*>/i, (m) => `${m}\n<base href="${baseHref}" />`);
+        }
+        return `<base href="${baseHref}" />\n` + html;
+      }
+
+      function extractRealDescription(html, fallbackName) {
+        const doc = new DOMParser().parseFromString(html.slice(0, 90000), "text/html");
+        const title = (doc.querySelector("title")?.textContent || "").replace(/\s+/g, " ").trim();
+        const h1 = (doc.querySelector("h1,h2")?.textContent || "").replace(/\s+/g, " ").trim();
+        const low = (title + " " + h1 + " " + fallbackName + " " + html.slice(0, 12000)).toLowerCase();
+
+        let kind = "Автономная однофайловая веб-утилита для локальной работы в браузере.";
+        if (/pcap|har|proxy|cidr|ip\b|encrypt|hash|password|pentest|osint|jwt|pqc|tls/.test(low)) {
+          kind = "Инструмент для сетевой диагностики, анализа трафика, шифрования или аудита безопасности.";
+        } else if (/llm|prompt|token|gguf|safetensors|vram|claude|gpt|ollama|rag|mcp/.test(low)) {
+          kind = "Специализированный инструмент для работы с ИИ-моделями, промптами, токенами и контекстом.";
+        } else if (/serial|usb|bluetooth|sdr|esp32|gerber|pcb|logic/.test(low)) {
+          kind = "Аппаратный браузерный пульт или анализатор для работы с устройствами и сигналами.";
+        } else if (/synth|audio|shader|webgl|webgpu|game|nes|emulator|qr|photo|image|pixel/.test(low)) {
+          kind = "Интерактивное мультимедиа-, аудио- или графическое приложение на базе Web API.";
+        } else if (/wiki|note|kanban|todo|sheet|mindmap|whiteboard|slide|crm|bookmark/.test(low)) {
+          kind = "Локальный органайзер, редактор заметок, таблиц или доска для продуктивной работы.";
+        } else if (/json|yaml|csv|xml|base64|regex|diff|markdown|formatter|converter|calc/.test(low)) {
+          kind = "Браузерная утилита для обработки, конвертации, форматирования и анализа данных.";
+        }
+
+        const extMatches = html.match(/<(?:script|link)[^>]+(?:src|href)=["']https?:\/\//gi) || [];
+        const hasOfflineState = /localStorage|indexedDB/i.test(html);
+        const hasFiles = /FileReader|showOpenFilePicker|DataTransfer|type=["']file["']/i.test(html);
+        const hasExport = /createObjectURL|clipboard\.writeText|download=/i.test(html);
+        const hasMobile = /viewport/i.test(html);
+        const hasPwaFs = /requestFullscreen|manifest\+json/i.test(html);
+
+        const feats = [];
+        feats.push(extMatches.length === 0 ? "работает полностью офлайн без внешних CDN" : `использует ${extMatches.length} внешн. CDN`);
+        if (hasFiles) feats.push("поддерживает загрузку локальных файлов");
+        if (hasOfflineState) feats.push("сохраняет данные в браузере");
+        if (hasExport) feats.push("умеет экспортировать результат");
+
+        let score = 3.0;
+        if (extMatches.length === 0) score += 0.7;
+        if (title || h1) score += 0.3;
+        if (hasOfflineState || hasFiles) score += 0.4;
+        if (hasExport) score += 0.3;
+        if (hasMobile || hasPwaFs) score += 0.3;
+        const rating = Math.min(5.0, score).toFixed(1);
+
+        const label = (title || h1 || fallbackName).slice(0, 60);
+        const s2 = feats.length ? ("Особенности: " + feats.join(", ") + ".") : "";
+        return `⭐ ${rating}/5 · ${label}. ${kind} ${s2}`;
+      }
+
+      const CRC32_TAB = (() => {
+        const t = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          t[i] = c >>> 0;
+        }
+        return t;
+      })();
+      function crc32(u8) {
+        let c = 0xFFFFFFFF;
+        for (let i = 0; i < u8.length; i++) c = CRC32_TAB[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+        return (c ^ 0xFFFFFFFF) >>> 0;
+      }
+      function buildZipBlob(entries) {
+        const enc = new TextEncoder();
+        const locals = [], centrals = [];
+        let offset = 0;
+        for (const e of entries) {
+          const nameBytes = enc.encode(e.name);
+          const dataBytes = typeof e.data === "string" ? enc.encode(e.data) : e.data;
+          const crc = crc32(dataBytes);
+          const lh = new ArrayBuffer(30 + nameBytes.length);
+          const lv = new DataView(lh);
+          lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true);
+          lv.setUint16(8, 0, true); lv.setUint32(14, crc, true);
+          lv.setUint32(18, dataBytes.length, true); lv.setUint32(22, dataBytes.length, true);
+          lv.setUint16(26, nameBytes.length, true);
+          new Uint8Array(lh, 30).set(nameBytes);
+          locals.push(new Uint8Array(lh), dataBytes);
+
+          const ch = new ArrayBuffer(46 + nameBytes.length);
+          const cv = new DataView(ch);
+          cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+          cv.setUint16(10, 0, true); cv.setUint32(16, crc, true);
+          cv.setUint32(20, dataBytes.length, true); cv.setUint32(24, dataBytes.length, true);
+          cv.setUint16(28, nameBytes.length, true); cv.setUint32(42, offset, true);
+          new Uint8Array(ch, 46).set(nameBytes);
+          centrals.push(new Uint8Array(ch));
+          offset += lh.byteLength + dataBytes.length;
+        }
+        const cdSize = centrals.reduce((s, c) => s + c.length, 0);
+        const eocd = new ArrayBuffer(22);
+        const ev = new DataView(eocd);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(8, entries.length, true); ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true);
+        return new Blob([...locals, ...centrals, new Uint8Array(eocd)], { type: "application/zip" });
+      }
+
+      async function describeAllScanned() {
+        const stEl = document.getElementById("scanned-status");
+        const todo = scannedCache.filter((x) => x.descLang !== "ru");
+        if (!todo.length) { toast("[OK] Все описания уже обновлены"); return; }
+        let done = 0;
+        for (let i = 0; i < todo.length; i += 5) {
+          const chunk = todo.slice(i, i + 5);
+          await Promise.all(chunk.map(async (it) => {
+            try {
+              const r = await fetch(it.rawUrl);
+              if (!r.ok) return;
+              const html = await r.text();
+              it.desc = extractRealDescription(html, it.name);
+              it.realDesc = true; it.descLang = "ru";
+              done++;
+            } catch (_) {}
+          }));
+          stEl.textContent = `Анализ описаний: ${Math.min(i + 5, todo.length)} / ${todo.length}...`;
+          saveScannedCache(); renderScannedList();
+        }
+        toast(`[OK] Обновлено реальных описаний: ${done}`);
+      }
+
+      async function exportScannedZip() {
+        const q = (document.getElementById("scanned-search").value || "").trim().toLowerCase();
+        const onlyNew = document.getElementById("scanned-only-new").checked;
+        const sel = scannedCache.filter((x) => x.selected); const list = sel.length ? sel : getFilteredScanned();
+        if (!list.length) { toast("[WARN] Список пуст", "warn"); return; }
+        const stEl = document.getElementById("scanned-status");
+        const zipEntries = [];
+        const usedNames = new Set();
+        for (let i = 0; i < list.length; i += 5) {
+          const chunk = list.slice(i, i + 5);
+          await Promise.all(chunk.map(async (it) => {
+            try {
+              const r = await fetch(it.rawUrl);
+              if (!r.ok) return;
+              const html = await r.text();
+              it.desc = extractRealDescription(html, it.name);
+              it.realDesc = true; it.descLang = "ru";
+              let fn = it.fileName || "tool.html";
+              if (usedNames.has(fn)) fn = `${(it.repo || "repo").replace(/[^a-z0-9]/gi, "_")}_${fn}`;
+              usedNames.add(fn);
+              zipEntries.push({ name: fn, data: html });
+            } catch (_) {}
+          }));
+          stEl.textContent = `Упаковка в ZIP: ${Math.min(i + 5, list.length)} / ${list.length}...`;
+        }
+        saveScannedCache(); renderScannedList();
+        const md = "# Scanned Single-File HTML Tools\n\n| File | Repo | Description |\n|---|---|---|\n" +
+          list.map((it) => `| ${it.fileName} | ${it.repo} | ${(it.desc || "").replace(/\|/g, "/")} |`).join("\n");
+        zipEntries.push({ name: "CATALOG.md", data: md });
+        const blob = buildZipBlob(zipEntries);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "vibe-scanned-tools.zip";
+        a.click();
+        toast(`[OK] Скачан архив vibe-scanned-tools.zip (${zipEntries.length - 1} HTML)`);
+      }
+
+      const SCANNED_CACHE_KEY = "vibe_dock_scanned_index_v1";
+      let scannedCache = (() => {
+        try { return JSON.parse(localStorage.getItem(SCANNED_CACHE_KEY) || "[]"); } catch (_) { return []; }
+      })();
+      function saveScannedCache() {
+        try { localStorage.setItem(SCANNED_CACHE_KEY, JSON.stringify(scannedCache.slice(0, 2500))); } catch (_) {}
+      }
+      function mergeScannedItems(newItems) {
+        const byUrl = new Map(scannedCache.map((x) => [x.rawUrl, x]));
+        newItems.forEach((it) => byUrl.set(it.rawUrl, it));
+        scannedCache = Array.from(byUrl.values());
+        saveScannedCache();
+      }
+      function isScannedInstalled(item) {
+        const fname = (item.fileName || "").toLowerCase();
+        return state.tools.some((t) => (t.fileName && t.fileName.toLowerCase() === fname) || (t.sourceUrl && t.sourceUrl === item.rawUrl));
+      }
+      let scannedCat = "ALL";
+      const SEMANTIC_MAP = [
+        ["сеть трафик прокси айпи сдр радио пакеты", "pcap har proxy cidr ip sdr network dns http url"],
+        ["безопасность шифр пароль взлом пентест аудит токен", "crypto encrypt vault jwt pqc tls pentest osint hash password xss"],
+        ["ии нейросеть ллм промпт токен модель агент", "llm ai prompt token gguf safetensors vram claude gpt ollama rag mcp agent"],
+        ["графика звук синтезатор музыка видео фото игра", "synth audio shader webgl webgpu canvas game nes emulator qr photo image pixel svg"],
+        ["заметки вики доска таблица схема карта текст", "wiki note kanban todo sheet mindmap whiteboard slide crm bookmark markdown"],
+        ["данные код конвертер парсер формат регулярки", "json yaml csv xml base64 regex diff formatter converter calc code"],
+        ["железо плата прошивка порт ардуино", "serial usb bluetooth esp32 gerber pcb logic hardware"]
+      ];
+      function expandSemanticTokens(q) {
+        const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+        const groups = [];
+        for (const w of words) {
+          const alts = [w];
+          for (const [ru, en] of SEMANTIC_MAP) {
+            if (ru.includes(w) || en.includes(w)) alts.push(...ru.split(" "), ...en.split(" "));
+          }
+          groups.push([...new Set(alts)]);
+        }
+        return groups;
+      }
+      function inferScannedCategory(it) {
+        const low = `${it.name} ${it.fileName} ${it.path} ${it.desc}`.toLowerCase();
+        if (/pcap|har|proxy|cidr|encrypt|vault|jwt|pqc|pentest|osint|hash|password/.test(low)) return "SEC";
+        if (/llm|ai|prompt|token|gguf|safetensors|vram|claude|gpt|ollama|rag|mcp|agent/.test(low)) return "AI";
+        if (/serial|usb|bluetooth|sdr|esp32|gerber|pcb|logic/.test(low)) return "HW";
+        if (/synth|audio|shader|webgl|webgpu|game|nes|emulator|qr|photo|image|pixel/.test(low)) return "MEDIA";
+        if (/wiki|note|kanban|todo|sheet|mindmap|whiteboard|slide|crm|markdown/.test(low)) return "NOTES";
+        return "DEV";
+      }
+      function getScannedScore(it) {
+        const m = (it.desc || "").match(/⭐\s*([\d.]+)\/5/);
+        let sc = m ? parseFloat(m[1]) : 3.5;
+        const low = `${it.name} ${it.fileName} ${it.desc}`.toLowerCase();
+        if (/webgpu|webserial|sdr|gguf|mcp|pqc|quine|tiddly|cyberchef|bofh|bento|hypervault/.test(low)) sc += 0.5;
+        return Math.min(5.0, sc);
+      }
+      function getFilteredScanned() {
+        const q = (document.getElementById("scanned-search").value || "").trim();
+        const onlyNew = document.getElementById("scanned-only-new").checked;
+        const tokenGroups = q ? expandSemanticTokens(q) : [];
+        return scannedCache.filter((it) => {
+          if (onlyNew && isScannedInstalled(it)) return false;
+          const cat = inferScannedCategory(it);
+          const sc = getScannedScore(it);
+          if (scannedCat === "TOP" && sc < 4.3) return false;
+          if (scannedCat !== "ALL" && scannedCat !== "TOP" && cat !== scannedCat) return false;
+          if (tokenGroups.length) {
+            const hay = `${it.name} ${it.fileName} ${it.path} ${it.repo} ${it.desc} ${cat}`.toLowerCase();
+            if (!tokenGroups.every((alts) => alts.some((a) => hay.includes(a)))) return false;
+          }
+          return true;
+        }).sort((a, b) => getScannedScore(b) - getScannedScore(a));
+      }
+      function renderScannedList() {
+        const box = document.getElementById("scanned-list");
+        const stEl = document.getElementById("scanned-status");
+        const chipsBox = document.getElementById("scanned-cat-chips");
+        if (!box) return;
+
+        const cats = [
+          ["ALL", "⚡ Все"], ["TOP", "🔥 Топ"], ["AI", "🧠 ИИ"], ["SEC", "🛡️ ИБ/Сеть"],
+          ["MEDIA", "🎛️ Медиа"], ["NOTES", "📝 Заметки"], ["HW", "🔌 Железо"], ["DEV", "💻 Код"]
+        ];
+        if (chipsBox) {
+          chipsBox.innerHTML = cats.map(([id, lbl]) => `<button type="button" class="tag-chip ${scannedCat===id?'active':''}" data-scat="${id}">${lbl}</button>`).join("");
+          chipsBox.querySelectorAll("[data-scat]").forEach((b) => b.onclick = () => { scannedCat = b.dataset.scat; renderScannedList(); });
+        }
+
+        const list = getFilteredScanned();
+        const selCnt = scannedCache.filter((x) => x.selected).length;
+        const cntEl = document.getElementById("sc-sel-cnt");
+        if (cntEl) cntEl.textContent = selCnt;
+        stEl.textContent = `В памяти: ${scannedCache.length} | Показано: ${list.length} | Выбрано: ${selCnt}`;
+
+        box.innerHTML = list.slice(0, 300).map((it, idx) => {
+          const inst = isScannedInstalled(it);
+          const sc = getScannedScore(it);
+          const isHot = sc >= 4.4;
+          return `<div class="catalog-card">
+            <input type="checkbox" data-sc-chk="${idx}" ${it.selected ? "checked" : ""} style="margin-top:4px;cursor:pointer;" />
+            <div style="min-width:0;flex:1;">
+              <div class="cat-meta mono">
+                <strong style="font-size:12px;">${esc(it.name)}</strong>
+                ${isHot ? '<span class="pill warn">🔥 TOP</span>' : ''}
+                <span class="pill accent">${esc(it.repo || it.catShort || "LOCAL")}</span>
+                ${it.size ? `<span class="pill">${formatKB(it.size)}</span>` : ""}
+                ${inst ? `<span class="pill ok">✓ В ДОКЕ</span>` : ""}
+              </div>
+              <div style="font-size:11px;color:var(--muted);">${esc(it.desc || it.path)}</div>
+            </div>
+            <div class="cat-actions">
+              <button type="button" class="btn-sm ${inst ? "" : "primary"}" data-sc-add="${idx}">${inst ? "Обновить" : "+ Добавить"}</button>
+            </div>
+          </div>`;
+        }).join("") || `<div class="mono" style="padding:18px;text-align:center;color:var(--muted);font-size:11px;">[ СПИСОК ПУСТ — НАЖМИТЕ «🔍 СКАНИРОВАТЬ ВСЕ» ]</div>`;
+
+        box.querySelectorAll("[data-sc-chk]").forEach((cb) => cb.onchange = () => {
+          list[Number(cb.dataset.scChk)].selected = cb.checked;
+          const cnt = scannedCache.filter((x) => x.selected).length;
+          if (cntEl) cntEl.textContent = cnt;
+          stEl.textContent = `В памяти: ${scannedCache.length} | Показано: ${list.length} | Выбрано: ${cnt}`;
+        });
+
+        box.querySelectorAll("[data-sc-add]").forEach((b) => b.onclick = async () => {
+          const it = list[Number(b.dataset.scAdd)];
+          b.disabled = true; b.textContent = "⏳";
+          try {
+            const res = await fetch(it.rawUrl);
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            let html = await res.text();
+            if (it.baseHref) html = injectBaseTag(html, it.baseHref);
+            it.desc = extractRealDescription(html, it.name); it.realDesc = true; it.descLang = "ru"; saveScannedCache();
+            const r = upsertTool(html, it.fileName, it.name, it.catShort || "TOOL", it.desc, it.rawUrl);
+            state.activeId = r.tool.id;
+            saveState(); renderAll(false); renderScannedList();
+            toast(`[OK] Добавлен ${it.name}`);
+          } catch (err) {
+            toast("[ERR] " + err.message, "danger");
+            b.disabled = false; b.textContent = "+ Добавить";
+          }
+        });
+      }
+      async function addSelectedScanned() {
+        const targets = scannedCache.filter((x) => x.selected);
+        if (!targets.length) { toast("[WARN] Выделите хотя бы 1 инструмент", "warn"); return; }
+        let added = 0;
+        for (let i = 0; i < targets.length; i += 5) {
+          await Promise.all(targets.slice(i, i + 5).map(async (it) => {
+            try {
+              const res = await fetch(it.rawUrl);
+              if (!res.ok) return;
+              let html = await res.text();
+              if (it.baseHref) html = injectBaseTag(html, it.baseHref);
+              it.desc = extractRealDescription(html, it.name); it.realDesc = true; it.descLang = "ru";
+              upsertTool(html, it.fileName, it.name, it.catShort || "TOOL", it.desc, it.rawUrl);
+              it.selected = false; added++;
+            } catch (_) {}
+          }));
+        }
+        saveScannedCache(); saveState(); renderAll(false); renderScannedList();
+        toast(`[OK] Добавлено в док: ${added}`);
+      }
+      async function scanAllCatalogRepos() {
+        const repos = state.catalogItems.filter((it) => it.isGithubRepo && it.repo);
+        const token = (document.getElementById("gh-token-input").value || "").trim();
+        const headers = { "Accept": "application/vnd.github+json" };
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+        const stEl = document.getElementById("scanned-status");
+        const scannedRepos = new Set(scannedCache.map((x) => x.repo));
+        const todo = repos.filter((r) => !scannedRepos.has(r.repo));
+        const targets = todo.length ? todo : repos;
+        let foundTotal = 0;
+        for (let i = 0; i < targets.length; i++) {
+          const it = targets[i];
+          const spec = parseGitHubRepoSpec(it.repo);
+          if (!spec) continue;
+          stEl.textContent = `[${i+1}/${targets.length}] Сканирую ${spec.owner}/${spec.repo}... (найдено: ${foundTotal})`;
+          try {
+            const res = await fetch(`https://api.github.com/repos/${spec.owner}/${spec.repo}/git/trees/${spec.branch}?recursive=1`, { headers });
+            if (res.status === 403) { toast("[WARN] Лимит GitHub API (60/ч) — добавьте токен во вкладке Сканер GitHub", "warn"); break; }
+            if (!res.ok) continue;
+            const data = await res.json();
+            const htmls = (data.tree || []).filter((x) => x.type === "blob" && /\.(html|htm)$/i.test(x.path));
+            const batch = htmls.map((f) => {
+              const fn = f.path.split("/").pop();
+              const dir = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/") + 1) : "";
+              const rawUrl = `https://raw.githubusercontent.com/${spec.owner}/${spec.repo}/${spec.branch}/${f.path}`;
+              return {
+                name: fn.replace(/\.(html|htm)$/i, ""),
+                fileName: fn,
+                path: f.path,
+                repo: `${spec.owner}/${spec.repo}`,
+                rawUrl,
+                baseHref: `https://raw.githubusercontent.com/${spec.owner}/${spec.repo}/${spec.branch}/${dir}`,
+                size: f.size || 0,
+                catShort: it.catShort || "GITHUB",
+                desc: f.path + " (нажмите 📝 Описать для деталей)"
+              };
+            });
+            if (batch.length) { mergeScannedItems(batch); foundTotal += batch.length; renderScannedList(); }
+          } catch (_) {}
+          await new Promise((r) => setTimeout(r, 80));
+        }
+        renderScannedList();
+        toast(`[OK] Сканирование завершено. Всего в кэше: ${scannedCache.length}`);
+      }
+
+      async function scanGitHubRepo(specStr, autoInstallIfSingle) {
+        const spec = parseGitHubRepoSpec(specStr);
+        if (!spec) { toast("[ERR] Укажите owner/repo или URL GitHub репозитория", "danger"); return; }
+
+        const token = document.getElementById("gh-token-input").value.trim();
+        try { if (token) localStorage.setItem(GH_TOKEN_KEY, token); } catch (_) {}
+
+        const headers = { "Accept": "application/vnd.github+json" };
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+
+        toast(`[NET] Сканирую ${spec.owner}/${spec.repo}...`);
+        try {
+          const apiUrl = `https://api.github.com/repos/${spec.owner}/${spec.repo}/git/trees/${spec.branch}?recursive=1`;
+          const res = await fetch(apiUrl, { headers });
+          if (!res.ok) {
+            const msg = res.status === 403 ? "Превышен лимит GitHub API (60/ч) — укажите токен" : `HTTP ${res.status}`;
+            throw new Error(msg);
+          }
+          const data = await res.json();
+          const htmlFiles = (data.tree || []).filter((item) => item.type === "blob" && /\.(html|htm)$/i.test(item.path));
+          if (!htmlFiles.length) {
+            toast("[WARN] В репозитории не найдено .html файлов (возможно, сборка лежит в Releases)", "warn");
+            return;
+          }
+          state.ghScan = {
+            owner: spec.owner,
+            repo: spec.repo,
+            branch: spec.branch,
+            files: htmlFiles.map((f) => ({ path: f.path, size: f.size || 0, selected: htmlFiles.length <= 15 }))
+          };
+          document.getElementById("gh-tree-controls").style.display = "block";
+          document.getElementById("gh-tree-filter").value = "";
+          renderGhTree();
+
+          if (autoInstallIfSingle && htmlFiles.length === 1) {
+            state.ghScan.files[0].selected = true;
+            toast(`[AUTO] Найден 1 HTML-файл (${htmlFiles[0].path}) — загружаю...`);
+            await importSelectedGhFiles();
+            return;
+          }
+          /* CACHE_SINGLE_SCAN */
+          mergeScannedItems(htmlFiles.map((f) => {
+            const fn = f.path.split("/").pop();
+            const dir = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/") + 1) : "";
+            return {
+              name: fn.replace(/\.(html|htm)$/i, ""), fileName: fn, path: f.path,
+              repo: `${spec.owner}/${spec.repo}`,
+              rawUrl: `https://raw.githubusercontent.com/${spec.owner}/${spec.repo}/${spec.branch}/${f.path}`,
+              baseHref: `https://raw.githubusercontent.com/${spec.owner}/${spec.repo}/${spec.branch}/${dir}`,
+              size: f.size || 0, catShort: "GITHUB", desc: `${spec.owner}/${spec.repo}/${f.path}`
+            };
+          }));
+          toast(`[OK] Найдено .html файлов: ${htmlFiles.length}`);
+        } catch (err) {
+          toast("[ERR] " + err.message, "danger");
+        }
+      }
+
+      function renderGhTree() {
+        const q = document.getElementById("gh-tree-filter").value.trim().toLowerCase();
+        const box = document.getElementById("gh-tree-list");
+        const visible = state.ghScan.files.filter((f) => !q || f.path.toLowerCase().includes(q));
+        box.innerHTML = visible.map((f) => {
+          const idx = state.ghScan.files.indexOf(f);
+          return `<div class="repo-row">
+            <label><input type="checkbox" data-gh-idx="${idx}" ${f.selected ? "checked" : ""} /><span>${esc(f.path)}</span></label>
+            <span style="color:var(--muted);flex-shrink:0;">${formatKB(f.size)}</span>
+          </div>`;
+        }).join("") || '<div style="padding:10px;color:var(--muted);">Нет совпадений</div>';
+
+        box.querySelectorAll("[data-gh-idx]").forEach((cb) => cb.addEventListener("change", (e) => {
+          state.ghScan.files[Number(cb.dataset.ghIdx)].selected = e.target.checked;
+          updateGhSelCount();
+        }));
+        updateGhSelCount();
+      }
+
+      function updateGhSelCount() {
+        const n = state.ghScan.files.filter((f) => f.selected).length;
+        document.getElementById("gh-sel-count").textContent = `Выбрано: ${n} из ${state.ghScan.files.length}`;
+        document.getElementById("btn-gh-import").disabled = n === 0;
+      }
+
+      async function importSelectedGhFiles() {
+        const selected = state.ghScan.files.filter((f) => f.selected);
+        if (!selected.length) return;
+        const injectBase = document.getElementById("gh-inject-base").checked;
+        const { owner, repo, branch } = state.ghScan;
+
+        const progWrap = document.getElementById("gh-progress-wrap");
+        const progFill = document.getElementById("gh-progress-fill");
+        const progText = document.getElementById("gh-progress-text");
+        progWrap.style.display = "block";
+        document.getElementById("btn-gh-import").disabled = true;
+
+        let done = 0, added = 0, updated = 0, failed = 0;
+        const concurrency = 5;
+        let cursor = 0;
+
+        async function worker() {
+          while (cursor < selected.length) {
+            const item = selected[cursor++];
+            const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${item.path}`;
+            try {
+              const res = await fetch(rawUrl);
+              if (!res.ok) throw new Error("HTTP " + res.status);
+              let html = await res.text();
+              if (injectBase) {
+                const dir = item.path.includes("/") ? item.path.split("/").slice(0, -1).join("/") + "/" : "";
+                html = injectBaseTag(html, `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${dir}`);
+              }
+              const r = upsertTool(html, item.path.split("/").pop(), "", repo.toUpperCase().slice(0, 10), `GitHub: ${owner}/${repo}`, rawUrl);
+              state.activeId = r.tool.id;
+              if (r.updated) updated++; else added++;
+            } catch (_) {
+              failed++;
+            }
+            done++;
+            progFill.style.width = Math.round((done / selected.length) * 100) + "%";
+            progText.textContent = `Загружено ${done}/${selected.length} (новых: ${added}, обновл: ${updated}, ошибок: ${failed})`;
+          }
+        }
+
+        await Promise.all(Array.from({ length: Math.min(concurrency, selected.length) }, worker));
+        saveState();
+        renderAll(false);
+        document.getElementById("btn-gh-import").disabled = false;
+        toast(`[OK] Импорт завершён: +${added} новых, ${updated} обновлено` + (failed ? `, ${failed} ошибок` : ""));
+        if (added + updated > 0) document.getElementById("net-dialog").close();
+      }
+
+      async function fetchSingleRemoteUrl() {
+        const rawUrl = document.getElementById("single-url-input").value.trim();
+        const proxy = document.getElementById("cors-proxy-input").value.trim();
+        const errBox = document.getElementById("url-error-box");
+        errBox.style.display = "none";
+        if (!rawUrl) return;
+
+        const norm = normalizeSingleUrl(rawUrl);
+        const targetUrl = proxy ? proxy + encodeURIComponent(norm.fetchUrl) : norm.fetchUrl;
+        toast("[NET] Загружаю " + norm.fileName + "...");
+        try {
+          const res = await fetch(targetUrl);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          if (/\.zip$/i.test(norm.fileName)) {
+            const buf = await res.arrayBuffer();
+            const extracted = await extractHtmlFromZip(buf, norm.fileName);
+            if (!extracted.length) throw new Error("В ZIP не найдено .html файлов");
+            extracted.forEach((f) => {
+              const r = upsertTool(f.html, f.fileName, "", "", `ZIP: ${norm.fileName}`, norm.fetchUrl);
+              state.activeId = r.tool.id;
+            });
+            saveState(); renderAll(false);
+            document.getElementById("net-dialog").close();
+            toast(`[OK] Распаковано из ZIP: ${extracted.length} шт.`);
+            return;
+          }
+          let html = await res.text();
+          if (norm.baseHref) html = injectBaseTag(html, norm.baseHref);
+          const r = upsertTool(html, norm.fileName, "", "", `URL: ${rawUrl}`, norm.fetchUrl);
+          state.activeId = r.tool.id;
+          saveState(); renderAll(false);
+          document.getElementById("net-dialog").close();
+          toast(`[OK] ${r.updated ? "Обновлено" : "Загружено"}: ${r.tool.name}`);
+        } catch (err) {
+          errBox.style.display = "block";
+          errBox.innerHTML = `<strong>[CORS / NETWORK ERROR]</strong> ${esc(err.message)}<br>Если сайт блокирует CORS, скачайте страницу вручную или укажите GitHub-ссылку (<code>github.com/.../blob/...</code>).`;
+        }
+      }
+
+      /* ---------- Theme System ---------- */
+      function setTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        const metaTc = document.getElementById("meta-theme-color");
+        if (metaTc) metaTc.setAttribute("content", THEME_COLORS[theme] || "#000000");
+        try { localStorage.setItem(THEME_KEY, theme); } catch (_) {}
+        document.querySelectorAll("[data-set-theme]").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-set-theme") === theme);
+        });
+        const frame = document.getElementById("sandbox-frame");
+        if (frame && frame.contentWindow) {
+          try { frame.contentWindow.postMessage({ type: "DOCK_THEME", theme }, "*"); } catch (_) {}
+        }
+      }
+
+      /* ---------- Rendering ---------- */
+      function getActiveTool() { return state.tools.find((t) => t.id === state.activeId) || null; }
+
+      function getTagIcon(tag) {
+        const m = {
+          "ALL": "⚡", "FAV": "⭐", "SINGLE-FILE PWA": "📦", "AI & DEVTOOLS": "🧠",
+          "OFFSEC & NETWORK": "🛡️", "RF & NETWORK": "📡", "ACOUSTICS & DSP": "🎛️",
+          "OPTICS & COUNTER-SURVEILLANCE": "👁️", "ELECTROMAGNETICS": "🧲",
+          "KERNEL & COMPILERS": "⚙️", "DEV": "💻", "NET": "🌐", "ARGON4": "🔬", "TOOL": "🔧"
+        };
+        if (m[tag]) return m[tag];
+        if (tag.includes("AI") || tag.includes("LLM")) return "🧠";
+        if (tag.includes("SEC") || tag.includes("OFFSEC")) return "🛡️";
+        if (tag.includes("RF") || tag.includes("NET")) return "📡";
+        if (tag.includes("DSP") || tag.includes("AUDIO")) return "🎛️";
+        if (tag.includes("OPTIC")) return "👁️";
+        if (tag.includes("PWA")) return "📦";
+        return "🔧";
+      }
+      const FAV_KEY = "vibe_dock_favs_v1";
+      let favSet = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]"));
+      function saveFavs() { try { localStorage.setItem(FAV_KEY, JSON.stringify([...favSet])); } catch (_) {} }
+      function isFav(t) { return favSet.has(t.fileName || t.id); }
+      function toggleFav(t) { const k = t.fileName || t.id; favSet.has(k) ? favSet.delete(k) : favSet.add(k); saveFavs(); renderAll(false); }
+      let multiMode = false;
+      let multiIds = [];
+      function toggleMultiMode(force) {
+        multiMode = typeof force === "boolean" ? force : !multiMode;
+        const btn = document.getElementById("btn-multi");
+        if (btn) btn.classList.toggle("active", multiMode);
+        if (multiMode && !multiIds.length && state.activeId) multiIds = [state.activeId];
+        renderStage(false);
+      }
+      function addToMulti(id) {
+        multiMode = true;
+        const btn = document.getElementById("btn-multi");
+        if (btn) btn.classList.add("active");
+        if (!multiIds.includes(id)) {
+          if (multiIds.length >= 4) multiIds.shift();
+          multiIds.push(id);
+        }
+        state.activeId = id;
+        renderAll(false);
+      }
+      function renderTags() {
+        const favCnt = state.tools.filter(isFav).length;
+        const tags = { ALL: state.tools.length, FAV: favCnt };
+        state.tools.forEach((t) => { const k = (t.tag || "TOOL").toUpperCase(); tags[k] = (tags[k] || 0) + 1; });
+        if (!tags[state.filterTag]) state.filterTag = "ALL";
+        const bar = document.getElementById("tag-bar");
+        bar.innerHTML = "";
+        Object.keys(tags).forEach((tag) => {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "tag-chip" + (state.filterTag === tag ? " active" : "");
+          chip.title = `${tag} (${tags[tag]})`;
+          chip.setAttribute("aria-label", `${tag} (${tags[tag]})`);
+          chip.innerHTML = `<span>${getTagIcon(tag)}</span><span class="tag-cnt">${tags[tag]}</span>`;
+          chip.onclick = () => { state.filterTag = tag; renderAll(false); };
+          bar.appendChild(chip);
+        });
+      }
+
+      function renderToolList() {
+        const list = document.getElementById("tool-list");
+        const q = state.filterText.trim().toLowerCase();
+        const filtered = state.tools.filter((t) => {
+          const mTag = state.filterTag === "ALL" || (state.filterTag === "FAV" ? isFav(t) : (t.tag || "TOOL").toUpperCase() === state.filterTag);
+          const mTxt = !q || t.name.toLowerCase().includes(q) || (t.tag || "").toLowerCase().includes(q) || (t.desc || "").toLowerCase().includes(q);
+          return mTag && mTxt;
+        });
+        list.innerHTML = "";
+        if (!filtered.length) {
+          list.innerHTML = `<div class="mono" style="padding:16px 8px;color:var(--muted);font-size:11px;text-align:center;">${state.tools.length ? "[ НИЧЕГО НЕ НАЙДЕНО ]" : "[ СПИСОК ПУСТ ]"}</div>`;
+          return;
+        }
+        filtered.forEach((tool) => {
+          const idx = state.tools.indexOf(tool);
+          const row = document.createElement("div");
+          row.className = "tool-item" + (tool.id === state.activeId ? " active" : "");
+          row.onclick = () => { selectTool(tool.id); closeDrawer(); };
+          const tagU = (tool.tag || "TOOL").toUpperCase();
+          const ico = getTagIcon(tagU);
+          const rMatch = (tool.desc || "").match(/⭐\s*([\d.]+)/);
+          const ratePill = rMatch ? `<span class="pill" style="color:#ffb000;border-color:rgba(255,176,0,.35);">★${rMatch[1]}</span>` : '';
+          const offPill = tool.analysis.externalDeps > 0
+            ? `<span class="pill warn">CDN:${tool.analysis.externalDeps}</span>`
+            : `<span class="pill ok">OFF</span>`;
+          const snip = (tool.desc || "").replace(/⭐\s*[\d.]+\/5\s*·?\s*/g, "").slice(0, 65);
+          row.innerHTML = `
+            <div style="min-width:0;">
+              <div class="tool-name" title="${esc(tool.name)} [${esc(tagU)}]"><span>${ico}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(tool.name)}</span></div>
+              <div class="tool-meta mono">
+                ${snip ? `<span class="tool-snippet" title="${esc(tool.desc || "")}">${esc(snip)}</span>` : `<span class="tool-snippet" style="opacity:.6;">${esc(tool.fileName || "local.html")}</span>`}
+              </div>
+            </div>
+            <div class="tool-foot mono">
+              <div class="tool-badges">
+                <span class="pill tag-pill" data-tag="${esc(tagU)}" title="Фильтр по тегу #${esc(tagU)}">#${esc(tagU)}</span>
+                ${ratePill}
+                ${offPill}
+                <span>${formatKB(tool.analysis.bytes)}</span>
+                ${tool.analysis.usesStorage ? '<span class="pill" title="Локальное хранилище">DB</span>' : ''}
+              </div>
+              <div class="tool-actions mono">
+                <button type="button" class="fav-btn ${isFav(tool) ? "on" : ""}" data-fav="1" title="В избранное">${isFav(tool) ? "★" : "☆"}</button>
+                <button type="button" class="desktop-only" data-pin-m="1" title="Открыть в мульти-окне">⊞</button>
+                <button type="button" data-mv="-1" ${idx === 0 ? "disabled" : ""}>↑</button>
+                <button type="button" data-mv="1" ${idx === state.tools.length - 1 ? "disabled" : ""}>↓</button>
+                <button type="button" class="del" data-rm="1">×</button>
+              </div>
+            </div>
+          `;
+          row.querySelector(".tag-pill").onclick = (e) => {
+            e.stopPropagation();
+            state.filterTag = state.filterTag === tagU ? "ALL" : tagU;
+            renderAll(false);
+          };
+          row.querySelector(".tool-actions").onclick = (e) => e.stopPropagation();
+          row.querySelector('[data-fav="1"]').onclick = () => toggleFav(tool);
+          const pm = row.querySelector('[data-pin-m="1"]'); if (pm) pm.onclick = () => addToMulti(tool.id);
+          row.querySelector('[data-mv="-1"]').onclick = () => moveTool(idx, -1);
+          row.querySelector('[data-mv="1"]').onclick = () => moveTool(idx, 1);
+          row.querySelector('[data-rm="1"]').onclick = () => removeTool(tool.id);
+          if (typeof attachCardGestures === "function") attachCardGestures(row, tool, idx);
+          list.appendChild(row);
+        });
+      }
+
+      function renderMultiGrid() {
+        const grid = document.getElementById("multi-grid");
+        multiIds = multiIds.filter((id) => state.tools.some((t) => t.id === id));
+        if (!multiIds.length && state.activeId) multiIds = [state.activeId];
+        grid.className = "multi-grid" + (multiIds.length <= 1 ? " cols-1" : "");
+        const existing = new Map();
+        grid.querySelectorAll(".multi-pane").forEach((el) => existing.set(el.dataset.tid, el));
+        existing.forEach((el, tid) => { if (!multiIds.includes(tid)) el.remove(); });
+        multiIds.forEach((tid) => {
+          const t = state.tools.find((x) => x.id === tid);
+          if (!t) return;
+          if (existing.has(tid)) { grid.appendChild(existing.get(tid)); return; }
+          const pane = document.createElement("div");
+          pane.className = "multi-pane"; pane.dataset.tid = tid;
+          pane.innerHTML = `<div class="multi-head"><span class="multi-head-title">${esc(t.name)}</span><div style="display:flex;gap:4px;"><button type="button" class="btn-sm" data-solo="1" title="На весь экран">1x</button><button type="button" class="btn-sm" data-close="1" title="Закрыть окно">✕</button></div></div><iframe allowfullscreen allow="fullscreen; clipboard-read; clipboard-write; serial; usb; bluetooth; hid; microphone; camera"></iframe>`;
+          const ifr = pane.querySelector("iframe");
+          const sb = (t.sandbox || ["allow-scripts", "allow-forms", "allow-downloads"]).join(" ");
+          ifr.setAttribute("sandbox", sb);
+          ifr.srcdoc = t.html;
+          pane.querySelector('[data-solo="1"]').onclick = () => { state.activeId = tid; toggleMultiMode(false); renderAll(false); };
+          pane.querySelector('[data-close="1"]').onclick = () => { multiIds = multiIds.filter((x) => x !== tid); if (!multiIds.length) toggleMultiMode(false); else renderStage(false); };
+          grid.appendChild(pane);
+        });
+      }
+
+      function renderStage(forceReload) {
+        const tool = getActiveTool();
+        const frame = document.getElementById("sandbox-frame");
+        const mgrid = document.getElementById("multi-grid");
+        const empty = document.getElementById("empty-state");
+        const titleEl = document.getElementById("stage-title");
+        const badgesEl = document.getElementById("stage-badges");
+
+        if (!tool) {
+          frame.style.display = "none"; frame.removeAttribute("srcdoc"); frame.dataset.loadedKey = "";
+          empty.style.display = "flex"; titleEl.textContent = "НЕТ АКТИВНОЙ УТИЛИТЫ"; badgesEl.innerHTML = "";
+          document.getElementById("btn-fullscreen").disabled = true;
+          document.getElementById("btn-reload").disabled = true;
+          document.getElementById("btn-dl-single").disabled = true;
+          document.getElementById("btn-inspector").disabled = true;
+          state.inspectorOpen = false;
+          document.getElementById("stage-body").classList.remove("with-inspector");
+          if (state.fullscreen) setFullscreenState(false);
+          return;
+        }
+
+        empty.style.display = "none";
+        if (multiMode && window.innerWidth >= 960) {
+          frame.style.display = "none"; mgrid.style.display = "grid";
+          renderMultiGrid();
+          titleEl.textContent = `МУЛЬТИ-ДОК (${multiIds.length} ОКНА)`;
+          badgesEl.innerHTML = `<span class="pill accent">MULTI</span>`;
+          document.getElementById("btn-fullscreen").disabled = false;
+          return;
+        }
+        mgrid.style.display = "none"; frame.style.display = "block";
+        document.getElementById("btn-fullscreen").disabled = false;
+        document.getElementById("btn-reload").disabled = false;
+        document.getElementById("btn-dl-single").disabled = false;
+        document.getElementById("btn-inspector").disabled = false;
+
+        titleEl.textContent = tool.name;
+        badgesEl.innerHTML = `<span class="pill accent">${esc(tool.tag)}</span><span class="pill">${formatKB(tool.analysis.bytes)}</span>` +
+          (tool.analysis.externalDeps ? `<span class="pill warn">CDN:${tool.analysis.externalDeps}</span>` : `<span class="pill ok">OFFLINE PURE</span>`);
+
+        const sb = (tool.sandbox || ["allow-scripts", "allow-forms", "allow-downloads"]).join(" ");
+        const key = `${tool.id}::${tool.analysis.hash}::${sb}`;
+        if (forceReload || frame.dataset.loadedKey !== key) {
+          frame.setAttribute("sandbox", sb);
+          frame.srcdoc = tool.html;
+          frame.dataset.loadedKey = key;
+          frame.onload = () => {
+            try {
+              frame.contentWindow.postMessage({ type: "DOCK_THEME", theme: document.documentElement.getAttribute("data-theme") || "dark" }, "*");
+            } catch (_) {}
+          };
+        }
+        renderInspector(tool);
+      }
+
+      function renderInspector(tool) {
+        if (!tool) return;
+        document.getElementById("insp-name").value = tool.name;
+        document.getElementById("insp-tag").value = tool.tag || "";
+        document.getElementById("insp-desc").value = tool.desc || "";
+        document.getElementById("insp-url").value = tool.sourceUrl || "";
+        document.getElementById("insp-sync-url").disabled = !tool.sourceUrl;
+        document.getElementById("insp-code").value = tool.html;
+
+        const a = tool.analysis;
+        document.getElementById("insp-audit").innerHTML = `
+          <div class="audit-row"><span>Файл</span><span>${esc(tool.fileName)}</span></div>
+          <div class="audit-row"><span>Размер</span><span>${formatKB(a.bytes)}</span></div>
+          <div class="audit-row"><span>Хэш (FNV-1a)</span><span>${a.hash}</span></div>
+          <div class="audit-row"><span>Внешние CDN</span><span style="color:${a.externalDeps ? 'var(--warn)' : 'var(--ok)'}">${a.externalDeps}</span></div>
+          <div class="audit-row"><span>Web Storage</span><span>${a.usesStorage ? 'ДА' : 'НЕТ'}</span></div>
+        `;
+        document.querySelectorAll("#insp-sandbox input[type=checkbox]").forEach((cb) => {
+          cb.checked = (tool.sandbox || []).includes(cb.value);
+        });
+      }
+
+      function renderStats() {
+        const bytes = state.tools.reduce((s, t) => s + (t.analysis ? t.analysis.bytes : 0), 0);
+        document.getElementById("count-pill").textContent = `${state.tools.length} APPS`;
+        document.getElementById("total-size").textContent = formatKB(bytes);
+        document.getElementById("btn-export-json").disabled = state.tools.length === 0;
+        document.getElementById("status-left").textContent = state.tools.length
+          ? `LOADED: ${state.tools.length} TOOLS (${formatKB(bytes)}) // CATALOG: ${state.catalogItems.length}`
+          : `READY // CATALOG: ${state.catalogItems.length} SOURCES`;
+      }
+
+      function renderAll(forceReload) {
+        renderTags(); renderToolList(); renderStats(); renderStage(!!forceReload);
+      }
+
+      function selectTool(id) { if (multiMode && window.innerWidth >= 960) { addToMulti(id); return; } state.activeId = id; saveState(); renderAll(false); }
+      function moveTool(idx, delta) {
+        const tgt = idx + delta;
+        if (tgt < 0 || tgt >= state.tools.length) return;
+        [state.tools[idx], state.tools[tgt]] = [state.tools[tgt], state.tools[idx]];
+        saveState(); renderAll(false);
+      }
+      function removeTool(id) {
+        state.tools = state.tools.filter((t) => t.id !== id);
+        if (state.activeId === id) state.activeId = state.tools.length ? state.tools[0].id : null;
+        saveState(); renderAll(false); toast("[OK] Удалено");
+      }
+      function closeDrawer() {
+        state.drawerOpen = false;
+        document.getElementById("workspace").classList.remove("drawer-open");
+      }
+
+      async function ingestFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+        let added = 0, updated = 0;
+
+        for (const file of files) {
+          if (/\.zip$/i.test(file.name) || file.type === "application/zip") {
+            try {
+              const buf = await file.arrayBuffer();
+              const extracted = await extractHtmlFromZip(buf, file.name);
+              extracted.forEach((item) => {
+                const r = upsertTool(item.html, item.fileName, "", "", `ZIP: ${file.name}`, "");
+                state.activeId = r.tool.id;
+                if (r.updated) updated++; else added++;
+              });
+              if (!extracted.length) toast(`[WARN] В ${file.name} не найдено .html`, "warn");
+            } catch (err) { toast("[ERR] " + err.message, "danger"); }
+          } else if (/\.(html|htm)$/i.test(file.name) || file.type === "text/html") {
+            try {
+              const html = await file.text();
+              if (html.trim()) {
+                const r = upsertTool(html, file.name, "", "", "", "");
+                state.activeId = r.tool.id;
+                if (r.updated) updated++; else added++;
+              }
+            } catch (_) { toast("[ERR] Ошибка чтения " + file.name, "danger"); }
+          }
+        }
+        if (added + updated > 0) {
+          saveState(); renderAll(false);
+          toast(`[OK] Добавлено: ${added}, обновлено: ${updated}`);
+        }
+      }
+
+      /* ---------- Demo Tools ---------- */
+      function loadDemo() {
+        const css = "body{margin:0;padding:16px;font-family:ui-monospace,monospace;background:#0d1117;color:#e6edf3;font-size:13px;}h2{margin:0 0 10px;font-size:14px;color:#38bdf8;border-bottom:1px solid #30363d;padding-bottom:6px;}input,textarea{width:100%;box-sizing:border-box;background:#161b22;color:#e6edf3;border:1px solid #30363d;padding:8px;font-family:inherit;margin-bottom:8px;}button{background:#161b22;color:#e6edf3;border:1px solid #38bdf8;padding:6px 10px;cursor:pointer;margin-right:6px;}.box{background:#161b22;border:1px solid #30363d;padding:10px;white-space:pre-wrap;}body.light{background:#f8fafc;color:#0f172a;}body.light input,body.light textarea,body.light .box{background:#fff;color:#0f172a;border-color:#cbd5e1;}body.black{background:#000;color:#e5e5e5;}";
+        const hook = "<" + "script>window.addEventListener('message',e=>{if(e.data&&e.data.type==='DOCK_THEME')document.body.className=e.data.theme;});<" + "/script>";
+        const demos = [
+          { n: "JSON / Base64 Scratchpad", t: "DEV", h: `<!DOCTYPE html><html><head><meta charset='UTF-8'><title>JSON / Base64</title><style>${css}</style></head><body><h2>[DEV] JSON & BASE64</h2><textarea id='i' rows='6'>{"dock":"v2.1","pwa":true,"fullscreen":true}</textarea><div><button onclick='f(2)'>Pretty</button><button onclick='f(0)'>Minify</button><button onclick='e()'>Base64</button></div><div id='o' class='box'></div><${"script"}>function f(s){try{o.textContent=JSON.stringify(JSON.parse(i.value),null,s)}catch(x){o.textContent=x.message}}function e(){o.textContent=btoa(unescape(encodeURIComponent(i.value)))}f(2);<${"/script"}>${hook}
+</body></html>` },
+          { n: "CIDR Subnet Calc", t: "NET", h: `<!DOCTYPE html><html><head><meta charset='UTF-8'><title>CIDR Calc</title><style>${css}</style></head><body><h2>[NET] IPv4 CIDR CALC</h2><input id='c' value='172.16.52.1/24' oninput='g()'/><div id='o' class='box'></div><${"script"}>function ip(n){return[(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join('.')}function g(){var a=c.value.split('/'),p=a[0].split('.').map(Number),m=Number(a[1]);if(p.length!==4||isNaN(m)||m<0||m>32){o.textContent='Invalid';return;}var v=((p[0]<<24)|(p[1]<<16)|(p[2]<<8)|p[3])>>>0,mk=m===0?0:(~0<<(32-m))>>>0,nt=(v&mk)>>>0;o.textContent='Net: '+ip(nt)+'/'+m+'\\nMask: '+ip(mk);}g();<${"/script"}>${hook}</body></html>` }
+        ];
+        demos.forEach((d) => { const r = upsertTool(d.h, d.n.toLowerCase().replace(/\s+/g, "-") + ".html", d.n, d.t, "Демо", ""); state.activeId = r.tool.id; });
+        saveState(); renderAll(false); toast("[OK] Демо-утилиты загружены");
+      }
+
+      /* ---------- Builders (Launcher, Studio, PWA Bundle) ---------- */
+      function buildPortableLauncherHtml(title, tools, enableBridge) {
+        const packed = tools.map((t) => ({
+          id: t.id, name: t.name, tag: t.tag || "TOOL", desc: t.desc || "", fileName: t.fileName || "tool.html",
+          sandbox: (t.sandbox && t.sandbox.length) ? t.sandbox.join(" ") : "allow-scripts allow-forms allow-downloads",
+          html: t.html
+        }));
+        const safeJson = safeJsonForScript(packed);
+        const safeTitle = esc(title || "VIBE-TOOLBOX");
+        return `<!DOCTYPE html>
+<html lang="ru" data-theme="dark"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>${safeTitle} // PORTABLE</title>
+<style>
+:root[data-theme="black"]{--bg:#000;--surf:#0a0a0a;--bdr:#262626;--txt:#e5e5e5;--mut:#8a8a93;--acc:#00e5ff;--dim:rgba(0,229,255,.12);}
+:root[data-theme="dark"]{--bg:#0d1117;--surf:#161b22;--bdr:#30363d;--txt:#c9d1d9;--mut:#8b949e;--acc:#38bdf8;--dim:rgba(56,189,248,.12);}
+:root[data-theme="light"]{--bg:#f8fafc;--surf:#fff;--bdr:#cbd5e1;--txt:#0f172a;--mut:#475569;--acc:#0284c7;--dim:rgba(2,132,199,.1);}
+*{box-sizing:border-box;border-radius:0;}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font-family:system-ui,sans-serif;font-size:13px;}
+.mono{font-family:ui-monospace,Consolas,monospace;}.wrap{display:grid;grid-template-rows:42px 1fr;height:100dvh;}
+.wrap.fs{grid-template-rows:1fr;}.wrap.fs .bar,.wrap.fs .side{display:none!important;}.wrap.fs .main{grid-template-columns:1fr!important;}
+.fs-x{display:none;position:fixed;top:10px;right:12px;z-index:99;opacity:.35;border:1px solid var(--acc);color:var(--acc);background:var(--surf);padding:4px 8px;font-size:11px;cursor:pointer;}
+.fs-x:hover{opacity:1;}.wrap.fs .fs-x{display:block;}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:var(--surf);border-bottom:1px solid var(--bdr);gap:8px;}
+.main{display:grid;grid-template-columns:250px 1fr;min-height:0;position:relative;}
+.side{display:flex;flex-direction:column;background:var(--surf);border-right:1px solid var(--bdr);min-height:0;z-index:20;}
+@media(max-width:767px){.main{grid-template-columns:1fr;}.side{position:absolute;top:0;bottom:0;left:0;width:min(280px,86vw);transform:translateX(-105%);transition:transform .18s;}.main.open .side{transform:translateX(0);}}
+.side input{width:100%;background:var(--bg);color:var(--txt);border:0;border-bottom:1px solid var(--bdr);padding:8px 10px;font-family:ui-monospace,monospace;font-size:12px;}
+.list{flex:1;overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:4px;}
+.item{border:1px solid var(--bdr);background:var(--bg);padding:8px;cursor:pointer;}.item.active{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc);}
+button{background:var(--surf);color:var(--txt);border:1px solid var(--bdr);padding:5px 8px;font-size:11px;font-family:ui-monospace,monospace;cursor:pointer;}
+button:hover,button.active{border-color:var(--acc);color:var(--acc);}iframe{width:100%;height:100%;border:0;background:#fff;}
+</style>
+<!-- ARGON4-UNIFIED-START -->
+<style id="argon4-unified-theme">
+  :root {
+    --bg: #07080a !important; --surface: #0d1015 !important; --surface-2: #121720 !important; --surface2: #121720 !important;
+    --border: #1e2633 !important; --text: #dce4f0 !important; --muted: #788496 !important;
+    --accent: #00ff9d !important; --green: #00ff9d !important; --cyan: #00d2ff !important; --amber: #ffb000 !important;
+    --ok: #00ff9d !important; --warn: #ffb000 !important; --err: #ff2a55 !important;
+  }
+  [data-theme="light"] {
+    --bg: #f4f6f9 !important; --surface: #ffffff !important; --surface-2: #e9eef5 !important; --surface2: #e9eef5 !important;
+    --border: #cbd5e1 !important; --text: #0f172a !important; --muted: #475569 !important;
+    --accent: #059669 !important;
+  }
+  html, body {
+    background-color: var(--bg) !important;
+    color: var(--text) !important;
+  }
+  body::before {
+    content: ""; position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 99998;
+    background: linear-gradient(90deg, #00ff9d, #00d2ff, #ffb000); pointer-events: none;
+  }
+  #argon4-hud {
+    position: fixed; top: 8px; right: 10px; z-index: 99999; display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 7px; border-radius: 8px; background: rgba(13,16,21,0.88); backdrop-filter: blur(8px);
+    border: 1px solid #1e2633; font-family: ui-monospace, Consolas, monospace; font-size: 11px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+  }
+  [data-theme="light"] #argon4-hud { background: rgba(255,255,255,0.9); border-color: #cbd5e1; }
+  #argon4-hud a, #argon4-hud button {
+    background: #121720; color: #dce4f0; border: 1px solid #1e2633; border-radius: 5px;
+    padding: 3px 8px; font-size: 11px; line-height: 1.2; cursor: pointer; text-decoration: none;
+    font-family: inherit; display: inline-flex; align-items: center; gap: 4px;
+  }
+  [data-theme="light"] #argon4-hud a, [data-theme="light"] #argon4-hud button {
+    background: #f1f5f9; color: #0f172a; border-color: #cbd5e1;
+  }
+  #argon4-hud a:hover, #argon4-hud button:hover { border-color: #00ff9d; color: #00ff9d; }
+  :fullscreen #argon4-hud, :-webkit-full-screen #argon4-hud { opacity: 0.35; transition: opacity .2s; }
+  :fullscreen #argon4-hud:hover, :-webkit-full-screen #argon4-hud:hover { opacity: 1; }
+  @media (max-width: 767px) {
+    #argon4-hud { top: auto; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); right: 10px; opacity: 0.78; }
+    #argon4-hud a, #argon4-hud button { min-height: 34px; padding: 5px 9px; font-size: 11px; }
+  }
+</style>
+<!-- ARGON4-UNIFIED-END -->
+</head><body><div class="wrap" id="wrap"><button class="fs-x mono" id="b-fsx">✕ ESC</button><header class="bar mono">
+<div style="display:flex;align-items:center;gap:8px;"><button id="b-m">☰</button><strong style="color:var(--acc);">⎔ ${safeTitle}</strong></div>
+<div style="display:flex;gap:4px;"><button id="b-fs" title="Fullscreen">⛶</button><button id="b-rel">↻</button><button data-t="black">BLK</button><button data-t="dark">DRK</button><button data-t="light">LGT</button></div>
+</header><div class="main" id="main"><aside class="side"><input id="flt" placeholder="Фильтр..."/><div class="list" id="list"></div></aside><iframe id="fr" allowfullscreen allow="fullscreen; clipboard-read; clipboard-write; serial; usb; bluetooth; hid"></iframe></div></div>
+<${"script"}>
+var TOOLS=${safeJson},BRIDGE=${enableBridge ? "true" : "false"},aid=TOOLS.length?TOOLS[0].id:null;
+function setT(t){document.documentElement.setAttribute("data-theme",t);try{localStorage.setItem("vtb_t",t);}catch(e){}document.querySelectorAll("[data-t]").forEach(b=>b.classList.toggle("active",b.dataset.t===t));if(BRIDGE){try{fr.contentWindow.postMessage({type:"DOCK_THEME",theme:t},"*");}catch(e){}}}
+function setFS(on){wrap.classList.toggle("fs",on);try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();else if(!on&&document.fullscreenElement)document.exitFullscreen();}catch(e){}}
+function openT(id,f){var t=TOOLS.find(x=>x.id===id);if(!t)return;aid=id;if(f||fr.dataset.id!==id){fr.setAttribute("sandbox",t.sandbox);fr.srcdoc=t.html;fr.dataset.id=id;fr.onload=()=>{if(BRIDGE){try{fr.contentWindow.postMessage({type:"DOCK_THEME",theme:document.documentElement.getAttribute("data-theme")},"*");}catch(e){}}};}main.classList.remove("open");draw();}
+function draw(){var q=flt.value.trim().toLowerCase();list.innerHTML="";TOOLS.filter(t=>!q||t.name.toLowerCase().includes(q)||t.tag.toLowerCase().includes(q)).forEach(t=>{var d=document.createElement("div");d.className="item"+(t.id===aid?" active":"");d.textContent="["+t.tag+"] "+t.name;d.onclick=()=>openT(t.id,false);list.appendChild(d);});}
+flt.oninput=draw;document.getElementById("b-m").onclick=()=>main.classList.toggle("open");document.getElementById("b-rel").onclick=()=>openT(aid,true);
+document.getElementById("b-fs").onclick=()=>setFS(true);document.getElementById("b-fsx").onclick=()=>setFS(false);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&wrap.classList.contains("fs"))setFS(false);});
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement)wrap.classList.remove("fs");});
+document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>setT(b.dataset.t));
+setT((function(){try{return localStorage.getItem("vtb_t")||"dark";}catch(e){return "dark";}})());if(aid)openT(aid,true);
+<${"/script"}></body></html>`;
+      }
+
+      function buildFullStudioHtml(title, tools, forPwaStaticManifest) {
+        const clone = document.documentElement.cloneNode(true);
+        clone.querySelector("#app-shell")?.classList.remove("stage-fullscreen");
+        clone.querySelector("#dyn-manifest")?.remove();
+        if (forPwaStaticManifest) {
+          const head = clone.querySelector("head");
+          const ml = document.createElement("link");
+          ml.setAttribute("rel", "manifest");
+          ml.setAttribute("href", "./manifest.json");
+          head.appendChild(ml);
+        }
+        const frame = clone.querySelector("#sandbox-frame");
+        if (frame) { frame.removeAttribute("srcdoc"); frame.style.display = "none"; frame.removeAttribute("data-loaded-key"); }
+        ["#tool-list", "#tag-bar", "#toast-stack", "#gh-tree-list", "#catalog-list", "#cat-chips", "#scanned-list"].forEach((sel) => {
+          const el = clone.querySelector(sel); if (el) el.innerHTML = "";
+        });
+        clone.querySelectorAll("dialog").forEach((d) => d.removeAttribute("open"));
+        const tTag = clone.querySelector("title");
+        if (tTag && title) tTag.textContent = `${title} // VIBE-TOOL DOCK v2.1`;
+        const catXml = clone.querySelector("#catalog-xml");
+        if (catXml && state.catalogXmlRaw) catXml.textContent = state.catalogXmlRaw;
+        const baked = clone.querySelector("#prebaked-data");
+        if (baked) {
+          baked.textContent = safeJsonForScript(tools.map((t) => ({
+            id: t.id, name: t.name, tag: t.tag, desc: t.desc,
+            fileName: t.fileName, sourceUrl: t.sourceUrl || "",
+            sandbox: t.sandbox, html: t.html
+          })));
+        }
+        return "<!DOCTYPE html>\n" + clone.outerHTML;
+      }
+
+      /* ---------- Command Palette (Tools + Commands + XML Catalog) ---------- */
+      let cmdSel = 0, cmdItems = [];
+      function renderCmdList() {
+        const q = document.getElementById("cmd-input").value.trim().toLowerCase();
+        const list = document.getElementById("cmd-list");
+        cmdItems = [];
+
+        state.tools.forEach((t) => {
+          if (!q || t.name.toLowerCase().includes(q) || (t.tag || "").toLowerCase().includes(q)) {
+            cmdItems.push({ label: t.name, hint: `[В ДОКЕ · ${t.tag}] ${formatKB(t.analysis.bytes)}`, run: () => selectTool(t.id) });
+          }
+        });
+
+        [
+          { label: "> Полноэкранный режим (Shift+F)", hint: "VIEW", run: toggleFullscreen },
+          { label: "> Открыть каталог (90+ источников)", hint: "CATALOG", run: () => openNetDialog("catalog") },
+          { label: "> Сканер GitHub репозиториев", hint: "GITHUB", run: () => openNetDialog("repo") },
+          { label: "> Собрать автономный .html / PWA", hint: "BUILD", run: openBuildDialog },
+          { label: "> Тема: Black (OLED)", hint: "THEME", run: () => setTheme("black") },
+          { label: "> Тема: Dark (Blueprint)", hint: "THEME", run: () => setTheme("dark") },
+          { label: "> Тема: Light (Paper)", hint: "THEME", run: () => setTheme("light") }
+        ].forEach((a) => {
+          if (!q || a.label.toLowerCase().includes(q) || a.hint.toLowerCase().includes(q)) cmdItems.push(a);
+        });
+
+        if (q.length >= 2) {
+          const catHits = state.catalogItems.filter((it) =>
+            `${it.name} ${it.desc} ${it.repo} ${it.catShort}`.toLowerCase().includes(q)
+          ).slice(0, 8);
+          catHits.forEach((it) => {
+            cmdItems.push({
+              label: `[КАТАЛОГ] ${it.name}`,
+              hint: it.isGithubRepo ? `${it.catShort} · Сканировать` : `${it.catShort} · Открыть ↗`,
+              run: () => {
+                if (it.isGithubRepo) {
+                  openNetDialog("repo");
+                  document.getElementById("gh-repo-input").value = it.repo;
+                  scanGitHubRepo(it.repo, it.isQuickApp);
+                } else {
+                  window.open(it.url, "_blank", "noopener");
+                }
+              }
+            });
+          });
+        }
+
+        if (cmdSel >= cmdItems.length) cmdSel = 0;
+        list.innerHTML = "";
+        cmdItems.forEach((item, idx) => {
+          const row = document.createElement("div");
+          row.className = "cmd-row" + (idx === cmdSel ? " selected" : "");
+          row.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(item.label)}</span><span style="color:var(--muted);font-size:10px;flex-shrink:0;">${esc(item.hint)}</span>`;
+          row.onclick = () => { document.getElementById("cmd-dialog").close(); item.run(); };
+          list.appendChild(row);
+        });
+      }
+
+      function openCmdDialog() {
+        document.getElementById("cmd-input").value = ""; cmdSel = 0; renderCmdList();
+        document.getElementById("cmd-dialog").showModal(); document.getElementById("cmd-input").focus();
+      }
+
+      function openNetDialog(defaultTab) {
+        try { document.getElementById("gh-token-input").value = localStorage.getItem(GH_TOKEN_KEY) || ""; } catch (_) {}
+        switchNetTab(defaultTab || "catalog");
+        renderCatalog();
+        document.getElementById("net-dialog").showModal();
+      }
+
+      function switchNetTab(tab) {
+        ["catalog", "scanned", "repo", "url"].forEach((t) => {
+          document.getElementById("ntab-" + t).style.display = t === tab ? "block" : "none";
+        });
+        document.querySelectorAll(".net-tab").forEach((b) => b.classList.toggle("active", b.dataset.ntab === tab));
+        if (tab === "scanned") renderScannedList();
+      }
+
+      function syncBuildModeUI() {
+        document.querySelectorAll("[data-build-mode]").forEach((c) => c.classList.toggle("active", c.dataset.buildMode === state.buildMode));
+        const fnameInp = document.getElementById("build-filename");
+        if (state.buildMode === "launcher") fnameInp.value = "vibe-toolbox.html";
+        else if (state.buildMode === "pwa") fnameInp.value = "index.html";
+        else fnameInp.value = "vibe-dock-packed.html";
+
+        const total = state.tools.reduce((s, t) => s + t.analysis.bytes, 0);
+        const ext = state.tools.filter((t) => t.analysis.externalDeps > 0).length;
+        const overhead = state.buildMode === "launcher" ? 7500 : 48000;
+        const pwaNote = state.buildMode === "pwa"
+          ? `<br><span style="color:var(--accent)">PWA-пакет скачает 3 файла: <code>index.html</code>, <code>manifest.json</code> и <code>sw.js</code>. Положите их на GitHub Pages / HTTPS / localhost для установки как приложение.</span>`
+          : "";
+        document.getElementById("build-summary").innerHTML =
+          `УТИЛИТ: <strong>${state.tools.length}</strong> | РАЗМЕР: <strong>~${formatKB(total + overhead)}</strong><br>` +
+          `СРЕДА: <strong style="color:var(--ok)">${state.buildMode === "pwa" ? "[HTTPS / PWA INSTALLABLE]" : "[FILE:// + FULLSCREEN READY]"}</strong>` +
+          (ext ? `<br><span style="color:var(--warn)">У ${ext} утилит есть внешние CDN-ссылки.</span>` : `<br><span style="color:var(--ok)">0 внешних CDN.</span>`) +
+          pwaNote;
+      }
+
+      function openBuildDialog() {
+        syncBuildModeUI();
+        document.getElementById("build-dialog").showModal();
+      }
+
+      /* ---------- Wire Events ---------- */
+      let initTheme = "black";
+      try { initTheme = localStorage.getItem(THEME_KEY) || "black"; } catch (_) {}
+      setTheme(initTheme);
+      document.querySelectorAll("[data-set-theme]").forEach((b) => b.onclick = () => setTheme(b.dataset.setTheme));
+
+      document.getElementById("btn-drawer").onclick = () => {
+        const ws = document.getElementById("workspace");
+        if (window.innerWidth < 768) {
+          state.drawerOpen = !state.drawerOpen;
+          ws.classList.toggle("drawer-open", state.drawerOpen);
+        } else {
+          state.zen = !state.zen;
+          ws.classList.toggle("zen", state.zen);
+        }
+      };
+      document.getElementById("drawer-backdrop").onclick = closeDrawer;
+
+      document.getElementById("btn-fullscreen").onclick = toggleFullscreen;
+      document.getElementById("btn-fs-exit").onclick = () => { if (state.fullscreen) toggleFullscreen(); };
+
+      document.getElementById("btn-net").onclick = () => openNetDialog("catalog");
+      document.getElementById("btn-empty-net").onclick = () => openNetDialog("catalog");
+      document.getElementById("btn-net-close").onclick = () => document.getElementById("net-dialog").close();
+      document.querySelectorAll(".net-tab").forEach((b) => b.onclick = () => switchNetTab(b.dataset.ntab));
+
+      document.getElementById("cat-search").oninput = (e) => { state.catQuery = e.target.value; renderCatalog(); };
+      document.getElementById("cat-file-only").onchange = (e) => { state.catFileOnly = e.target.checked; renderCatalog(); };
+      document.getElementById("btn-cat-import-xml").onclick = () => document.getElementById("xml-catalog-input").click();
+      document.getElementById("btn-cat-export-xml").onclick = () => {
+        downloadBlob("singlefile_html_resources.xml", state.catalogXmlRaw, "application/xml;charset=utf-8");
+        toast("[OK] XML-каталог экспортирован");
+      };
+      document.getElementById("xml-catalog-input").onchange = async (e) => {
+        const f = e.target.files && e.target.files[0]; e.target.value = "";
+        if (!f) return;
+        try {
+          const text = await f.text();
+          const parsed = parseCatalogXml(text);
+          state.catalogXmlRaw = text;
+          state.catalogCategories = parsed.categories;
+          state.catalogItems = parsed.items;
+          state.catFilter = "ALL";
+          await dbSet(CATALOG_XML_KEY, text);
+          document.getElementById("tab-btn-catalog").textContent = `Каталог (${parsed.items.length})`;
+          renderCatalog();
+          renderStats();
+          toast(`[OK] Загружен XML-каталог: ${parsed.items.length} источников`);
+        } catch (err) { toast("[ERR] " + err.message, "danger"); }
+      };
+
+      document.getElementById("btn-gh-scan").onclick = () => scanGitHubRepo(document.getElementById("gh-repo-input").value, false);
+      document.getElementById("gh-tree-filter").oninput = renderGhTree;
+      document.getElementById("btn-gh-sel-all").onclick = () => {
+        const q = document.getElementById("gh-tree-filter").value.trim().toLowerCase();
+        state.ghScan.files.forEach((f) => { if (!q || f.path.toLowerCase().includes(q)) f.selected = true; });
+        renderGhTree();
+      };
+      document.getElementById("btn-gh-sel-none").onclick = () => {
+        state.ghScan.files.forEach((f) => { f.selected = false; });
+        renderGhTree();
+      };
+      document.getElementById("btn-gh-import").onclick = importSelectedGhFiles;
+      document.getElementById("btn-fetch-single").onclick = fetchSingleRemoteUrl;
+
+      document.getElementById("btn-demo").onclick = loadDemo;
+      document.getElementById("btn-empty-demo").onclick = loadDemo;
+      document.getElementById("btn-empty-upload").onclick = () => document.getElementById("file-input").click();
+      document.getElementById("btn-pick-files").onclick = () => document.getElementById("file-input").click();
+      document.getElementById("btn-pick-folder").onclick = () => document.getElementById("folder-input").click();
+      document.getElementById("file-input").onchange = (e) => { ingestFiles(e.target.files); e.target.value = ""; };
+      document.getElementById("folder-input").onchange = (e) => { ingestFiles(e.target.files); e.target.value = ""; };
+
+      const dz = document.getElementById("dropzone");
+      dz.onclick = () => document.getElementById("file-input").click();
+      ["dragenter", "dragover"].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add("dragover"); }));
+      ["dragleave", "drop"].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove("dragover"); }));
+      dz.addEventListener("drop", (e) => { if (e.dataTransfer && e.dataTransfer.files) ingestFiles(e.dataTransfer.files); });
+
+      document.getElementById("filter-input").oninput = (e) => { state.filterText = e.target.value; renderToolList(); };
+      document.getElementById("btn-reload").onclick = () => { renderStage(true); toast("[OK] Фрейм перезапущен"); };
+      document.getElementById("btn-dl-single").onclick = () => {
+        const t = getActiveTool(); if (!t) return;
+        downloadBlob(t.fileName || "tool.html", t.html); toast("[OK] Скачан " + t.fileName);
+      };
+      document.getElementById("btn-inspector").onclick = () => {
+        state.inspectorOpen = !state.inspectorOpen;
+        document.getElementById("stage-body").classList.toggle("with-inspector", state.inspectorOpen);
+        document.getElementById("btn-inspector").classList.toggle("active", state.inspectorOpen);
+      };
+
+      document.getElementById("insp-save-meta").onclick = () => {
+        const t = getActiveTool(); if (!t) return;
+        const n = document.getElementById("insp-name").value.trim();
+        if (n) t.name = n;
+        t.tag = (document.getElementById("insp-tag").value.trim() || "TOOL").toUpperCase();
+        t.desc = document.getElementById("insp-desc").value.trim();
+        t.sourceUrl = document.getElementById("insp-url").value.trim();
+        saveState(); renderAll(false); toast("[OK] Метаданные сохранены");
+      };
+      document.getElementById("insp-sync-url").onclick = async () => {
+        const t = getActiveTool(); if (!t || !t.sourceUrl) return;
+        toast("[NET] Обновляю из источника...");
+        try {
+          const res = await fetch(t.sourceUrl);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const html = await res.text();
+          t.html = html; t.analysis = analyzeHtml(html, t.fileName);
+          saveState(); renderAll(true); toast("[OK] Утилита обновлена из сети");
+        } catch (err) { toast("[ERR] " + err.message, "danger"); }
+      };
+      document.getElementById("insp-sandbox").addEventListener("change", () => {
+        const t = getActiveTool(); if (!t) return;
+        t.sandbox = Array.from(document.querySelectorAll("#insp-sandbox input:checked")).map((c) => c.value);
+        saveState(); renderStage(true); toast("[OK] Sandbox обновлён");
+      });
+      document.getElementById("insp-apply-code").onclick = () => {
+        const t = getActiveTool(); if (!t) return;
+        const code = document.getElementById("insp-code").value;
+        if (!code.trim()) return;
+        t.html = code; t.analysis = analyzeHtml(code, t.fileName);
+        saveState(); renderAll(true); toast("[OK] Код обновлён");
+      };
+      document.getElementById("insp-copy-code").onclick = () => {
+        const code = document.getElementById("insp-code").value;
+        if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => toast("[OK] Скопировано"));
+        else { document.getElementById("insp-code").select(); document.execCommand("copy"); toast("[OK] Скопировано"); }
+      };
+
+      const openPaste = () => { document.getElementById("paste-name").value = ""; document.getElementById("paste-code").value = ""; document.getElementById("paste-dialog").showModal(); };
+      document.getElementById("btn-paste").onclick = openPaste;
+      document.getElementById("btn-paste-close").onclick = () => document.getElementById("paste-dialog").close();
+      document.getElementById("btn-paste-cancel").onclick = () => document.getElementById("paste-dialog").close();
+      document.getElementById("btn-paste-confirm").onclick = () => {
+        const code = document.getElementById("paste-code").value;
+        if (!code.trim()) { toast("[WARN] Вставьте HTML", "warn"); return; }
+        const n = document.getElementById("paste-name").value.trim();
+        const tag = document.getElementById("paste-tag").value.trim() || "CUSTOM";
+        const r = upsertTool(code, (n || "pasted") + ".html", n, tag, "Из буфера", "");
+        state.activeId = r.tool.id; saveState(); renderAll(false);
+        document.getElementById("paste-dialog").close(); toast("[OK] Добавлено: " + r.tool.name);
+      };
+
+      document.getElementById("btn-reset-baked").onclick = async () => {
+        const ok = await askConfirm("СБРОС К ЗАШИТОМУ ПАКЕТУ", "Заменить текущую базу IndexedDB на зашитые в файл утилиты?");
+        if (!ok) return;
+        const baked = getPrebakedTools();
+        state.tools = baked.map((t) => { t.analysis = analyzeHtml(t.html, t.fileName); return t; });
+        state.activeId = state.tools.length ? state.tools[0].id : null;
+        saveState(); renderAll(true); toast("[OK] Сброшено к зашитому пакету");
+      };
+
+      document.getElementById("btn-clear-all").onclick = async () => {
+        if (!state.tools.length) return;
+        const ok = await askConfirm("ОЧИСТКА ДОКА", `Удалить все утилиты (${state.tools.length} шт.) из локальной базы?`);
+        if (!ok) return;
+        state.tools = []; state.activeId = null; saveState(); renderAll(false); toast("[OK] Док очищен");
+      };
+
+      const doExportJson = () => {
+        const data = { version: 2, exportedAt: new Date().toISOString(), tools: state.tools.map((t) => ({ id: t.id, name: t.name, tag: t.tag, desc: t.desc, fileName: t.fileName, sourceUrl: t.sourceUrl || "", sandbox: t.sandbox, html: t.html })) };
+        downloadBlob("vibe-dock-backup.json", JSON.stringify(data, null, 2), "application/json;charset=utf-8");
+        toast("[OK] Бэкап JSON сохранён");
+      };
+      document.getElementById("btn-export-json").onclick = doExportJson;
+      document.getElementById("btn-import-json").onclick = () => document.getElementById("json-input").click();
+      document.getElementById("json-input").onchange = async (e) => {
+        const f = e.target.files && e.target.files[0]; e.target.value = "";
+        if (!f) return;
+        try {
+          const parsed = JSON.parse(await f.text());
+          const list = Array.isArray(parsed) ? parsed : parsed.tools;
+          if (!Array.isArray(list)) throw new Error("Неверный JSON");
+          let n = 0;
+          list.forEach((it) => {
+            if (it && typeof it.html === "string" && it.html.trim()) {
+              const r = upsertTool(it.html, it.fileName, it.name, it.tag, it.desc, it.sourceUrl || "");
+              if (Array.isArray(it.sandbox)) r.tool.sandbox = it.sandbox;
+              state.activeId = r.tool.id; n++;
+            }
+          });
+          saveState(); renderAll(false); toast("[OK] Импортировано: " + n);
+        } catch (err) { toast("[ERR] " + err.message, "danger"); }
+      };
+
+      document.getElementById("btn-build").onclick = openBuildDialog;
+      document.getElementById("btn-build-close").onclick = () => document.getElementById("build-dialog").close();
+      document.getElementById("btn-build-cancel").onclick = () => document.getElementById("build-dialog").close();
+      document.querySelectorAll("[data-build-mode]").forEach((c) => c.onclick = () => { state.buildMode = c.dataset.buildMode; syncBuildModeUI(); });
+      document.getElementById("btn-build-download").onclick = () => {
+        const title = document.getElementById("build-title").value.trim() || "MY VIBE-TOOLBOX";
+        let fname = document.getElementById("build-filename").value.trim() || "vibe-dock-packed.html";
+        if (!/\.html?$/i.test(fname)) fname += ".html";
+        const bridge = document.getElementById("build-theme-bridge").checked;
+        if (state.buildMode === "launcher") {
+          if (!state.tools.length) { toast("[WARN] Для Portable Launcher добавьте хотя бы 1 утилиту", "warn"); return; }
+          const out = buildPortableLauncherHtml(title, state.tools, bridge);
+          downloadBlob(fname, out);
+          toast(`[OK] Собран ${fname} (${formatKB(new Blob([out]).size)})`);
+        } else if (state.buildMode === "pwa") {
+          const theme = document.documentElement.getAttribute("data-theme") || "black";
+          const htmlOut = buildFullStudioHtml(title, state.tools, true);
+          const manifestOut = buildManifestJson(title, theme);
+          const swOut = buildServiceWorkerJs();
+          downloadBlob("index.html", htmlOut, "text/html;charset=utf-8");
+          setTimeout(() => downloadBlob("manifest.json", manifestOut, "application/manifest+json;charset=utf-8"), 250);
+          setTimeout(() => downloadBlob("sw.js", swOut, "application/javascript;charset=utf-8"), 500);
+          toast("[OK] Скачан PWA-набор: index.html + manifest.json + sw.js");
+        } else {
+          const out = buildFullStudioHtml(title, state.tools, false);
+          downloadBlob(fname, out);
+          toast(`[OK] Собран ${fname} (${formatKB(new Blob([out]).size)})`);
+        }
+        document.getElementById("build-dialog").close();
+      };
+
+      document.getElementById("btn-cmd").onclick = openCmdDialog;
+      const scS = document.getElementById("scanned-search"); if (scS) scS.oninput = renderScannedList;
+      const scN = document.getElementById("scanned-only-new"); if (scN) scN.onchange = renderScannedList;
+      const scA = document.getElementById("btn-scan-all-cat"); if (scA) scA.onclick = scanAllCatalogRepos;
+      const scD = document.getElementById("btn-scanned-describe"); if (scD) scD.onclick = describeAllScanned;
+      const scZ = document.getElementById("btn-scanned-zip"); if (scZ) scZ.onclick = exportScannedZip;
+      const scC = document.getElementById("btn-scanned-clear"); if (scC) scC.onclick = () => { scannedCache = []; saveScannedCache(); renderScannedList(); };
+      const bm = document.getElementById("btn-multi"); if (bm) bm.onclick = () => toggleMultiMode();
+      document.getElementById("btn-cmd-close").onclick = () => document.getElementById("cmd-dialog").close();
+      document.getElementById("cmd-input").oninput = () => { cmdSel = 0; renderCmdList(); };
+      document.getElementById("cmd-input").onkeydown = (e) => {
+        if (e.key === "ArrowDown") { e.preventDefault(); cmdSel = (cmdSel + 1) % Math.max(1, cmdItems.length); renderCmdList(); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); cmdSel = (cmdSel - 1 + cmdItems.length) % Math.max(1, cmdItems.length); renderCmdList(); }
+        else if (e.key === "Enter" && cmdItems[cmdSel]) { e.preventDefault(); document.getElementById("cmd-dialog").close(); cmdItems[cmdSel].run(); }
+      };
+
+      // Mobile Actions Dialog
+      const mobDlg = document.getElementById("mob-actions-dialog");
+      document.getElementById("btn-mob-actions").onclick = () => mobDlg.showModal();
+      document.getElementById("btn-mob-act-close").onclick = () => mobDlg.close();
+      document.getElementById("btn-dock-fs").onclick = toggleDockFullscreen;
+      document.getElementById("mob-dock-fs").onclick = () => { mobDlg.close(); toggleDockFullscreen(); };
+      document.getElementById("mob-fullscreen").onclick = () => { mobDlg.close(); toggleFullscreen(); };
+      document.getElementById("mob-cmd").onclick = () => { mobDlg.close(); openCmdDialog(); };
+      document.getElementById("mob-paste").onclick = () => { mobDlg.close(); openPaste(); };
+      document.getElementById("mob-demo").onclick = () => { mobDlg.close(); loadDemo(); };
+      document.getElementById("mob-import-json").onclick = () => { mobDlg.close(); document.getElementById("json-input").click(); };
+      document.getElementById("mob-export-json").onclick = () => { mobDlg.close(); doExportJson(); };
+      document.getElementById("mob-build").onclick = () => { mobDlg.close(); openBuildDialog(); };
+
+
+      /* ---------- Mobile Gestures & Bottom Sheet ---------- */
+      let sheetTool = null, sheetIdx = -1;
+      function openMobSheet(tool, idx) {
+        sheetTool = tool; sheetIdx = idx;
+        if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) {}
+        document.getElementById("mob-sheet-title").textContent = tool.name;
+        document.getElementById("ms-fav").textContent = isFav(tool) ? "☆ Убрать из избранного" : "★ В избранное";
+        document.getElementById("mob-sheet-backdrop").classList.add("open");
+        document.getElementById("mob-sheet").classList.add("open");
+      }
+      function closeMobSheet() {
+        document.getElementById("mob-sheet-backdrop").classList.remove("open");
+        document.getElementById("mob-sheet").classList.remove("open");
+        sheetTool = null;
+      }
+      document.getElementById("mob-sheet-backdrop").onclick = closeMobSheet;
+      document.getElementById("ms-cancel").onclick = closeMobSheet;
+      document.getElementById("ms-fav").onclick = () => { if (sheetTool) toggleFav(sheetTool); closeMobSheet(); };
+      document.getElementById("ms-up").onclick = () => { if (sheetIdx > 0) moveTool(sheetIdx, -1); closeMobSheet(); };
+      document.getElementById("ms-down").onclick = () => { if (sheetIdx >= 0) moveTool(sheetIdx, 1); closeMobSheet(); };
+      document.getElementById("ms-insp").onclick = () => {
+        if (sheetTool) { selectTool(sheetTool.id); state.inspectorOpen = true; document.getElementById("stage-body").classList.add("with-inspector"); renderStage(false); closeDrawer(); }
+        closeMobSheet();
+      };
+      document.getElementById("ms-dl").onclick = () => { if (sheetTool) downloadBlob(sheetTool.fileName || "tool.html", sheetTool.html); closeMobSheet(); };
+      document.getElementById("ms-del").onclick = () => { if (sheetTool) removeTool(sheetTool.id); closeMobSheet(); };
+
+      function attachCardGestures(row, tool, idx) {
+        let tx = 0, ty = 0, timer = null, fired = false;
+        row.addEventListener("touchstart", (e) => {
+          if (e.touches.length !== 1) return;
+          tx = e.touches[0].clientX; ty = e.touches[0].clientY; fired = false;
+          timer = setTimeout(() => { fired = true; openMobSheet(tool, idx); }, 450);
+        }, { passive: true });
+        row.addEventListener("touchmove", (e) => {
+          if (!timer) return;
+          const dx = e.touches[0].clientX - tx, dy = e.touches[0].clientY - ty;
+          if (Math.abs(dx) > 10 || Math.abs(dy) > 10) { clearTimeout(timer); timer = null; }
+        }, { passive: true });
+        row.addEventListener("touchend", (e) => {
+          if (timer) { clearTimeout(timer); timer = null; }
+          if (fired) { e.preventDefault(); return; }
+          const t = e.changedTouches[0];
+          if (!t) return;
+          const dx = t.clientX - tx, dy = t.clientY - ty;
+          if (Math.abs(dy) < 35) {
+            if (dx > 70) { toggleFav(tool); toast(isFav(tool) ? "[★] В избранном" : "[☆] Убрано из избранного"); }
+            else if (dx < -80) { removeTool(tool.id); }
+          }
+        });
+      }
+
+      // Edge Swipe to open/close sidebar drawer
+      (function initEdgeSwipe() {
+        const ez = document.getElementById("edge-swipe-zone");
+        const sb = document.getElementById("sidebar");
+        const bd = document.getElementById("drawer-backdrop");
+        const ws = document.getElementById("workspace");
+        let sx = 0, sy = 0;
+        if (ez) {
+          ez.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+          ez.addEventListener("touchend", (e) => {
+            const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+            if (dx > 45 && Math.abs(dy) < 50) { state.drawerOpen = true; ws.classList.add("drawer-open"); }
+          }, { passive: true });
+        }
+        [sb, bd].forEach((el) => {
+          if (!el) return;
+          el.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+          el.addEventListener("touchend", (e) => {
+            const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+            if (dx < -55 && Math.abs(dy) < 50) closeDrawer();
+          }, { passive: true });
+        });
+
+        // Double-tap on topbar/stage-bar for Fullscreen
+        let lastTap = 0;
+        document.querySelectorAll(".topbar, .stage-bar").forEach((bar) => {
+          bar.addEventListener("touchend", (e) => {
+            if (e.target.closest("button, input, a")) return;
+            const now = Date.now();
+            if (now - lastTap < 300) { toggleFullscreen(); lastTap = 0; }
+            else lastTap = now;
+          }, { passive: true });
+        });
+      })();
+
+      document.addEventListener("keydown", (e) => {
+        const tag = document.activeElement?.tagName;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          const d = document.getElementById("cmd-dialog");
+          d.open ? d.close() : openCmdDialog();
+        } else if (e.shiftKey && e.key.toLowerCase() === "f" && tag !== "INPUT" && tag !== "TEXTAREA") {
+          e.preventDefault();
+          toggleFullscreen();
+        } else if (e.key === "Escape" && state.fullscreen && !document.querySelector("dialog[open]")) {
+          toggleFullscreen();
+        }
+      });
+
+      /* ---------- Async Boot ---------- */
+      initPWA();
+      Promise.all([loadCatalog(), loadInitialState()]).then(() => renderAll(false));
+    })();
+  </script>
+
+<!-- ARGON4-HUD-START -->
+<div id="argon4-hud" aria-label="ARGON-4 Controls">
+  <a href="/" title="На витрину 70015.0x101.lol">&larr; 70015</a>
+  <button type="button" id="a4-fs-btn" title="Полный экран (F11)">&#x26F6; Fullscreen</button>
+  <button type="button" id="a4-th-btn" title="Переключить тему">&#x25D0;</button>
+</div>
+<script id="argon4-hud-script">
+(function(){
+  const root = document.documentElement;
+  const saved = localStorage.getItem('argon4_theme');
+  if (saved) root.setAttribute('data-theme', saved);
+  function toggleFS() {
+    const doc = document;
+    const isFs = doc.fullscreenElement || doc.webkitFullscreenElement;
+    if (!isFs) {
+      const fn = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (fn) fn.call(root).catch(()=>{});
+    } else {
+      const fn = doc.exitFullscreen || doc.webkitExitFullscreen;
+      if (fn) fn.call(doc).catch(()=>{});
+    }
+  }
+  const fsBtn = document.getElementById('a4-fs-btn');
+  const thBtn = document.getElementById('a4-th-btn');
+  if (fsBtn) fsBtn.addEventListener('click', toggleFS);
+  if (thBtn) thBtn.addEventListener('click', () => {
+    const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    root.setAttribute('data-theme', next);
+    localStorage.setItem('argon4_theme', next);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'F11') { e.preventDefault(); toggleFS(); }
+  });
+})();
+</script>
+<!-- ARGON4-HUD-END -->
+</body>
+</html>

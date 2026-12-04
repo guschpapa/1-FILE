@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPv4 Subnet Calculator | Precision Network Tool</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* ==========================================================================
+           1. RESET & COLOR PALETTE (Gold, Yellow, Black)
+           ========================================================================== */
+        :root {
+            --bg-black: #080808;
+            --bg-card: rgba(18, 18, 18, 0.85);
+            --bg-card-hover: rgba(28, 28, 28, 0.95);
+            --gold-primary: #D4AF37;
+            --gold-light: #F3E5AB;
+            --yellow-accent: #FFD700;
+            --yellow-glow: rgba(255, 215, 0, 0.15);
+            --text-main: #FAFAFA;
+            --text-muted: #A1A1AA;
+            --border-gold: rgba(212, 175, 55, 0.3);
+            --border-gold-focus: rgba(255, 215, 0, 0.8);
+            --gradient-gold: linear-gradient(135deg, #BF953F 0%, #FCF6BA 25%, #B38728 50%, #FBF5B7 75%, #AA771C 100%);
+            --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-black);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(212, 175, 55, 0.08) 0%, transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(255, 215, 0, 0.05) 0%, transparent 50%);
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            width: 100%;
+        }
+
+        /* Monospace font utility for IP addresses */
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* ==========================================================================
+           2. HEADER & TITLE
+           ========================================================================== */
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .brand-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 16px;
+            background: rgba(212, 175, 55, 0.08);
+            border: 1px solid var(--border-gold);
+            border-radius: 20px;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--yellow-accent);
+            margin-bottom: 16px;
+        }
+
+        h1 {
+            font-family: 'Cinzel', serif;
+            font-size: 2.5rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            background: var(--gradient-gold);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 1rem;
+        }
+
+        /* ==========================================================================
+           3. INPUT CARD
+           ========================================================================== */
+        .calculator-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-gold);
+            border-radius: 16px;
+            padding: 32px;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px var(--yellow-glow);
+            margin-bottom: 32px;
+        }
+
+        .input-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--gold-light);
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-wrapper i {
+            position: absolute;
+            left: 16px;
+            color: var(--gold-primary);
+        }
+
+        input[type="text"], select {
+            width: 100%;
+            padding: 14px 16px 14px 44px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--border-gold);
+            border-radius: 8px;
+            color: var(--text-main);
+            font-size: 1.05rem;
+            outline: none;
+            transition: var(--transition);
+        }
+
+        select {
+            padding-left: 16px;
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23D4AF37' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 16px center;
+            background-size: 16px;
+        }
+
+        input[type="text"]:focus, select:focus {
+            border-color: var(--border-gold-focus);
+            box-shadow: 0 0 12px rgba(255, 215, 0, 0.25);
+        }
+
+        .error-message {
+            color: #ef4444;
+            font-size: 0.85rem;
+            margin-top: 6px;
+            display: none;
+        }
+
+        /* ==========================================================================
+           4. RESULTS GRID
+           ========================================================================== */
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .result-box {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(212, 175, 55, 0.15);
+            border-radius: 12px;
+            padding: 16px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            transition: var(--transition);
+        }
+
+        .result-box:hover {
+            border-color: var(--border-gold);
+            background: rgba(212, 175, 55, 0.03);
+        }
+
+        .result-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+        }
+
+        .result-value {
+            font-size: 1.15rem;
+            font-weight: 600;
+            color: var(--gold-light);
+            word-break: break-all;
+        }
+
+        .highlight-value {
+            color: var(--yellow-accent);
+        }
+
+        /* Full Width Details Box */
+        .binary-box {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(212, 175, 55, 0.15);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .binary-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .binary-row:last-child {
+            border-bottom: none;
+        }
+
+        /* ==========================================================================
+           5. FOOTER
+           ========================================================================== */
+        footer {
+            text-align: center;
+            padding: 24px;
+            border-top: 1px solid rgba(212, 175, 55, 0.1);
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            background: rgba(0,0,0,0.8);
+        }
+
+        /* Responsive Adjustments */
+        @media (max-width: 768px) {
+            .input-grid {
+                grid-template-columns: 1fr;
+            }
+            .results-grid {
+                grid-template-columns: 1fr;
+            }
+            .binary-row {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 4px;
+            }
+            h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="brand-badge">
+                <i class="fa-solid fa-network-wired"></i> Network Utility
+            </div>
+            <h1>IPv4 Subnet Calculator</h1>
+            <p class="subtitle">Calculate network bounds, wildcard masks, usable host ranges, and binary representations in real time.</p>
+        </header>
+
+        <!-- Main Calculator Card -->
+        <main class="calculator-card">
+            <!-- Inputs -->
+            <div class="input-grid" style="margin-bottom: 28px;">
+                <div class="form-group">
+                    <label for="ipInput">IP Address</label>
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-server"></i>
+                        <input type="text" id="ipInput" class="mono" value="192.168.1.1" placeholder="e.g. 10.0.0.1" autocomplete="off">
+                    </div>
+                    <div id="errorMessage" class="error-message">Invalid IPv4 address format.</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="maskSelect">Subnet Mask (CIDR)</label>
+                    <select id="maskSelect" class="mono">
+                        <!-- Populated dynamically via JS -->
+                    </select>
+                </div>
+            </div>
+
+            <!-- Primary Results Grid -->
+            <div class="results-grid">
+                <div class="result-box">
+                    <span class="result-label">Network Address</span>
+                    <span id="resNetwork" class="result-value mono highlight-value">-</span>
+                </div>
+                <div class="result-box">
+                    <span class="result-label">Broadcast Address</span>
+                    <span id="resBroadcast" class="result-value mono highlight-value">-</span>
+                </div>
+                <div class="result-box">
+                    <span class="result-label">Usable Host Range</span>
+                    <span id="resRange" class="result-value mono">-</span>
+                </div>
+                <div class="result-box">
+                    <span class="result-label">Total Usable Hosts</span>
+                    <span id="resHosts" class="result-value mono highlight-value">-</span>
+                </div>
+                <div class="result-box">
+                    <span class="result-label">Subnet Mask</span>
+                    <span id="resNetmask" class="result-value mono">-</span>
+                </div>
+                <div class="result-box">
+                    <span class="result-label">Wildcard Mask</span>
+                    <span id="resWildcard" class="result-value mono">-</span>
+                </div>
+                <div class="result-box">
+                    <span class="result-label">IP Class</span>
+                    <span id="resClass" class="result-value">-</span>
+                </div>
+                <div class="result-box">
+                    <span class="result-label">Address Type</span>
+                    <span id="resType" class="result-value">-</span>
+                </div>
+            </div>
+
+            <!-- Binary Breakdown Section -->
+            <div class="binary-box">
+                <div class="binary-row">
+                    <span class="result-label">IP Binary</span>
+                    <span id="binIP" class="result-value mono" style="font-size: 0.95rem;">-</span>
+                </div>
+                <div class="binary-row">
+                    <span class="result-label">Subnet Mask Binary</span>
+                    <span id="binMask" class="result-value mono" style="font-size: 0.95rem;">-</span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <p>&copy; 2026 High-Precision Networking Engine. Designed for Network Engineers & Systems Architects.</p>
+    </footer>
+
+    <!-- Logic Engine -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const ipInput = document.getElementById('ipInput');
+            const maskSelect = document.getElementById('maskSelect');
+            const errorMessage = document.getElementById('errorMessage');
+
+            // Populate Subnet Mask Options
+            function populateMaskDropdown() {
+                for (let cidr = 32; cidr >= 1; cidr--) {
+                    const mask = cidrToSubnetMask(cidr);
+                    const option = document.createElement('option');
+                    option.value = cidr;
+                    option.text = `/${cidr} (${mask})`;
+                    if (cidr === 24) option.selected = true; // Default /24
+                    maskSelect.appendChild(option);
+                }
+            }
+
+            // Convert CIDR number to dotted-decimal mask
+            function cidrToSubnetMask(cidr) {
+                let mask = [];
+                for (let i = 0; i < 4; i++) {
+                    if (cidr >= 8) {
+                        mask.push(255);
+                        cidr -= 8;
+                    } else if (cidr > 0) {
+                        mask.push(256 - Math.pow(2, 8 - cidr));
+                        cidr = 0;
+                    } else {
+                        mask.push(0);
+                    }
+                }
+                return mask.join('.');
+            }
+
+            // Convert IP string to 32-bit unsigned integer
+            function ipToInt(ip) {
+                return ip.split('.').reduce((acc, octet) => (acc << 8) + parseInt(octet, 10), 0) >>> 0;
+            }
+
+            // Convert 32-bit unsigned integer to IP string
+            function intToIp(int) {
+                return [
+                    (int >>> 24) & 255,
+                    (int >>> 16) & 255,
+                    (int >>> 8) & 255,
+                    int & 255
+                ].join('.');
+            }
+
+            // Convert IP string to binary representation string
+            function ipToBinary(ip) {
+                return ip.split('.')
+                    .map(octet => parseInt(octet, 10).toString(2).padStart(8, '0'))
+                    .join('.');
+            }
+
+            // Validate IPv4 format
+            function isValidIPv4(ip) {
+                const regex = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+                return regex.test(ip);
+            }
+
+            // Determine IP Class
+            function getIPClass(firstOctet) {
+                if (firstOctet >= 1 && firstOctet <= 126) return 'Class A';
+                if (firstOctet === 127) return 'Class A (Loopback)';
+                if (firstOctet >= 128 && firstOctet <= 191) return 'Class B';
+                if (firstOctet >= 192 && firstOctet <= 223) return 'Class C';
+                if (firstOctet >= 224 && firstOctet <= 239) return 'Class D (Multicast)';
+                if (firstOctet >= 240 && firstOctet <= 255) return 'Class E (Experimental)';
+                return 'Unknown';
+            }
+
+            // Determine IP Scope Type (Public/Private)
+            function getIPType(ipInt) {
+                const oct1 = (ipInt >>> 24) & 255;
+                const oct2 = (ipInt >>> 16) & 255;
+
+                // Private Ranges
+                if (oct1 === 10) return 'Private';
+                if (oct1 === 172 && oct2 >= 16 && oct2 <= 31) return 'Private';
+                if (oct1 === 192 && oct2 === 168) return 'Private';
+                if (oct1 === 127) return 'Loopback';
+                if (oct1 === 169 && oct2 === 254) return 'Link-Local';
+
+                return 'Public';
+            }
+
+            // Perform Calculation
+            function calculate() {
+                const ipStr = ipInput.value.trim();
+                const cidr = parseInt(maskSelect.value, 10);
+
+                if (!isValidIPv4(ipStr)) {
+                    errorMessage.style.display = 'block';
+                    return;
+                }
+                errorMessage.style.display = 'none';
+
+                const ipVal = ipToInt(ipStr);
+                const maskVal = (0xFFFFFFFF << (32 - cidr)) >>> 0;
+                const wildcardVal = (~maskVal) >>> 0;
+
+                const networkVal = (ipVal & maskVal) >>> 0;
+                const broadcastVal = (networkVal | wildcardVal) >>> 0;
+
+                // Host metrics
+                let totalHosts = Math.pow(2, 32 - cidr);
+                let usableHosts = cidr >= 31 ? (cidr === 31 ? 2 : 1) : totalHosts - 2;
+
+                let firstHostVal, lastHostVal;
+                if (cidr === 32) {
+                    firstHostVal = networkVal;
+                    lastHostVal = networkVal;
+                } else if (cidr === 31) {
+                    firstHostVal = networkVal;
+                    lastHostVal = broadcastVal;
+                } else {
+                    firstHostVal = networkVal + 1;
+                    lastHostVal = broadcastVal - 1;
+                }
+
+                const firstOctet = (ipVal >>> 24) & 255;
+
+                // Render Outputs
+                document.getElementById('resNetwork').innerText = `${intToIp(networkVal)} /${cidr}`;
+                document.getElementById('resBroadcast').innerText = intToIp(broadcastVal);
+                document.getElementById('resRange').innerText = `${intToIp(firstHostVal)} - ${intToIp(lastHostVal)}`;
+                document.getElementById('resHosts').innerText = usableHosts.toLocaleString();
+                document.getElementById('resNetmask').innerText = intToIp(maskVal);
+                document.getElementById('resWildcard').innerText = intToIp(wildcardVal);
+                document.getElementById('resClass').innerText = getIPClass(firstOctet);
+                document.getElementById('resType').innerText = getIPType(ipVal);
+
+                // Render Binary
+                document.getElementById('binIP').innerText = ipToBinary(ipStr);
+                document.getElementById('binMask').innerText = ipToBinary(intToIp(maskVal));
+            }
+
+            // Event Listeners
+            ipInput.addEventListener('input', calculate);
+            maskSelect.addEventListener('change', calculate);
+
+            // Initialize
+            populateMaskDropdown();
+            calculate();
+        });
+    </script>
+</body>
+</html>

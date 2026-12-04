@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>MCP &amp; Skill Context-Tax Auditor — Рентген mcp.json и SKILL.md</title>
+  <link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;MCP &amp; Skill Context-Tax Auditor&quot;,&quot;short_name&quot;:&quot;MCP Auditor&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#0b1120&quot;,&quot;theme_color&quot;:&quot;#38bdf8&quot;}" />
+  <style>
+    :root { --bg:#0b1120; --surface:#111827; --surface2:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; --mono:ui-monospace,Consolas,monospace; }
+    [data-theme="light"] { --bg:#f8fafc; --surface:#fff; --surface2:#f1f5f9; --border:#cbd5e1; --text:#0f172a; --muted:#475569; --accent:#0284c7; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    header { display:flex; justify-content:space-between; align-items:center; padding:12px 20px; background:var(--surface); border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap; }
+    .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(56,189,248,.15); color:var(--accent); border:1px solid rgba(56,189,248,.4); }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    button, select { background:var(--surface2); color:var(--text); border:1px solid var(--border); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; }
+    button.primary { background:var(--accent); color:#0b1120; border-color:var(--accent); font-weight:700; }
+    main { flex:1; padding:16px 20px; max-width:1400px; width:100%; margin:0 auto; display:grid; gap:14px; }
+    .drop { border:2px dashed var(--border); border-radius:10px; padding:20px; text-align:center; background:var(--surface); cursor:pointer; }
+    .drop.drag { border-color:var(--accent); background:rgba(56,189,248,.08); }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; }
+    .kpi { font-size:24px; font-weight:700; font-family:var(--mono); margin-top:4px; }
+    .split { display:grid; grid-template-columns:1fr 1.2fr; gap:14px; }
+    @media(max-width:900px){ .split{ grid-template-columns:1fr; } }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
+    .panel-head { padding:10px 14px; background:var(--surface2); border-bottom:1px solid var(--border); font-weight:600; font-size:13px; display:flex; justify-content:space-between; }
+    textarea { width:100%; min-height:260px; background:#05080f; color:#a5f3fc; border:0; padding:12px; font-family:var(--mono); font-size:12px; resize:vertical; outline:none; }
+    table { width:100%; border-collapse:collapse; font-size:12px; font-family:var(--mono); }
+    th, td { padding:8px 10px; border-bottom:1px solid var(--border); text-align:left; }
+    .pill { padding:2px 6px; border-radius:5px; font-size:11px; }
+    .pill.ok { background:rgba(34,197,94,.15); color:var(--ok); }
+    .pill.warn { background:rgba(245,158,11,.15); color:var(--warn); }
+    .pill.err { background:rgba(239,68,68,.15); color:var(--err); }
+    .bar-wrap { height:10px; background:var(--surface2); border-radius:999px; overflow:hidden; margin-top:6px; }
+    .bar-fill { height:100%; background:linear-gradient(90deg,var(--ok),var(--warn),var(--err)); transition:.25s; }
+    .muted { color:var(--muted); font-size:12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:10px;font-weight:700;">
+      <span>🧠 MCP &amp; Skill Context-Tax Auditor</span>
+      <span class="badge">FILE:// READY</span>
+    </div>
+    <div class="actions">
+      <select id="ctx-limit" title="Окно контекста модели">
+        <option value="128000">128K окно</option>
+        <option value="200000" selected>200K окно (Claude)</option>
+        <option value="1000000">1M окно (Gemini)</option>
+      </select>
+      <button id="btn-demo" class="primary">⚡ Загрузить демо-данные</button>
+      <button id="btn-open">📂 Открыть .json / .md</button>
+      <button id="btn-export">📄 Экспорт Markdown</button>
+      <button id="btn-theme">🌓 Тема</button>
+      <button id="btn-fs">⛶ Полный экран</button>
+    </div>
+  </header>
+  <main>
+    <div id="drop" class="drop">
+      <strong>Перетащите mcp.json, claude_desktop_config.json или SKILL.md сюда</strong>
+      <div class="muted">Подсчёт «налога на контекст» до первого сообщения, поиск коллизий тулов и опасных прав (shell/fs) в Blob Web Worker</div>
+      <input id="file-in" type="file" accept=".json,.md,.txt" multiple hidden />
+    </div>
+    <div class="kpis">
+      <div class="card"><div class="muted">Серверов / Навыков</div><div id="k-srv" class="kpi">0</div></div>
+      <div class="card"><div class="muted">Налог на контекст (токены)</div><div id="k-tok" class="kpi" style="color:var(--accent)">0</div></div>
+      <div class="card"><div class="muted">Доля окна модели</div><div id="k-pct" class="kpi">0%</div><div class="bar-wrap"><div id="pct-bar" class="bar-fill" style="width:0%"></div></div></div>
+      <div class="card"><div class="muted">Риски и коллизии</div><div id="k-risk" class="kpi" style="color:var(--err)">0</div></div>
+    </div>
+    <div class="split">
+      <div class="panel">
+        <div class="panel-head"><span>Входной конфиг (JSON / SKILL.md)</span><button id="btn-run" style="padding:2px 10px;font-size:11px;">Анализировать</button></div>
+        <textarea id="raw-in" placeholder="Вставьте содержимое mcp.json или SKILL.md..."></textarea>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><span>Карта серверов, тулов и рисков</span><span id="err-lbl" class="muted">OK</span></div>
+        <div style="overflow:auto;max-height:320px;">
+          <table><thead><tr><th>Сервер / Навык</th><th>Токены (~)</th><th>Права / Риск</th><th>Детали</th></tr></thead><tbody id="rows"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script>
+    const workerSrc = `
+      self.onmessage = (e) => {
+        const { text, limit } = e.data;
+        const items = [];
+        const approxTokens = s => Math.ceil((s || '').length / 3.6);
+        try {
+          const j = JSON.parse(text);
+          const servers = j.mcpServers || j.servers || (Array.isArray(j) ? j : null);
+          if (servers && typeof servers === 'object') {
+            for (const [name, cfg] of Object.entries(servers)) {
+              const raw = JSON.stringify(cfg);
+              const baseSchemaTax = 180; // avg tool schema overhead
+              const toolsCount = Array.isArray(cfg.tools) ? cfg.tools.length : 6;
+              const tok = approxTokens(raw) + toolsCount * baseSchemaTax;
+              const risks = [];
+              if (/bash|shell|exec|cmd|powershell|terminal/i.test(raw + name)) risks.push('SHELL');
+              if (/fs|filesystem|write|delete|rm/i.test(raw + name)) risks.push('FS_WRITE');
+              if (/key|token|secret|password/i.test(raw) && !/\\$\\{|env:/i.test(raw)) risks.push('RAW_SECRET');
+              items.push({ name, tok, risks, detail: (cfg.command || cfg.url || 'MCP Server') + ' (~' + toolsCount + ' tools)' });
+            }
+          }
+          self.postMessage({ ok: true, items, limit });
+        } catch {
+          // Parse as SKILL.md / Markdown instructions
+          const sections = text.split(/^##\\s+/m).filter(Boolean);
+          sections.forEach((sec, idx) => {
+            const title = sec.split('\\n')[0].slice(0, 48);
+            const tok = approxTokens(sec);
+            const risks = [];
+            if (/rm\\s+-rf|eval\\(|curl.*\\|\\s*bash/i.test(sec)) risks.push('DANGER_CMD');
+            items.push({ name: 'Section #' + (idx + 1) + ': ' + title, tok, risks, detail: 'Markdown / Skill block' });
+          });
+          self.postMessage({ ok: true, items, limit });
+        }
+      };
+    `;
+    const worker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: 'application/javascript' })));
+    const $ = id => document.getElementById(id);
+    let lastItems = [];
+
+    worker.onmessage = (e) => {
+      const { items, limit } = e.data;
+      lastItems = items;
+      const totalTok = items.reduce((a, b) => a + b.tok, 0);
+      const pct = Math.min(100, (totalTok / limit) * 100);
+      const risksCount = items.reduce((a, b) => a + b.risks.length, 0);
+      $('k-srv').textContent = items.length;
+      $('k-tok').textContent = totalTok.toLocaleString('ru-RU');
+      $('k-pct').textContent = pct.toFixed(1) + '%';
+      $('pct-bar').style.width = pct + '%';
+      $('k-risk').textContent = risksCount;
+      $('rows').innerHTML = items.map(it => `
+        <tr>
+          <td><strong>${it.name}</strong></td>
+          <td>${it.tok}</td>
+          <td>${it.risks.length ? it.risks.map(r => `<span class="pill err">${r}</span>`).join(' ') : '<span class="pill ok">SAFE</span>'}</td>
+          <td class="muted">${it.detail}</td>
+        </tr>
+      `).join('');
+    };
+
+    function runAudit() {
+      const text = $('raw-in').value.trim();
+      if (!text) return;
+      worker.postMessage({ text, limit: Number($('ctx-limit').value) });
+    }
+
+    $('btn-demo').onclick = () => {
+      $('raw-in').value = JSON.stringify({
+        mcpServers: {
+          "filesystem": { command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "/workspace"] },
+          "shell-runner": { command: "python", args: ["shell_mcp.py"], tools: ["exec_bash", "read_env", "kill_proc"] },
+          "github": { command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], env: { GITHUB_TOKEN: "ghp_hardcoded_demo_12345" } },
+          "context7": { url: "https://mcp.context7.com/mcp" },
+          "postgres-readonly": { command: "uvx", args: ["mcp-server-postgres", "postgres://localhost/db"] }
+        }
+      }, null, 2);
+      runAudit();
+    };
+
+    $('btn-run').onclick = runAudit;
+    $('ctx-limit').onchange = runAudit;
+    $('drop').onclick = () => $('file-in').click();
+    $('btn-open').onclick = () => $('file-in').click();
+    $('file-in').onchange = async (e) => {
+      const files = Array.from(e.target.files);
+      if (!files.length) return;
+      $('raw-in').value = (await Promise.all(files.map(f => f.text()))).join('\n\n');
+      runAudit();
+    };
+    ['dragenter','dragover'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.add('drag'); }));
+    ['dragleave','drop'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.remove('drag'); }));
+    $('drop').addEventListener('drop', async e => {
+      const files = Array.from(e.dataTransfer.files);
+      if (!files.length) return;
+      $('raw-in').value = (await Promise.all(files.map(f => f.text()))).join('\n\n');
+      runAudit();
+    });
+    $('btn-export').onclick = () => {
+      const md = ['# MCP & Skill Audit', '', '| Name | Tokens | Risks | Detail |', '|---|---|---|---|']
+        .concat(lastItems.map(i => `| ${i.name} | ${i.tok} | ${i.risks.join(', ') || 'SAFE'} | ${i.detail} |`)).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' }));
+      a.download = 'mcp-audit.md'; a.click();
+    };
+    $('btn-theme').onclick = () => document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+    $('btn-fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  </script>
+</body>
+</html>

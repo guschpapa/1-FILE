@@ -1,0 +1,3983 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#06080c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="NetRadar HUD">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link id="pwaManifestLink" rel="manifest" href="">
+  <link id="pwaIconLink" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%2306080c'/%3E%3Ccircle cx='96' cy='96' r='68' fill='none' stroke='%2306b6d4' stroke-width='6' opacity='0.35'/%3E%3Ccircle cx='96' cy='96' r='44' fill='none' stroke='%2306b6d4' stroke-width='5' opacity='0.6'/%3E%3Cpath d='M96 96 L152 54 A68 68 0 0 1 164 96 Z' fill='%2306b6d4' opacity='0.35'/%3E%3Cline x1='96' y1='96' x2='152' y2='54' stroke='%2310b981' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='96' cy='96' r='9' fill='%2306b6d4'/%3E%3C/svg%3E">
+  <link id="pwaAppleIconLink" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%2306080c'/%3E%3Ccircle cx='96' cy='96' r='68' fill='none' stroke='%2306b6d4' stroke-width='6' opacity='0.35'/%3E%3Ccircle cx='96' cy='96' r='44' fill='none' stroke='%2306b6d4' stroke-width='5' opacity='0.6'/%3E%3Cpath d='M96 96 L152 54 A68 68 0 0 1 164 96 Z' fill='%2306b6d4' opacity='0.35'/%3E%3Cline x1='96' y1='96' x2='152' y2='54' stroke='%2310b981' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='96' cy='96' r='9' fill='%2306b6d4'/%3E%3C/svg%3E">
+  <title>Network Telemetry Radar // Mobile HUD v4.0 PRO</title>
+  <style>
+    :root {
+      --bg-base: #06080c;
+      --bg-surface: #0c1017;
+      --bg-surface-elevated: #131923;
+      --border-dim: #1e2638;
+      --border-bright: #334155;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-dim: #475569;
+      --accent-green: #10b981;
+      --accent-lime: #84cc16;
+      --accent-yellow: #f59e0b;
+      --accent-orange: #f97316;
+      --accent-red: #ef4444;
+      --accent-cyan: #06b6d4;
+      --accent-purple: #a855f7;
+      --accent-cyan-glow: rgba(6, 182, 212, 0.25);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, select {
+      user-select: text;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      padding-bottom: env(safe-area-inset-bottom, 24px);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.05) 0%, transparent 60%),
+        linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 100% 100%, 24px 24px, 24px 24px;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.12),
+        rgba(0, 0, 0, 0.12) 1px,
+        transparent 1px,
+        transparent 2px
+      );
+      pointer-events: none;
+      z-index: 999;
+      opacity: 0.5;
+    }
+
+    body.hud-immersive main {
+      max-width: 100%;
+      padding: 10px 14px;
+    }
+
+    body.hud-immersive #oscilloscopeCanvas {
+      height: 230px;
+    }
+
+    body.privacy-mode .privacy-sensitive {
+      filter: blur(5px);
+      transition: filter 0.15s ease;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(6, 8, 12, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-dim);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .radar-icon-wrap {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+      border: 1.5px solid var(--accent-cyan);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 10px var(--accent-cyan-glow);
+    }
+
+    .radar-sweep {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border-right: 2px solid var(--accent-cyan);
+      animation: radarRotate 2s linear infinite;
+    }
+
+    .radar-center-dot {
+      width: 4px;
+      height: 4px;
+      background: var(--accent-cyan);
+      border-radius: 50%;
+      box-shadow: 0 0 6px var(--accent-cyan);
+    }
+
+    @keyframes radarRotate {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .brand-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.3px;
+      text-transform: uppercase;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      white-space: nowrap;
+    }
+
+    .brand-subtitle {
+      font-size: 9px;
+      font-family: var(--font-mono);
+      color: var(--accent-cyan);
+      letter-spacing: 0.9px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .icon-btn {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-bright);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 4px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn.active {
+      color: var(--accent-cyan);
+      border-color: var(--accent-cyan);
+      background: rgba(6, 182, 212, 0.12);
+    }
+
+    .icon-btn.wake-active {
+      color: var(--accent-yellow);
+      border-color: var(--accent-yellow);
+      background: rgba(245, 158, 11, 0.14);
+    }
+
+    .icon-btn.priv-active {
+      color: var(--accent-purple);
+      border-color: var(--accent-purple);
+      background: rgba(168, 85, 247, 0.14);
+    }
+
+    .icon-btn.install-btn {
+      display: none;
+      color: var(--accent-green);
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    .status-pill {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--border-bright);
+      background: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+      transition: background-color 0.2s, box-shadow 0.2s;
+    }
+
+    .status-dot.paused { background: var(--text-dim); box-shadow: none; }
+    .status-dot.warning { background: var(--accent-yellow); box-shadow: 0 0 8px var(--accent-yellow); }
+    .status-dot.danger {
+      background: var(--accent-red);
+      box-shadow: 0 0 8px var(--accent-red);
+      animation: pulseAlert 0.6s infinite alternate;
+    }
+
+    @keyframes pulseAlert {
+      from { opacity: 0.4; }
+      to { opacity: 1; }
+    }
+
+    main {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 720px;
+      margin: 0 auto;
+      width: 100%;
+      transition: max-width 0.2s ease;
+    }
+
+    /* Network Link Strip */
+    .net-info-bar {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-dim);
+      border-radius: 6px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 10px;
+    }
+
+    .net-info-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .net-badge {
+      padding: 2px 6px;
+      border-radius: 3px;
+      border: 1px solid var(--border-bright);
+      background: var(--bg-surface-elevated);
+      color: var(--accent-cyan);
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .net-badge.offline { color: var(--accent-red); border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.12); }
+    .net-badge.saver { color: var(--accent-yellow); border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.12); }
+    .net-badge.precision { color: var(--accent-purple); border-color: rgba(168, 85, 247, 0.45); background: rgba(168, 85, 247, 0.1); }
+    .net-badge.boost { color: var(--accent-orange); border-color: rgba(249, 115, 22, 0.5); background: rgba(249, 115, 22, 0.14); display: none; }
+
+    .net-meta-item { color: var(--text-secondary); }
+    .net-meta-item b { color: var(--text-primary); }
+
+    /* Telemetry Grid */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .hud-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-dim);
+      border-radius: 6px;
+      padding: 9px 11px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .hud-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; width: 3px; height: 100%;
+      background: var(--border-bright);
+    }
+
+    .hud-card.card-rtt::before { background: var(--accent-green); }
+    .hud-card.card-jitter::before { background: var(--accent-cyan); }
+    .hud-card.card-loss::before { background: var(--accent-red); }
+    .hud-card.card-stats::before { background: var(--accent-purple); }
+
+    .card-label {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .card-value-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      margin: 5px 0 2px 0;
+    }
+
+    .card-val {
+      font-family: var(--font-mono);
+      font-size: 25px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      line-height: 1;
+      color: #fff;
+    }
+
+    .card-unit { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
+
+    .card-subtext {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* QoE Panel (Orb Ring + MOS + AIM + Time-in-State) */
+    .qoe-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-dim);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .qoe-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .orb-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .orb-ring {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 2px solid var(--border-dim);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .orb-spinner {
+      position: absolute;
+      inset: -2px;
+      border-radius: 50%;
+      border: 2.5px solid transparent;
+      border-top-color: var(--accent-green);
+      border-right-color: var(--accent-green);
+      animation: radarRotate 1.4s linear infinite;
+    }
+
+    .orb-score-num {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--accent-green);
+    }
+
+    .qoe-mos-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-family: var(--font-mono);
+    }
+
+    .qoe-mos-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .qoe-mos-sub {
+      font-size: 9px;
+      color: var(--text-secondary);
+    }
+
+    .aim-badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .aim-chip {
+      background: #080a0f;
+      border: 1px solid var(--border-dim);
+      border-radius: 4px;
+      padding: 4px 7px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 62px;
+    }
+
+    .aim-chip-label { color: var(--text-dim); font-size: 8px; }
+    .aim-chip-grade { font-weight: 700; font-size: 10px; color: var(--accent-green); margin-top: 1px; }
+
+    .tis-bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .tis-bar {
+      height: 6px;
+      border-radius: 3px;
+      background: #080a0f;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .tis-seg-opt { background: var(--accent-green); transition: width 0.3s; }
+    .tis-seg-warn { background: var(--accent-yellow); transition: width 0.3s; }
+    .tis-seg-deg { background: var(--accent-red); transition: width 0.3s; }
+
+    .tis-labels {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      color: var(--text-dim);
+    }
+
+    /* Panels */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-dim);
+      border-radius: 8px;
+      padding: 11px 12px;
+      position: relative;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .panel-title-badge { width: 4px; height: 4px; background: var(--accent-cyan); }
+
+    .panel-legend {
+      display: flex;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .legend-item { display: flex; align-items: center; gap: 3px; }
+    .legend-dot { width: 6px; height: 6px; border-radius: 2px; }
+
+    .chart-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mini-pills {
+      display: flex;
+      gap: 3px;
+    }
+
+    .btn-mini {
+      background: #080a0f;
+      border: 1px solid var(--border-bright);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 600;
+      padding: 3px 7px;
+      border-radius: 3px;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: all 0.15s;
+    }
+
+    .btn-mini:hover, .btn-mini.active {
+      color: var(--accent-cyan);
+      border-color: var(--accent-cyan);
+      background: rgba(6, 182, 212, 0.12);
+    }
+
+    .btn-mini.mark-btn {
+      color: var(--accent-red);
+      border-color: rgba(239, 68, 68, 0.5);
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    .focus-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(168, 85, 247, 0.14);
+      border: 1px solid rgba(168, 85, 247, 0.5);
+      border-radius: 4px;
+      padding: 4px 8px;
+      margin-bottom: 6px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: #e9d5ff;
+    }
+
+    .focus-banner.active { display: flex; }
+
+    .bookmark-bar {
+      display: none;
+      gap: 6px;
+      margin-bottom: 6px;
+      align-items: center;
+    }
+
+    .bookmark-bar.open { display: flex; }
+
+    .canvas-container {
+      position: relative;
+      width: 100%;
+      background: #07090e;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 4px;
+      overflow: hidden;
+      touch-action: pan-y;
+    }
+
+    canvas { display: block; width: 100%; }
+    #oscilloscopeCanvas { height: 185px; cursor: crosshair; }
+    #histogramCanvas { height: 105px; }
+    #gpsCanvas { height: 120px; }
+
+    .canvas-tooltip {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      background: rgba(12, 16, 23, 0.94);
+      border: 1px solid var(--border-bright);
+      padding: 3px 6px;
+      border-radius: 3px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--accent-cyan);
+      pointer-events: none;
+      display: none;
+      z-index: 5;
+    }
+
+    /* Multi-Target Sorter Table */
+    .multi-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      margin-top: 6px;
+    }
+
+    .multi-table th, .multi-table td {
+      padding: 4px 6px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .multi-table th { color: var(--text-dim); font-weight: 600; text-transform: uppercase; font-size: 8.5px; }
+
+    .target-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
+    /* Top Incidents */
+    .incidents-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .incident-card {
+      background: #080a0f;
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      border-left: 3px solid var(--accent-purple);
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .incident-card:hover {
+      border-color: var(--accent-purple);
+      background: rgba(168, 85, 247, 0.08);
+    }
+
+    /* Bufferbloat / RPM Box */
+    .bloat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .bloat-stat {
+      background: #080a0f;
+      border: 1px solid var(--border-dim);
+      border-radius: 4px;
+      padding: 6px 8px;
+      text-align: center;
+      font-family: var(--font-mono);
+    }
+
+    .bloat-stat-label { font-size: 8.5px; color: var(--text-dim); text-transform: uppercase; }
+    .bloat-stat-val { font-size: 16px; font-weight: 800; color: #fff; margin-top: 2px; }
+    .bloat-stat-sub { font-size: 8.5px; color: var(--text-secondary); }
+
+    /* Controls */
+    .controls-grid { display: flex; flex-direction: column; gap: 9px; }
+    .control-row { display: flex; flex-direction: column; gap: 5px; }
+    .control-row-horizontal { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+    .control-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .segmented-control {
+      display: flex;
+      background: #080a0f;
+      border: 1px solid var(--border-dim);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .segmented-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 7px 4px;
+      border-radius: 4px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .segmented-btn.active {
+      background: var(--bg-surface-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-bright);
+    }
+
+    .segmented-btn.active-aggressive { background: rgba(239, 68, 68, 0.15); color: var(--accent-red); border-color: rgba(239, 68, 68, 0.4); }
+    .segmented-btn.active-normal { background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan); border-color: rgba(6, 182, 212, 0.4); }
+    .segmented-btn.active-saver { background: rgba(16, 185, 129, 0.15); color: var(--accent-green); border-color: rgba(16, 185, 129, 0.4); }
+
+    .hud-select, .hud-input {
+      width: 100%;
+      background: #080a0f;
+      border: 1px solid var(--border-dim);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 7px 9px;
+      border-radius: 4px;
+      outline: none;
+    }
+
+    .hud-select:focus, .hud-input:focus { border-color: var(--accent-cyan); }
+
+    .action-button-row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 7px; margin-top: 2px; }
+    .action-button-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+
+    .btn-tactical {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-bright);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      padding: 9px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+
+    .btn-tactical:active { transform: scale(0.98); }
+    .btn-tactical:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+    .btn-tactical.btn-primary { background: rgba(6, 182, 212, 0.15); border-color: var(--accent-cyan); color: var(--accent-cyan); }
+    .btn-tactical.btn-primary.running { background: rgba(245, 158, 11, 0.15); border-color: var(--accent-yellow); color: var(--accent-yellow); }
+    .btn-tactical.btn-glitch { border-color: rgba(239, 68, 68, 0.4); color: var(--accent-red); background: rgba(239, 68, 68, 0.08); }
+    .btn-tactical.btn-export { border-color: rgba(16, 185, 129, 0.45); color: var(--accent-green); background: rgba(16, 185, 129, 0.08); }
+    .btn-tactical.btn-purple { border-color: rgba(168, 85, 247, 0.5); color: var(--accent-purple); background: rgba(168, 85, 247, 0.1); }
+    .btn-tactical.btn-secondary { border-color: var(--border-bright); color: var(--text-secondary); }
+
+    .range-wrap { display: flex; align-items: center; gap: 8px; width: 100%; }
+    .range-input { flex: 1; accent-color: var(--accent-cyan); height: 4px; background: #080a0f; border-radius: 2px; cursor: pointer; }
+    .range-val { font-family: var(--font-mono); font-size: 10.5px; color: var(--accent-cyan); min-width: 46px; text-align: right; }
+
+    .sub-panel {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px dashed var(--border-dim);
+      border-radius: 4px;
+      padding: 8px 10px;
+      margin-top: 3px;
+    }
+
+    #simSettingsPanel, #wsSettingsPanel, #webrtcSettingsPanel { display: none; }
+
+    .accordion-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      cursor: pointer;
+      padding: 6px 8px;
+      background: #080a0f;
+      border: 1px solid var(--border-dim);
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+    }
+
+    .accordion-header:hover { border-color: var(--border-bright); color: var(--text-primary); }
+
+    .accordion-body { display: none; flex-direction: column; gap: 7px; }
+    .accordion-body.open { display: flex; }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-secondary);
+      gap: 8px;
+    }
+
+    .check-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .check-row input[type="checkbox"] { accent-color: var(--accent-cyan); width: 14px; height: 14px; cursor: pointer; }
+
+    .sim-presets { display: flex; gap: 4px; margin-bottom: 7px; flex-wrap: wrap; }
+    .sim-preset-btn {
+      flex: 1; min-width: 60px; background: #080a0f; border: 1px solid var(--border-dim);
+      color: var(--text-secondary); font-family: var(--font-mono); font-size: 9px; font-weight: 600;
+      padding: 5px 4px; border-radius: 3px; cursor: pointer; text-align: center;
+    }
+    .sim-preset-btn.active { border-color: var(--accent-cyan); color: var(--accent-cyan); background: rgba(6, 182, 212, 0.1); }
+
+    .log-feed {
+      height: 100px;
+      overflow-y: auto;
+      background: #07090e;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      line-height: 1.4;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 3px;
+    }
+
+    .log-feed::-webkit-scrollbar { width: 4px; }
+    .log-feed::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+    .log-entry { display: flex; gap: 6px; color: var(--text-secondary); }
+    .log-time { color: var(--text-dim); flex-shrink: 0; }
+    .log-msg.drop { color: var(--accent-red); font-weight: 700; }
+    .log-msg.jitter { color: var(--accent-yellow); }
+    .log-msg.info { color: var(--accent-cyan); }
+    .log-msg.success { color: var(--accent-green); }
+    .log-msg.purple { color: var(--accent-purple); }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--text-dim);
+      margin-top: 2px;
+      gap: 8px;
+    }
+
+    @media (max-width: 400px) {
+      .card-val { font-size: 21px; }
+      .brand-title { font-size: 11px; }
+      .action-button-row { grid-template-columns: 1fr; }
+      .bloat-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="radar-icon-wrap">
+        <div class="radar-sweep"></div>
+        <div class="radar-center-dot"></div>
+      </div>
+      <div class="brand-title">
+        Net Telemetry Radar
+        <span class="brand-subtitle">v4.0 PRO // MOBILE HUD</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn install-btn" id="btnInstallPwa" type="button" title="Install as PWA">⬇ PWA</button>
+      <button class="icon-btn" id="btnWakeLock" type="button" title="Screen Wake Lock (Keep Screen On)">☀ WAKE</button>
+      <button class="icon-btn" id="btnPrivacy" type="button" title="Privacy Mode (Blur URLs &amp; GPS)">👁 PRIV</button>
+      <button class="icon-btn" id="btnFullscreen" type="button" title="Toggle Fullscreen / Immersive HUD">⛶ FS</button>
+      <div class="status-pill" id="hudStatusBadge">
+        <div class="status-dot" id="hudStatusDot"></div>
+        <span id="hudStatusText">OPTIMAL</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Network Link & Probe Precision Strip -->
+    <section class="net-info-bar" id="networkInfoBar">
+      <div class="net-info-group">
+        <span class="net-badge" id="netTypeBadge">NET: CHECKING</span>
+        <span class="net-meta-item" id="netDownlinkLabel">↓ --</span>
+        <span class="net-meta-item" id="netRttEstLabel">EST: --</span>
+        <span class="net-badge saver" id="netSaveDataBadge" style="display: none;">DATA SAVER</span>
+        <span class="net-badge boost" id="boostBadge">⚡ BOOST</span>
+      </div>
+      <div class="net-info-group">
+        <span class="net-meta-item" id="issueProbLabel">P(ERR): <b>0%</b></span>
+        <span class="net-badge precision" id="probeMethodBadge">SIM</span>
+      </div>
+    </section>
+
+    <!-- Key Telemetry Gauges -->
+    <section class="telemetry-grid">
+      <div class="hud-card card-rtt">
+        <div class="card-label">
+          <span>Latency (RTT)</span>
+          <span id="rttTrendIcon">●</span>
+        </div>
+        <div class="card-value-wrap">
+          <span class="card-val" id="valCurrentRtt">--</span>
+          <span class="card-unit">ms</span>
+        </div>
+        <div class="card-subtext">
+          <span>MIN: <b id="valMinRtt">--</b></span>
+          <span>MAX: <b id="valMaxRtt">--</b></span>
+        </div>
+      </div>
+
+      <div class="hud-card card-jitter">
+        <div class="card-label">
+          <span>Rolling Jitter</span>
+          <span id="jitterFormulaTag">RFC 3550</span>
+        </div>
+        <div class="card-value-wrap">
+          <span class="card-val" id="valJitter">--</span>
+          <span class="card-unit">ms</span>
+        </div>
+        <div class="card-subtext">
+          <span>PEAK: <b id="valMaxJitter">--</b></span>
+          <span>Δ: <b id="valLastDelta">--</b></span>
+        </div>
+      </div>
+
+      <div class="hud-card card-loss">
+        <div class="card-label">
+          <span>Packet Loss</span>
+          <span id="lossHealthBadge">CLEAN</span>
+        </div>
+        <div class="card-value-wrap">
+          <span class="card-val" id="valLossPercent">0.0</span>
+          <span class="card-unit">%</span>
+        </div>
+        <div class="card-subtext">
+          <span>LOST: <b id="valLostCount">0</b></span>
+          <span>TOTAL: <b id="valTotalSent">0</b></span>
+        </div>
+      </div>
+
+      <div class="hud-card card-stats">
+        <div class="card-label">
+          <span>Mean / P95</span>
+          <span id="rateActualLabel">-- pps</span>
+        </div>
+        <div class="card-value-wrap">
+          <span class="card-val" id="valMeanRtt">--</span>
+          <span class="card-unit">ms</span>
+        </div>
+        <div class="card-subtext">
+          <span>P95: <b id="valP95Rtt">--</b></span>
+          <span>SAMPLES: <b id="valSampleCount">0</b></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live QoE Panel: Orb Ring + E-Model MOS + Cloudflare AIM + Time-in-State -->
+    <section class="qoe-panel" id="qoePanel">
+      <div class="qoe-top-row">
+        <div class="orb-wrap">
+          <div class="orb-ring" id="orbRing">
+            <div class="orb-spinner" id="orbSpinner"></div>
+            <span class="orb-score-num" id="valOrbScore">--</span>
+          </div>
+          <div class="qoe-mos-block">
+            <span class="qoe-mos-val">MOS <span id="valMosScore">--</span> <span style="font-size:9px;color:var(--text-dim);">/ 4.5</span></span>
+            <span class="qoe-mos-sub">RPM: <b id="valLiveRpm">--</b> | DRIFT: <b id="valDriftPct">0%</b></span>
+          </div>
+        </div>
+        <div class="aim-badges">
+          <div class="aim-chip">
+            <span class="aim-chip-label">GAMING</span>
+            <span class="aim-chip-grade" id="aimGaming">--</span>
+          </div>
+          <div class="aim-chip">
+            <span class="aim-chip-label">VIDEO/RTC</span>
+            <span class="aim-chip-grade" id="aimRtc">--</span>
+          </div>
+          <div class="aim-chip">
+            <span class="aim-chip-label">STREAM</span>
+            <span class="aim-chip-grade" id="aimStream">--</span>
+          </div>
+        </div>
+      </div>
+      <div class="tis-bar-wrap">
+        <div class="tis-bar">
+          <div class="tis-seg-opt" id="tisOptSeg" style="width: 100%;"></div>
+          <div class="tis-seg-warn" id="tisWarnSeg" style="width: 0%;"></div>
+          <div class="tis-seg-deg" id="tisDegSeg" style="width: 0%;"></div>
+        </div>
+        <div class="tis-labels">
+          <span>OPTIMAL: <b id="tisOptPct">100%</b></span>
+          <span>UNSTABLE: <b id="tisWarnPct">0%</b></span>
+          <span>DEGRADED: <b id="tisDegPct">0%</b></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Latency Timeline Oscilloscope (Line / Smoke / Multi + Focus Zoom + Bookmarks) -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <div class="panel-title-badge"></div>
+          <span>Latency Timeline Oscilloscope</span>
+        </div>
+        <div class="panel-legend">
+          <div class="legend-item"><div class="legend-dot" style="background: var(--accent-green)"></div><span id="legendGoodLabel">&lt;50ms</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background: var(--accent-yellow)"></div><span id="legendWarnLabel">50-150ms</span></div>
+          <div class="legend-item"><div class="legend-dot" style="background: var(--accent-red)"></div><span id="legendBadLabel">&gt;150ms/Drop</span></div>
+        </div>
+      </div>
+
+      <div class="chart-toolbar">
+        <div class="mini-pills">
+          <button class="btn-mini active" id="btnChartLine" type="button">LINE</button>
+          <button class="btn-mini" id="btnChartSmoke" type="button">SMOKE</button>
+          <button class="btn-mini" id="btnChartMulti" type="button">MULTI</button>
+        </div>
+        <div class="mini-pills">
+          <button class="btn-mini mark-btn" id="btnOpenBookmark" type="button">🚩 + MARK</button>
+        </div>
+      </div>
+
+      <!-- Inline Bookmark Input -->
+      <div class="bookmark-bar" id="bookmarkBar">
+        <input type="text" class="hud-input" id="bookmarkNoteInput" placeholder="Note (e.g. Elevator, 5G→4G, Lag spike)..." style="padding:5px 8px;font-size:10px;">
+        <button class="btn-mini mark-btn" id="btnSaveBookmark" type="button" style="padding:5px 9px;">DROP</button>
+      </div>
+
+      <!-- Focus Period Banner -->
+      <div class="focus-banner" id="focusBanner">
+        <span id="focusBannerText">FOCUS: --</span>
+        <button class="btn-mini active" id="btnSnapLive" type="button">SNAP TO LIVE</button>
+      </div>
+
+      <div class="canvas-container">
+        <canvas id="oscilloscopeCanvas"></canvas>
+        <div class="canvas-tooltip" id="canvasTooltip"></div>
+      </div>
+
+      <!-- Multi-Target Sorter Table (visible in Multi mode) -->
+      <div id="multiTargetWrap" style="display: none;">
+        <table class="multi-table">
+          <thead>
+            <tr>
+              <th>Target</th>
+              <th>Cur</th>
+              <th>Med</th>
+              <th>Max</th>
+              <th>Loss</th>
+            </tr>
+          </thead>
+          <tbody id="multiTargetBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Top-3 Incidents & Latency Histogram -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <div class="panel-title-badge"></div>
+          <span>Latency Distribution Buckets</span>
+        </div>
+        <div class="panel-legend" id="histSummary">
+          <span>TOTAL: 0 PKTS</span>
+        </div>
+      </div>
+      <div class="canvas-container">
+        <canvas id="histogramCanvas"></canvas>
+      </div>
+    </section>
+
+    <!-- Auto-Surfaced Top-3 Incidents -->
+    <section class="panel" id="incidentsPanel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <div class="panel-title-badge" style="background: var(--accent-purple);"></div>
+          <span>Top-3 Degradation Incidents</span>
+        </div>
+        <span style="font-family: var(--font-mono); font-size: 9px; color: var(--text-dim);" id="incidentsCountLabel">0 DETECTED</span>
+      </div>
+      <div class="incidents-list" id="incidentsList">
+        <div style="font-family: var(--font-mono); font-size: 9.5px; color: var(--text-dim);">No degradation incidents detected yet.</div>
+      </div>
+    </section>
+
+    <!-- On-Demand Bufferbloat & IETF RPM Stress Test -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <div class="panel-title-badge" style="background: var(--accent-orange);"></div>
+          <span>Bufferbloat &amp; IETF RPM Test</span>
+        </div>
+        <button class="btn-mini active" id="btnRunBufferbloat" type="button">⚡ RUN TEST</button>
+      </div>
+      <div style="font-family: var(--font-mono); font-size: 9.5px; color: var(--text-secondary);" id="bloatStatusText">
+        On-demand loaded vs unloaded latency test (Waveform A+..F &amp; Apple/IETF RPM).
+      </div>
+      <div class="bloat-grid">
+        <div class="bloat-stat">
+          <div class="bloat-stat-label">Bufferbloat</div>
+          <div class="bloat-stat-val" id="valBloatGrade">--</div>
+          <div class="bloat-stat-sub" id="valBloatDelta">Δ -- ms</div>
+        </div>
+        <div class="bloat-stat">
+          <div class="bloat-stat-label">Idle / Loaded</div>
+          <div class="bloat-stat-val" id="valBloatRtt" style="font-size:13px;">-- / --</div>
+          <div class="bloat-stat-sub">ms avg</div>
+        </div>
+        <div class="bloat-stat">
+          <div class="bloat-stat-label">Loaded RPM</div>
+          <div class="bloat-stat-val" id="valBloatRpm">--</div>
+          <div class="bloat-stat-sub" id="valBloatRpmTier">IETF Tier</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Field Drive-Test GPS Panel -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <div class="panel-title-badge" style="background: var(--accent-green);"></div>
+          <span>Drive-Test GPS Signal Breadcrumb</span>
+        </div>
+        <div class="mini-pills">
+          <button class="btn-mini" id="btnToggleGps" type="button">📍 GPS OFF</button>
+        </div>
+      </div>
+      <div style="font-family: var(--font-mono); font-size: 9.5px; color: var(--text-secondary); margin-bottom: 6px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px;">
+        <span class="privacy-sensitive" id="gpsCoordsLabel">LAT/LON: --</span>
+        <span id="gpsMetaLabel">SPD: -- | ACC: --</span>
+      </div>
+      <div class="canvas-container" id="gpsCanvasWrap" style="display: none;">
+        <canvas id="gpsCanvas"></canvas>
+      </div>
+    </section>
+
+    <!-- Operational Controls -->
+    <section class="panel">
+      <div class="controls-grid">
+
+        <div class="control-row">
+          <div class="control-label">
+            <span>Ping Frequency</span>
+            <span id="rateLabel">Aggressive (50ms)</span>
+          </div>
+          <div class="segmented-control" id="rateSegmented">
+            <button class="segmented-btn active active-aggressive" id="btnRateAggressive" type="button">Aggressive (50ms)</button>
+            <button class="segmented-btn" id="btnRateNormal" type="button">Normal (200ms)</button>
+            <button class="segmented-btn" id="btnRateSaver" type="button">Saver (1000ms)</button>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div class="control-label">
+            <span>Audio Telemetry (Earbud Mode)</span>
+            <span id="audioModeLabel">All Audio</span>
+          </div>
+          <div class="segmented-control" id="audioSegmented">
+            <button class="segmented-btn active" id="btnAudioAll" type="button">All Pings</button>
+            <button class="segmented-btn" id="btnAudioSpikes" type="button">Drops &amp; Spikes</button>
+            <button class="segmented-btn" id="btnAudioMute" type="button">Muted</button>
+          </div>
+        </div>
+
+        <div class="control-row-horizontal">
+          <span class="control-label">Sound Volume</span>
+          <div class="range-wrap" style="max-width: 180px;">
+            <input type="range" min="0" max="100" value="70" class="range-input" id="volumeSlider">
+            <span class="range-val" id="volumeVal">70%</span>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div class="control-label">
+            <span>Target Endpoint</span>
+            <span id="targetModeLabel">Synthetic Simulation</span>
+          </div>
+          <select class="hud-select" id="endpointSelect">
+            <option value="cloudflare">Cloudflare Trace (1.1.1.1 / HTTP/2 Timing)</option>
+            <option value="google">Google 204 (Global Anycast)</option>
+            <option value="yandex">Yandex 204 (RU Anycast)</option>
+            <option value="websocket">WebSocket Echo (Persistent WSS RTT)</option>
+            <option value="webrtc">WebRTC DataChannel (UDP/SCTP Unreliable)</option>
+            <option value="simulation" selected>Synthetic Simulation (Offline / Harsh Mobile)</option>
+            <option value="custom">Custom HTTP Endpoint URL</option>
+          </select>
+          <input type="url" class="hud-input privacy-sensitive" id="customUrlInput" placeholder="https://example.com/health" style="display: none; margin-top: 4px;" autocomplete="off" spellcheck="false">
+        </div>
+
+        <!-- Precision RTT Engine Selector (for HTTP endpoints) -->
+        <div class="control-row" id="httpTimingRow" style="display: none;">
+          <div class="control-label">
+            <span>HTTP RTT Engine</span>
+            <span id="timingEngineLabel">Resource Timing API (H2/H3)</span>
+          </div>
+          <div class="segmented-control" id="timingSegmented">
+            <button class="segmented-btn active" id="btnTimingApi" type="button">HTTP/2 Timing API</button>
+            <button class="segmented-btn" id="btnTimingFetch" type="button">Classic Fetch</button>
+          </div>
+        </div>
+
+        <!-- WebSocket Settings -->
+        <div id="wsSettingsPanel" class="sub-panel">
+          <div class="control-label" style="margin-bottom: 6px; color: var(--accent-purple);">
+            <span>WebSocket Echo Endpoint</span>
+            <span id="wsStateLabel">DISCONNECTED</span>
+          </div>
+          <input type="url" class="hud-input privacy-sensitive" id="wsUrlInput" value="wss://ws.postman-echo.com/raw" placeholder="wss://your-echo-server.example/ws" autocomplete="off" spellcheck="false">
+        </div>
+
+        <!-- WebRTC DataChannel Settings -->
+        <div id="webrtcSettingsPanel" class="sub-panel">
+          <div class="control-label" style="margin-bottom: 4px; color: var(--accent-purple);">
+            <span>WebRTC RTCDataChannel (ordered:false, maxRetransmits:0)</span>
+            <span id="webrtcStateLabel">IDLE</span>
+          </div>
+          <div style="font-family: var(--font-mono); font-size: 9px; color: var(--text-secondary);">
+            Local dual-peer UDP/DTLS/SCTP datagram loopback for true unbuffered datagram RTT &amp; loss testing.
+          </div>
+        </div>
+
+        <!-- Simulation Parameters -->
+        <div id="simSettingsPanel" class="sub-panel">
+          <div class="control-label" style="margin-bottom: 6px; color: var(--accent-cyan);">
+            <span>Simulation Parameters</span>
+            <span>CELLULAR / SUBWAY</span>
+          </div>
+
+          <div class="sim-presets">
+            <button class="sim-preset-btn" data-preset="good" type="button">Good WiFi</button>
+            <button class="sim-preset-btn" data-preset="avg" type="button">Avg 4G</button>
+            <button class="sim-preset-btn active" data-preset="harsh" type="button">Harsh</button>
+            <button class="sim-preset-btn" data-preset="extreme" type="button">Extreme</button>
+          </div>
+
+          <div class="control-row-horizontal" style="margin-bottom: 4px;">
+            <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary);">Base Latency:</span>
+            <div class="range-wrap" style="max-width: 160px;">
+              <input type="range" min="8" max="180" value="38" class="range-input" id="simBaseRtt">
+              <span class="range-val" id="simBaseVal">38ms</span>
+            </div>
+          </div>
+          <div class="control-row-horizontal" style="margin-bottom: 4px;">
+            <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary);">Simulated Loss:</span>
+            <div class="range-wrap" style="max-width: 160px;">
+              <input type="range" min="0" max="40" value="4" class="range-input" id="simLossRate">
+              <span class="range-val" id="simLossVal">4%</span>
+            </div>
+          </div>
+          <div class="control-row-horizontal">
+            <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary);">Random Jitter:</span>
+            <div class="range-wrap" style="max-width: 160px;">
+              <input type="range" min="0" max="120" value="25" class="range-input" id="simJitterAmp">
+              <span class="range-val" id="simJitterVal">±25ms</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom Thresholds Accordion -->
+        <div class="control-row">
+          <button class="accordion-header" id="btnToggleThresholds" type="button">
+            <span>⚙ Custom Thresholds (Spike / Degraded)</span>
+            <span id="thresholdsToggleCaret">▸ EXPAND</span>
+          </button>
+          <div id="thresholdsPanel" class="sub-panel accordion-body">
+            <div class="control-label" style="margin-bottom: 2px; color: var(--accent-yellow);">
+              <span>Alert &amp; Status Boundaries</span>
+              <button class="btn-mini" id="btnResetThresholds" type="button">Defaults</button>
+            </div>
+            <div class="control-row-horizontal">
+              <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary);">Warn RTT (Yellow):</span>
+              <div class="range-wrap" style="max-width: 165px;">
+                <input type="range" min="15" max="250" step="5" value="50" class="range-input" id="threshWarnRtt">
+                <span class="range-val" id="threshWarnRttVal">50ms</span>
+              </div>
+            </div>
+            <div class="control-row-horizontal">
+              <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary);">Spike RTT (Red):</span>
+              <div class="range-wrap" style="max-width: 165px;">
+                <input type="range" min="50" max="500" step="5" value="150" class="range-input" id="threshSpikeRtt">
+                <span class="range-val" id="threshSpikeRttVal">150ms</span>
+              </div>
+            </div>
+            <div class="control-row-horizontal">
+              <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary);">Jitter Spike (Δ):</span>
+              <div class="range-wrap" style="max-width: 165px;">
+                <input type="range" min="10" max="200" step="5" value="45" class="range-input" id="threshJitterSpike">
+                <span class="range-val" id="threshJitterSpikeVal">45ms</span>
+              </div>
+            </div>
+            <div class="control-row-horizontal">
+              <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary);">Degraded Loss:</span>
+              <div class="range-wrap" style="max-width: 165px;">
+                <input type="range" min="1" max="30" step="1" value="5" class="range-input" id="threshDegradedLoss">
+                <span class="range-val" id="threshDegradedLossVal">5%</span>
+              </div>
+            </div>
+            <div class="control-row-horizontal">
+              <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary);">Unstable Jitter:</span>
+              <div class="range-wrap" style="max-width: 165px;">
+                <input type="range" min="10" max="150" step="5" value="35" class="range-input" id="threshDegradedJitter">
+                <span class="range-val" id="threshDegradedJitterVal">35ms</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Smart Alerting & Anti-Flap Accordion -->
+        <div class="control-row">
+          <button class="accordion-header" id="btnToggleAlerting" type="button">
+            <span>🛡 Smart Alerting (Hysteresis / Drift / Webhook)</span>
+            <span id="alertingToggleCaret">▸ EXPAND</span>
+          </button>
+          <div id="alertingPanel" class="sub-panel accordion-body">
+            <div class="check-row">
+              <label><input type="checkbox" id="chkAntiFlap" checked> Anti-Flap Hysteresis (80% / 20%)</label>
+              <span style="color: var(--accent-cyan);">EWMA</span>
+            </div>
+            <div class="check-row">
+              <label><input type="checkbox" id="chkBaselineDrift" checked> Baseline Drift Detector (&gt;150% Medratio)</label>
+            </div>
+            <div class="check-row">
+              <label><input type="checkbox" id="chkIntervalBoost" checked> Auto Interval Boost on Anomaly</label>
+            </div>
+            <div class="control-row" style="margin-top: 2px;">
+              <span style="font-family: var(--font-mono); font-size: 9.5px; color: var(--text-secondary);">Alert Webhook URL (optional JSON POST):</span>
+              <input type="url" class="hud-input privacy-sensitive" id="webhookUrlInput" placeholder="https://hooks.example.com/telemetry" autocomplete="off" spellcheck="false">
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Action Buttons -->
+        <div class="action-button-row">
+          <button class="btn-tactical btn-primary" id="btnToggleRun" type="button">
+            <span id="btnToggleIcon">■</span>
+            <span id="btnToggleText">PAUSE PROBE</span>
+          </button>
+          <button class="btn-tactical btn-glitch" id="btnTriggerGlitch" type="button" title="Inject spike / drop (simulation only)">
+            <span>⚡ GLITCH</span>
+          </button>
+          <button class="btn-tactical" id="btnResetStats" type="button">
+            <span>RESET</span>
+          </button>
+        </div>
+
+        <!-- Export Controls -->
+        <div class="action-button-row-2">
+          <button class="btn-tactical btn-export" id="btnExportCsv" type="button">
+            <span>⬇ EXPORT CSV</span>
+            <span id="exportCsvCount">(0)</span>
+          </button>
+          <button class="btn-tactical btn-export" id="btnExportJson" type="button">
+            <span>⬇ EXPORT JSON</span>
+            <span id="exportJsonCount">(0)</span>
+          </button>
+        </div>
+
+        <!-- Utility Buttons -->
+        <div class="action-button-row-2">
+          <button class="btn-tactical btn-secondary" id="btnCopyStats" type="button">
+            <span>📋 COPY STATS</span>
+          </button>
+          <button class="btn-tactical btn-secondary" id="btnClearLog" type="button">
+            <span>CLEAR LOG</span>
+          </button>
+        </div>
+
+        <div class="meta-row">
+          <span id="uptimeLabel">UP: 00:00</span>
+          <span id="pwaStatusLabel">PWA: READY</span>
+          <span id="visibilityLabel">FG</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Telemetry Event Stream -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <div class="panel-title-badge"></div>
+          <span>Anomaly &amp; Event Stream</span>
+        </div>
+      </div>
+      <div class="log-feed" id="logFeed"></div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 1. STATE & CONSTANTS
+      // ==========================================
+      const DEFAULT_THRESHOLDS = {
+        warnRttMs: 50,
+        spikeRttMs: 150,
+        jitterSpikeMs: 45,
+        degradedLossPct: 5,
+        degradedJitterMs: 35
+      };
+
+      const CONFIG = {
+        maxSamples: 120,
+        maxStoredSamples: 50000,
+        timeoutMs: 2500,
+        storageKey: 'netTelemetryRadar_v40'
+      };
+
+      const SIM_PRESETS = {
+        good:    { baseRtt: 18, lossRate: 0,  jitterAmp: 6  },
+        avg:     { baseRtt: 42, lossRate: 1,  jitterAmp: 18 },
+        harsh:   { baseRtt: 38, lossRate: 4,  jitterAmp: 25 },
+        extreme: { baseRtt: 85, lossRate: 12, jitterAmp: 55 }
+      };
+
+      const MULTI_TARGETS = [
+        { id: 'sim_edge',  name: 'Primary Edge', color: '#06b6d4', url: 'https://1.1.1.1/cdn-cgi/trace', simOffset: 0,  simLossMul: 1.0 },
+        { id: 'google',    name: 'Global Anycast', color: '#10b981', url: 'https://www.google.com/generate_204', simOffset: 12, simLossMul: 0.6 },
+        { id: 'yandex',    name: 'Regional RU', color: '#f59e0b', url: 'https://yandex.ru/generate_204', simOffset: 24, simLossMul: 1.4 }
+      ];
+
+      const state = {
+        running: true,
+        intervalMs: 50,
+        baseIntervalMs: 50,
+        audioMode: 'all',
+        volume: 0.7,
+        endpointMode: 'simulation',
+        customUrl: '',
+        wsUrl: 'wss://ws.postman-echo.com/raw',
+        webhookUrl: '',
+        useTimingApi: true,
+        autoPauseOnHidden: true,
+        chartMode: 'line', // 'line' | 'smoke' | 'multi'
+        privacyMode: false,
+
+        thresholds: { ...DEFAULT_THRESHOLDS },
+
+        alerting: {
+          antiFlap: true,
+          baselineDrift: true,
+          intervalBoost: true,
+          issueProb: 0,
+          latchedDegraded: false,
+          boostUntil: 0,
+          lastDriftAlertAt: 0
+        },
+
+        sim: {
+          baseRtt: 38,
+          lossRate: 4,
+          jitterAmp: 25,
+          forceGlitchCount: 0,
+          activePreset: 'harsh'
+        },
+
+        network: {
+          supported: false,
+          online: navigator.onLine !== false,
+          type: 'unknown',
+          effectiveType: 'unknown',
+          downlink: null,
+          rtt: null,
+          saveData: false
+        },
+
+        gps: {
+          enabled: false,
+          watchId: null,
+          lat: null,
+          lon: null,
+          speed: null,
+          accuracy: null,
+          track: []
+        },
+
+        wakeLock: {
+          enabled: false,
+          sentinel: null
+        },
+
+        bloat: {
+          running: false,
+          idleAvg: null,
+          loadedAvg: null,
+          delta: null,
+          grade: null,
+          rpm: null
+        },
+
+        focus: {
+          active: false,
+          startIdx: 0,
+          endIdx: 0,
+          dragging: false,
+          dragOriginIdx: 0
+        },
+
+        multiStats: {},
+
+        lastProbeMethod: 'SIM',
+        lastProtocol: 'sim',
+
+        totalSent: 0,
+        totalReceived: 0,
+        totalLost: 0,
+        currentRtt: null,
+        minRtt: Infinity,
+        maxRtt: 0,
+        meanRtt: 0,
+        sumRtt: 0,
+        rollingJitter: 0,
+        maxJitter: 0,
+        lastValidRtt: null,
+        lastDelta: 0,
+
+        tisCounts: { opt: 0, warn: 0, deg: 0 },
+        bookmarks: [],
+        incidents: [],
+        activeIncident: null,
+
+        samples: [],
+        allSamples: [],
+        buckets: [0, 0, 0, 0, 0, 0, 0],
+
+        probeInFlight: false,
+        lastProbeEnd: 0,
+        recentIntervals: [],
+        startTime: performance.now(),
+        dirtyCanvas: true,
+        lastP95: null,
+        lastValidCount: 0
+      };
+
+      function initMultiStats() {
+        state.multiStats = {};
+        for (const t of MULTI_TARGETS) {
+          state.multiStats[t.id] = { sent: 0, lost: 0, rtts: [], cur: null, max: 0, samples: [] };
+        }
+      }
+      initMultiStats();
+
+      let timerId = null;
+      let activeAbortController = null;
+      let rafId = null;
+      let deferredInstallPrompt = null;
+      let manifestBlobUrl = null;
+
+      // ==========================================
+      // 2. PWA MANIFEST INJECTION
+      // ==========================================
+      function initPwaManifest() {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#06080c"/><circle cx="96" cy="96" r="68" fill="none" stroke="#06b6d4" stroke-width="6" opacity="0.35"/><circle cx="96" cy="96" r="44" fill="none" stroke="#06b6d4" stroke-width="5" opacity="0.6"/><path d="M96 96 L152 54 A68 68 0 0 1 164 96 Z" fill="#06b6d4" opacity="0.35"/><line x1="96" y1="96" x2="152" y2="54" stroke="#10b981" stroke-width="6" stroke-linecap="round"/><circle cx="96" cy="96" r="9" fill="#06b6d4"/></svg>`;
+        const iconDataUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+
+        const manifest = {
+          name: 'Network Telemetry Radar // Mobile HUD v4.0 PRO',
+          short_name: 'NetRadar PRO',
+          description: 'Pro-grade mobile network latency, jitter, SmokePing bands, MOS/AIM QoE, Bufferbloat/RPM, WebRTC & GPS drive-test HUD',
+          start_url: '.',
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#06080c',
+          theme_color: '#06080c',
+          categories: ['utilities', 'developer'],
+          icons: [
+            { src: iconDataUri, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+            { src: iconDataUri, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+          ]
+        };
+
+        try {
+          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          manifestBlobUrl = URL.createObjectURL(blob);
+          const link = document.getElementById('pwaManifestLink');
+          if (link) link.setAttribute('href', manifestBlobUrl);
+        } catch (_) {}
+
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        if (isStandalone) el.pwaStatusLabel.textContent = 'PWA: STANDALONE';
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          el.btnInstallPwa.style.display = 'inline-flex';
+          el.pwaStatusLabel.textContent = 'PWA: INSTALLABLE';
+          logEvent('PWA install prompt ready', 'info');
+        });
+
+        window.addEventListener('appinstalled', () => {
+          deferredInstallPrompt = null;
+          el.btnInstallPwa.style.display = 'none';
+          el.pwaStatusLabel.textContent = 'PWA: INSTALLED';
+          logEvent('PWA installed to device', 'success');
+        });
+      }
+
+      // ==========================================
+      // 3. AUDIO ENGINE
+      // ==========================================
+      class TelemetryAudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.masterGain = null;
+          this.isUnlocked = false;
+        }
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) {
+              this.ctx = new AC();
+              this.masterGain = this.ctx.createGain();
+              this.masterGain.gain.setValueAtTime(state.volume, this.ctx.currentTime);
+              this.masterGain.connect(this.ctx.destination);
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          this.isUnlocked = true;
+        }
+        setVolume(vol) {
+          if (this.masterGain && this.ctx) {
+            this.masterGain.gain.setValueAtTime(Math.max(0, Math.min(1, vol)), this.ctx.currentTime);
+          }
+        }
+        playSuccessClick(rtt) {
+          if (state.audioMode === 'mute') return;
+          if (state.audioMode === 'spikes' && rtt < state.thresholds.spikeRttMs) return;
+          if (!this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const freq = Math.max(650, 1250 - Math.min(rtt, state.thresholds.spikeRttMs) * 4);
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            const peak = state.audioMode === 'spikes' ? 0.28 : 0.11;
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.exponentialRampToValueAtTime(peak, now + 0.002);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.014);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.016);
+          } catch (_) {}
+        }
+        playJitterSpike() {
+          if (state.audioMode === 'mute' || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(1400, now);
+            osc.frequency.exponentialRampToValueAtTime(900, now + 0.04);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.22, now + 0.005);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.05);
+          } catch (_) {}
+        }
+        playDropTone() {
+          if (state.audioMode === 'mute' || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const filter = this.ctx.createBiquadFilter();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(95, now);
+            osc.frequency.exponentialRampToValueAtTime(55, now + 0.15);
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(260, now);
+            filter.Q.setValueAtTime(4, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.42, now + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.17);
+          } catch (_) {}
+        }
+      }
+      const audio = new TelemetryAudioEngine();
+
+      // ==========================================
+      // 4. WEBSOCKET & WEBRTC PROBE ENGINES
+      // ==========================================
+      class WsPingClient {
+        constructor() {
+          this.ws = null;
+          this.url = '';
+          this.seq = 0;
+          this.pending = new Map();
+          this.connectingPromise = null;
+        }
+        setStateLabel(label, color) {
+          if (el.wsStateLabel) {
+            el.wsStateLabel.textContent = label;
+            if (color) el.wsStateLabel.style.color = color;
+          }
+        }
+        close() {
+          for (const [, p] of this.pending) {
+            clearTimeout(p.timeoutId);
+            p.resolve({ dropped: true, rtt: CONFIG.timeoutMs, method: 'WS', protocol: 'wss' });
+          }
+          this.pending.clear();
+          this.connectingPromise = null;
+          if (this.ws) { try { this.ws.close(); } catch (_) {} this.ws = null; }
+          this.setStateLabel('DISCONNECTED', 'var(--text-dim)');
+        }
+        ensureConnected(url, timeoutMs) {
+          if (this.ws && this.ws.readyState === WebSocket.OPEN && this.url === url) return Promise.resolve(true);
+          if (this.ws && this.url !== url) this.close();
+          if (this.connectingPromise) return this.connectingPromise;
+          this.url = url;
+          this.setStateLabel('CONNECTING...', 'var(--accent-yellow)');
+          this.connectingPromise = new Promise((resolve) => {
+            let settled = false;
+            const finish = (ok) => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(connTimer);
+              this.connectingPromise = null;
+              resolve(ok);
+            };
+            const connTimer = setTimeout(() => {
+              this.setStateLabel('TIMEOUT', 'var(--accent-red)');
+              if (this.ws) { try { this.ws.close(); } catch (_) {} this.ws = null; }
+              finish(false);
+            }, timeoutMs);
+            try {
+              const ws = new WebSocket(url);
+              this.ws = ws;
+              ws.onopen = () => {
+                this.setStateLabel('CONNECTED (WSS)', 'var(--accent-green)');
+                logEvent(`WebSocket connected`, 'success');
+                finish(true);
+              };
+              ws.onmessage = (evt) => {
+                const now = performance.now();
+                const msg = typeof evt.data === 'string' ? evt.data : '';
+                if (msg.startsWith('NTR:')) {
+                  const id = Number(msg.split(':')[1]);
+                  const entry = this.pending.get(id);
+                  if (entry) {
+                    clearTimeout(entry.timeoutId);
+                    this.pending.delete(id);
+                    const rtt = Math.max(0.1, Math.round((now - entry.tStart) * 10) / 10);
+                    entry.resolve({ dropped: false, rtt, method: 'WS-RTT', protocol: 'wss' });
+                  }
+                }
+              };
+              ws.onerror = () => { this.setStateLabel('ERROR', 'var(--accent-red)'); finish(false); };
+              ws.onclose = () => {
+                this.ws = null;
+                this.setStateLabel('CLOSED', 'var(--text-dim)');
+                for (const [, p] of this.pending) {
+                  clearTimeout(p.timeoutId);
+                  p.resolve({ dropped: true, rtt: CONFIG.timeoutMs, method: 'WS-ERR', protocol: 'wss' });
+                }
+                this.pending.clear();
+                finish(false);
+              };
+            } catch (_) {
+              this.setStateLabel('BLOCKED', 'var(--accent-red)');
+              finish(false);
+            }
+          });
+          return this.connectingPromise;
+        }
+        async ping(url, timeoutMs) {
+          const ok = await this.ensureConnected(url, timeoutMs);
+          if (!ok || !this.ws || this.ws.readyState !== WebSocket.OPEN) {
+            return { dropped: true, rtt: timeoutMs, method: 'WS-ERR', protocol: 'wss' };
+          }
+          const id = ++this.seq;
+          const tStart = performance.now();
+          return new Promise((resolve) => {
+            const timeoutId = setTimeout(() => {
+              this.pending.delete(id);
+              resolve({ dropped: true, rtt: timeoutMs, method: 'WS-TO', protocol: 'wss' });
+            }, timeoutMs);
+            this.pending.set(id, { tStart, timeoutId, resolve });
+            try { this.ws.send(`NTR:${id}:${Date.now()}`); } catch (_) {
+              clearTimeout(timeoutId);
+              this.pending.delete(id);
+              resolve({ dropped: true, rtt: timeoutMs, method: 'WS-ERR', protocol: 'wss' });
+            }
+          });
+        }
+      }
+      const wsClient = new WsPingClient();
+
+      // WebRTC Unreliable DataChannel Loopback (UDP/DTLS/SCTP, ordered:false, maxRetransmits:0)
+      class WebRtcUdpClient {
+        constructor() {
+          this.pc1 = null;
+          this.pc2 = null;
+          this.dc1 = null;
+          this.dc2 = null;
+          this.seq = 0;
+          this.pending = new Map();
+          this.readyPromise = null;
+        }
+        setLabel(txt, color) {
+          if (el.webrtcStateLabel) {
+            el.webrtcStateLabel.textContent = txt;
+            if (color) el.webrtcStateLabel.style.color = color;
+          }
+        }
+        close() {
+          for (const [, p] of this.pending) {
+            clearTimeout(p.timeoutId);
+            p.resolve({ dropped: true, rtt: CONFIG.timeoutMs, method: 'RTC-DC', protocol: 'udp/sctp' });
+          }
+          this.pending.clear();
+          this.readyPromise = null;
+          try { if (this.dc1) this.dc1.close(); } catch (_) {}
+          try { if (this.dc2) this.dc2.close(); } catch (_) {}
+          try { if (this.pc1) this.pc1.close(); } catch (_) {}
+          try { if (this.pc2) this.pc2.close(); } catch (_) {}
+          this.pc1 = this.pc2 = this.dc1 = this.dc2 = null;
+          this.setLabel('IDLE', 'var(--text-dim)');
+        }
+        async ensureOpen(timeoutMs) {
+          if (this.dc1 && this.dc1.readyState === 'open') return true;
+          if (typeof RTCPeerConnection === 'undefined') {
+            this.setLabel('UNSUPPORTED', 'var(--accent-red)');
+            return false;
+          }
+          if (this.readyPromise) return this.readyPromise;
+          this.setLabel('NEGOTIATING ICE...', 'var(--accent-yellow)');
+          this.readyPromise = new Promise(async (resolve) => {
+            const timer = setTimeout(() => { this.close(); resolve(false); }, timeoutMs);
+            try {
+              this.pc1 = new RTCPeerConnection();
+              this.pc2 = new RTCPeerConnection();
+              this.pc1.onicecandidate = (e) => { if (e.candidate && this.pc2) this.pc2.addIceCandidate(e.candidate).catch(() => {}); };
+              this.pc2.onicecandidate = (e) => { if (e.candidate && this.pc1) this.pc1.addIceCandidate(e.candidate).catch(() => {}); };
+
+              this.dc1 = this.pc1.createDataChannel('telemetry-udp', { ordered: false, maxRetransmits: 0 });
+              this.pc2.ondatachannel = (ev) => {
+                this.dc2 = ev.channel;
+                this.dc2.onmessage = (m) => {
+                  if (this.dc2 && this.dc2.readyState === 'open') {
+                    this.dc2.send(m.data);
+                  }
+                };
+              };
+              this.dc1.onopen = () => {
+                clearTimeout(timer);
+                this.setLabel('OPEN (UDP/SCTP)', 'var(--accent-green)');
+                logEvent('WebRTC DataChannel open (ordered:false, maxRetransmits:0)', 'success');
+                resolve(true);
+              };
+              this.dc1.onmessage = (evt) => {
+                const now = performance.now();
+                const msg = typeof evt.data === 'string' ? evt.data : '';
+                if (msg.startsWith('RTC:')) {
+                  const id = Number(msg.split(':')[1]);
+                  const p = this.pending.get(id);
+                  if (p) {
+                    clearTimeout(p.timeoutId);
+                    this.pending.delete(id);
+                    const rtt = Math.max(0.2, Math.round((now - p.tStart) * 10) / 10);
+                    p.resolve({ dropped: false, rtt, method: 'RTC-DC', protocol: 'udp/sctp' });
+                  }
+                }
+              };
+
+              const offer = await this.pc1.createOffer();
+              await this.pc1.setLocalDescription(offer);
+              await this.pc2.setRemoteDescription(offer);
+              const answer = await this.pc2.createAnswer();
+              await this.pc2.setLocalDescription(answer);
+              await this.pc1.setRemoteDescription(answer);
+            } catch (_) {
+              clearTimeout(timer);
+              this.setLabel('ICE FAILED', 'var(--accent-red)');
+              resolve(false);
+            }
+          });
+          return this.readyPromise;
+        }
+        async ping(timeoutMs) {
+          const ok = await this.ensureOpen(timeoutMs);
+          if (!ok || !this.dc1 || this.dc1.readyState !== 'open') {
+            return { dropped: true, rtt: timeoutMs, method: 'RTC-ERR', protocol: 'udp/sctp' };
+          }
+          const id = ++this.seq;
+          const tStart = performance.now();
+          return new Promise((resolve) => {
+            const timeoutId = setTimeout(() => {
+              this.pending.delete(id);
+              resolve({ dropped: true, rtt: timeoutMs, method: 'RTC-TO', protocol: 'udp/sctp' });
+            }, timeoutMs);
+            this.pending.set(id, { tStart, timeoutId, resolve });
+            try { this.dc1.send(`RTC:${id}:${Date.now()}`); } catch (_) {
+              clearTimeout(timeoutId);
+              this.pending.delete(id);
+              resolve({ dropped: true, rtt: timeoutMs, method: 'RTC-ERR', protocol: 'udp/sctp' });
+            }
+          });
+        }
+      }
+      const rtcClient = new WebRtcUdpClient();
+
+      // ==========================================
+      // 5. UI REFS
+      // ==========================================
+      const el = {
+        btnInstallPwa: document.getElementById('btnInstallPwa'),
+        btnWakeLock: document.getElementById('btnWakeLock'),
+        btnPrivacy: document.getElementById('btnPrivacy'),
+        btnFullscreen: document.getElementById('btnFullscreen'),
+        statusDot: document.getElementById('hudStatusDot'),
+        statusText: document.getElementById('hudStatusText'),
+
+        netTypeBadge: document.getElementById('netTypeBadge'),
+        netDownlinkLabel: document.getElementById('netDownlinkLabel'),
+        netRttEstLabel: document.getElementById('netRttEstLabel'),
+        netSaveDataBadge: document.getElementById('netSaveDataBadge'),
+        boostBadge: document.getElementById('boostBadge'),
+        issueProbLabel: document.getElementById('issueProbLabel'),
+        probeMethodBadge: document.getElementById('probeMethodBadge'),
+
+        valCurrentRtt: document.getElementById('valCurrentRtt'),
+        valMinRtt: document.getElementById('valMinRtt'),
+        valMaxRtt: document.getElementById('valMaxRtt'),
+        valJitter: document.getElementById('valJitter'),
+        valMaxJitter: document.getElementById('valMaxJitter'),
+        valLastDelta: document.getElementById('valLastDelta'),
+        valLossPercent: document.getElementById('valLossPercent'),
+        valLostCount: document.getElementById('valLostCount'),
+        valTotalSent: document.getElementById('valTotalSent'),
+        lossHealthBadge: document.getElementById('lossHealthBadge'),
+        valMeanRtt: document.getElementById('valMeanRtt'),
+        valP95Rtt: document.getElementById('valP95Rtt'),
+        valSampleCount: document.getElementById('valSampleCount'),
+        rateActualLabel: document.getElementById('rateActualLabel'),
+        rttTrendIcon: document.getElementById('rttTrendIcon'),
+
+        orbSpinner: document.getElementById('orbSpinner'),
+        valOrbScore: document.getElementById('valOrbScore'),
+        valMosScore: document.getElementById('valMosScore'),
+        valLiveRpm: document.getElementById('valLiveRpm'),
+        valDriftPct: document.getElementById('valDriftPct'),
+        aimGaming: document.getElementById('aimGaming'),
+        aimRtc: document.getElementById('aimRtc'),
+        aimStream: document.getElementById('aimStream'),
+        tisOptSeg: document.getElementById('tisOptSeg'),
+        tisWarnSeg: document.getElementById('tisWarnSeg'),
+        tisDegSeg: document.getElementById('tisDegSeg'),
+        tisOptPct: document.getElementById('tisOptPct'),
+        tisWarnPct: document.getElementById('tisWarnPct'),
+        tisDegPct: document.getElementById('tisDegPct'),
+
+        oscilloscopeCanvas: document.getElementById('oscilloscopeCanvas'),
+        histogramCanvas: document.getElementById('histogramCanvas'),
+        gpsCanvas: document.getElementById('gpsCanvas'),
+        gpsCanvasWrap: document.getElementById('gpsCanvasWrap'),
+        canvasTooltip: document.getElementById('canvasTooltip'),
+        histSummary: document.getElementById('histSummary'),
+        legendGoodLabel: document.getElementById('legendGoodLabel'),
+        legendWarnLabel: document.getElementById('legendWarnLabel'),
+        legendBadLabel: document.getElementById('legendBadLabel'),
+
+        btnChartLine: document.getElementById('btnChartLine'),
+        btnChartSmoke: document.getElementById('btnChartSmoke'),
+        btnChartMulti: document.getElementById('btnChartMulti'),
+        btnOpenBookmark: document.getElementById('btnOpenBookmark'),
+        bookmarkBar: document.getElementById('bookmarkBar'),
+        bookmarkNoteInput: document.getElementById('bookmarkNoteInput'),
+        btnSaveBookmark: document.getElementById('btnSaveBookmark'),
+        focusBanner: document.getElementById('focusBanner'),
+        focusBannerText: document.getElementById('focusBannerText'),
+        btnSnapLive: document.getElementById('btnSnapLive'),
+        multiTargetWrap: document.getElementById('multiTargetWrap'),
+        multiTargetBody: document.getElementById('multiTargetBody'),
+
+        incidentsList: document.getElementById('incidentsList'),
+        incidentsCountLabel: document.getElementById('incidentsCountLabel'),
+
+        btnRunBufferbloat: document.getElementById('btnRunBufferbloat'),
+        bloatStatusText: document.getElementById('bloatStatusText'),
+        valBloatGrade: document.getElementById('valBloatGrade'),
+        valBloatDelta: document.getElementById('valBloatDelta'),
+        valBloatRtt: document.getElementById('valBloatRtt'),
+        valBloatRpm: document.getElementById('valBloatRpm'),
+        valBloatRpmTier: document.getElementById('valBloatRpmTier'),
+
+        btnToggleGps: document.getElementById('btnToggleGps'),
+        gpsCoordsLabel: document.getElementById('gpsCoordsLabel'),
+        gpsMetaLabel: document.getElementById('gpsMetaLabel'),
+
+        btnRateAggressive: document.getElementById('btnRateAggressive'),
+        btnRateNormal: document.getElementById('btnRateNormal'),
+        btnRateSaver: document.getElementById('btnRateSaver'),
+        rateLabel: document.getElementById('rateLabel'),
+
+        btnAudioAll: document.getElementById('btnAudioAll'),
+        btnAudioSpikes: document.getElementById('btnAudioSpikes'),
+        btnAudioMute: document.getElementById('btnAudioMute'),
+        audioModeLabel: document.getElementById('audioModeLabel'),
+        volumeSlider: document.getElementById('volumeSlider'),
+        volumeVal: document.getElementById('volumeVal'),
+
+        endpointSelect: document.getElementById('endpointSelect'),
+        targetModeLabel: document.getElementById('targetModeLabel'),
+        customUrlInput: document.getElementById('customUrlInput'),
+        httpTimingRow: document.getElementById('httpTimingRow'),
+        timingEngineLabel: document.getElementById('timingEngineLabel'),
+        btnTimingApi: document.getElementById('btnTimingApi'),
+        btnTimingFetch: document.getElementById('btnTimingFetch'),
+        wsSettingsPanel: document.getElementById('wsSettingsPanel'),
+        wsUrlInput: document.getElementById('wsUrlInput'),
+        wsStateLabel: document.getElementById('wsStateLabel'),
+        webrtcSettingsPanel: document.getElementById('webrtcSettingsPanel'),
+        webrtcStateLabel: document.getElementById('webrtcStateLabel'),
+
+        simSettingsPanel: document.getElementById('simSettingsPanel'),
+        simBaseRtt: document.getElementById('simBaseRtt'),
+        simBaseVal: document.getElementById('simBaseVal'),
+        simLossRate: document.getElementById('simLossRate'),
+        simLossVal: document.getElementById('simLossVal'),
+        simJitterAmp: document.getElementById('simJitterAmp'),
+        simJitterVal: document.getElementById('simJitterVal'),
+
+        btnToggleThresholds: document.getElementById('btnToggleThresholds'),
+        thresholdsToggleCaret: document.getElementById('thresholdsToggleCaret'),
+        thresholdsPanel: document.getElementById('thresholdsPanel'),
+        btnResetThresholds: document.getElementById('btnResetThresholds'),
+        threshWarnRtt: document.getElementById('threshWarnRtt'),
+        threshWarnRttVal: document.getElementById('threshWarnRttVal'),
+        threshSpikeRtt: document.getElementById('threshSpikeRtt'),
+        threshSpikeRttVal: document.getElementById('threshSpikeRttVal'),
+        threshJitterSpike: document.getElementById('threshJitterSpike'),
+        threshJitterSpikeVal: document.getElementById('threshJitterSpikeVal'),
+        threshDegradedLoss: document.getElementById('threshDegradedLoss'),
+        threshDegradedLossVal: document.getElementById('threshDegradedLossVal'),
+        threshDegradedJitter: document.getElementById('threshDegradedJitter'),
+        threshDegradedJitterVal: document.getElementById('threshDegradedJitterVal'),
+
+        btnToggleAlerting: document.getElementById('btnToggleAlerting'),
+        alertingToggleCaret: document.getElementById('alertingToggleCaret'),
+        alertingPanel: document.getElementById('alertingPanel'),
+        chkAntiFlap: document.getElementById('chkAntiFlap'),
+        chkBaselineDrift: document.getElementById('chkBaselineDrift'),
+        chkIntervalBoost: document.getElementById('chkIntervalBoost'),
+        webhookUrlInput: document.getElementById('webhookUrlInput'),
+
+        btnToggleRun: document.getElementById('btnToggleRun'),
+        btnToggleIcon: document.getElementById('btnToggleIcon'),
+        btnToggleText: document.getElementById('btnToggleText'),
+        btnTriggerGlitch: document.getElementById('btnTriggerGlitch'),
+        btnResetStats: document.getElementById('btnResetStats'),
+        btnExportCsv: document.getElementById('btnExportCsv'),
+        btnExportJson: document.getElementById('btnExportJson'),
+        exportCsvCount: document.getElementById('exportCsvCount'),
+        exportJsonCount: document.getElementById('exportJsonCount'),
+        btnCopyStats: document.getElementById('btnCopyStats'),
+        btnClearLog: document.getElementById('btnClearLog'),
+        logFeed: document.getElementById('logFeed'),
+        uptimeLabel: document.getElementById('uptimeLabel'),
+        pwaStatusLabel: document.getElementById('pwaStatusLabel'),
+        visibilityLabel: document.getElementById('visibilityLabel')
+      };
+
+      // ==========================================
+      // 6. LOGGING, HAPTIC, STORAGE & WEBHOOK
+      // ==========================================
+      function logEvent(msg, type = 'info') {
+        const d = new Date();
+        const timeStr = d.toTimeString().split(' ')[0] + '.' + String(d.getMilliseconds()).padStart(3, '0');
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        entry.innerHTML = `<span class="log-time">[${timeStr}]</span> <span class="log-msg ${type}">${msg}</span>`;
+        el.logFeed.prepend(entry);
+        while (el.logFeed.children.length > 60) {
+          el.logFeed.removeChild(el.logFeed.lastChild);
+        }
+      }
+
+      let userHasInteracted = false;
+      function haptic(pattern = 30) {
+        const active = navigator.userActivation ? navigator.userActivation.hasBeenActive : userHasInteracted;
+        if (!active) return;
+        if (navigator.vibrate) {
+          try { navigator.vibrate(pattern); } catch (_) {}
+        }
+      }
+
+      function fireWebhook(eventType, details) {
+        const url = (state.webhookUrl || '').trim();
+        if (!url || !url.startsWith('https://')) return;
+        try {
+          fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              app: 'Network Telemetry Radar v4.0',
+              event: eventType,
+              timestamp: new Date().toISOString(),
+              endpoint: state.endpointMode,
+              ...details
+            })
+          }).catch(() => {});
+          logEvent(`Webhook dispatched (${eventType})`, 'purple');
+        } catch (_) {}
+      }
+
+      function saveSettings() {
+        try {
+          const data = {
+            intervalMs: state.baseIntervalMs,
+            audioMode: state.audioMode,
+            volume: state.volume,
+            endpointMode: state.endpointMode,
+            customUrl: state.customUrl,
+            wsUrl: state.wsUrl,
+            webhookUrl: state.webhookUrl,
+            useTimingApi: state.useTimingApi,
+            chartMode: state.chartMode,
+            thresholds: { ...state.thresholds },
+            alerting: {
+              antiFlap: state.alerting.antiFlap,
+              baselineDrift: state.alerting.baselineDrift,
+              intervalBoost: state.alerting.intervalBoost
+            },
+            sim: { ...state.sim, forceGlitchCount: 0 }
+          };
+          localStorage.setItem(CONFIG.storageKey, JSON.stringify(data));
+        } catch (_) {}
+      }
+
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(CONFIG.storageKey);
+          if (!raw) return;
+          const data = JSON.parse(raw);
+          if (data.intervalMs) { state.intervalMs = data.intervalMs; state.baseIntervalMs = data.intervalMs; }
+          if (data.audioMode) state.audioMode = data.audioMode;
+          if (typeof data.volume === 'number') state.volume = data.volume;
+          if (data.endpointMode) state.endpointMode = data.endpointMode;
+          if (typeof data.customUrl === 'string') state.customUrl = data.customUrl;
+          if (typeof data.wsUrl === 'string' && data.wsUrl) state.wsUrl = data.wsUrl;
+          if (typeof data.webhookUrl === 'string') state.webhookUrl = data.webhookUrl;
+          if (typeof data.useTimingApi === 'boolean') state.useTimingApi = data.useTimingApi;
+          if (data.chartMode) state.chartMode = data.chartMode;
+          if (data.thresholds) Object.assign(state.thresholds, data.thresholds);
+          if (data.alerting) {
+            state.alerting.antiFlap = Boolean(data.alerting.antiFlap);
+            state.alerting.baselineDrift = Boolean(data.alerting.baselineDrift);
+            state.alerting.intervalBoost = Boolean(data.alerting.intervalBoost);
+          }
+          if (data.sim) { Object.assign(state.sim, data.sim); state.sim.forceGlitchCount = 0; }
+        } catch (_) {}
+      }
+
+      // ==========================================
+      // 7. NETWORK INFO, WAKE LOCK & GPS DRIVE-TEST
+      // ==========================================
+      function readNetworkConnection(emitLog = false) {
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        const online = navigator.onLine !== false;
+        state.network.online = online;
+        if (conn) {
+          state.network.supported = true;
+          state.network.type = conn.type || 'unknown';
+          state.network.effectiveType = conn.effectiveType || 'unknown';
+          state.network.downlink = typeof conn.downlink === 'number' ? conn.downlink : null;
+          state.network.rtt = typeof conn.rtt === 'number' ? conn.rtt : null;
+          state.network.saveData = Boolean(conn.saveData);
+        } else {
+          state.network.supported = false;
+        }
+        renderNetworkStrip();
+        if (emitLog) {
+          if (!online) logEvent('NETWORK OFFLINE detected', 'drop');
+          else logEvent(`NET CHANGE: ${buildNetTypeLabel()}`, 'info');
+        }
+      }
+
+      function buildNetTypeLabel() {
+        if (!state.network.online) return 'OFFLINE';
+        if (!state.network.supported) return 'ONLINE (API N/A)';
+        const parts = [];
+        if (state.network.type && state.network.type !== 'unknown') parts.push(state.network.type.toUpperCase());
+        if (state.network.effectiveType && state.network.effectiveType !== 'unknown') parts.push(state.network.effectiveType.toUpperCase());
+        return parts.length ? parts.join(' · ') : 'ONLINE';
+      }
+
+      function renderNetworkStrip() {
+        el.netTypeBadge.textContent = `NET: ${buildNetTypeLabel()}`;
+        el.netTypeBadge.classList.toggle('offline', !state.network.online);
+        if (state.network.supported && state.network.online) {
+          el.netDownlinkLabel.innerHTML = state.network.downlink !== null ? `↓ <b>${state.network.downlink}</b> Mbps` : '↓ --';
+          el.netRttEstLabel.innerHTML = state.network.rtt !== null ? `EST: <b>${state.network.rtt}</b>ms` : 'EST: --';
+          el.netSaveDataBadge.style.display = state.network.saveData ? 'inline-block' : 'none';
+        } else {
+          el.netDownlinkLabel.textContent = state.network.online ? '↓ N/A' : '↓ 0 Mbps';
+          el.netRttEstLabel.textContent = 'EST: --';
+          el.netSaveDataBadge.style.display = 'none';
+        }
+      }
+
+      function initNetworkMonitor() {
+        readNetworkConnection(false);
+        const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        if (conn && conn.addEventListener) conn.addEventListener('change', () => readNetworkConnection(true));
+        window.addEventListener('online', () => readNetworkConnection(true));
+        window.addEventListener('offline', () => readNetworkConnection(true));
+      }
+
+      // Screen Wake Lock
+      async function acquireWakeLock() {
+        if (!('wakeLock' in navigator)) {
+          logEvent('Screen Wake Lock API not supported on this browser', 'jitter');
+          return false;
+        }
+        try {
+          state.wakeLock.sentinel = await navigator.wakeLock.request('screen');
+          state.wakeLock.sentinel.addEventListener('release', () => {
+            if (!state.wakeLock.enabled) {
+              el.btnWakeLock.classList.remove('wake-active');
+            }
+          });
+          el.btnWakeLock.classList.add('wake-active');
+          return true;
+        } catch (_) {
+          logEvent('Wake Lock blocked (requires active HTTPS tab)', 'jitter');
+          return false;
+        }
+      }
+
+      async function toggleWakeLock() {
+        if (state.wakeLock.enabled) {
+          state.wakeLock.enabled = false;
+          try { if (state.wakeLock.sentinel) await state.wakeLock.sentinel.release(); } catch (_) {}
+          state.wakeLock.sentinel = null;
+          el.btnWakeLock.classList.remove('wake-active');
+          logEvent('Screen Wake Lock released', 'info');
+        } else {
+          state.wakeLock.enabled = true;
+          const ok = await acquireWakeLock();
+          if (ok) logEvent('Screen Wake Lock active (screen will stay on)', 'success');
+          else state.wakeLock.enabled = false;
+        }
+      }
+
+      // GPS Drive-Test
+      let simGpsAngle = 0;
+      let simGpsLat = 37.7749;
+      let simGpsLon = -122.4194;
+
+      function updateGpsUI() {
+        if (!state.gps.enabled) {
+          el.btnToggleGps.textContent = '📍 GPS OFF';
+          el.btnToggleGps.classList.remove('active');
+          el.gpsCanvasWrap.style.display = 'none';
+          return;
+        }
+        el.btnToggleGps.textContent = '📍 GPS LIVE';
+        el.btnToggleGps.classList.add('active');
+        el.gpsCanvasWrap.style.display = 'block';
+        if (state.gps.lat !== null) {
+          el.gpsCoordsLabel.textContent = `LAT/LON: ${state.gps.lat.toFixed(5)}, ${state.gps.lon.toFixed(5)}`;
+          const spd = state.gps.speed !== null ? `${(state.gps.speed * 3.6).toFixed(1)} km/h` : '0 km/h';
+          const acc = state.gps.accuracy !== null ? `±${Math.round(state.gps.accuracy)}m` : '--';
+          el.gpsMetaLabel.textContent = `SPD: ${spd} | ACC: ${acc}`;
+        }
+      }
+
+      function toggleGps() {
+        if (state.gps.enabled) {
+          state.gps.enabled = false;
+          if (state.gps.watchId !== null && navigator.geolocation) {
+            navigator.geolocation.clearWatch(state.gps.watchId);
+          }
+          state.gps.watchId = null;
+          updateGpsUI();
+          logEvent('GPS Drive-Test stopped', 'info');
+          return;
+        }
+
+        state.gps.enabled = true;
+        updateGpsUI();
+
+        if (state.endpointMode === 'simulation') {
+          state.gps.lat = simGpsLat;
+          state.gps.lon = simGpsLon;
+          state.gps.speed = 8.5;
+          state.gps.accuracy = 6;
+          logEvent('GPS Drive-Test active (Simulated Route)', 'success');
+          updateGpsUI();
+          return;
+        }
+
+        if (!navigator.geolocation) {
+          logEvent('Geolocation API unavailable', 'jitter');
+          state.gps.enabled = false;
+          updateGpsUI();
+          return;
+        }
+
+        state.gps.watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            state.gps.lat = pos.coords.latitude;
+            state.gps.lon = pos.coords.longitude;
+            state.gps.speed = pos.coords.speed;
+            state.gps.accuracy = pos.coords.accuracy;
+            updateGpsUI();
+          },
+          () => {
+            logEvent('GPS permission denied — using simulated coordinates', 'jitter');
+            state.gps.lat = simGpsLat;
+            state.gps.lon = simGpsLon;
+            state.gps.speed = 5.0;
+            state.gps.accuracy = 10;
+            updateGpsUI();
+          },
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+        );
+        logEvent('GPS Drive-Test watchPosition started', 'success');
+      }
+
+      function stepSimGpsIfNeeded(rtt, dropped) {
+        if (!state.gps.enabled) return;
+        if (state.endpointMode === 'simulation' || state.gps.watchId === null) {
+          simGpsAngle += 0.12 + (Math.random() - 0.5) * 0.25;
+          simGpsLat += Math.cos(simGpsAngle) * 0.00012;
+          simGpsLon += Math.sin(simGpsAngle) * 0.00014;
+          state.gps.lat = simGpsLat;
+          state.gps.lon = simGpsLon;
+          updateGpsUI();
+        }
+        if (state.gps.lat !== null) {
+          state.gps.track.push({ lat: state.gps.lat, lon: state.gps.lon, rtt, dropped });
+          if (state.gps.track.length > 300) state.gps.track.shift();
+        }
+      }
+
+      // ==========================================
+      // 8. QoE SCORING (E-MODEL MOS, AIM, ORB SCORE, RPM)
+      // ==========================================
+      function computeMos(rttMs, jitterMs, lossPct) {
+        if (rttMs === null) return null;
+        // ITU-T G.107 E-Model simplified
+        const effLatency = (rttMs / 2) + (jitterMs * 2) + 10;
+        let R = 93.2 - (effLatency < 160 ? effLatency / 40 : (effLatency - 120) / 10);
+        R -= lossPct * 2.5;
+        R = Math.max(0, Math.min(100, R));
+        const mos = 1 + 0.035 * R + 7e-6 * R * (R - 60) * (100 - R);
+        return Math.max(1.0, Math.min(4.5, Math.round(mos * 100) / 100));
+      }
+
+      function computeAimGrades(rttMs, jitterMs, lossPct, loadedDelta) {
+        const lossPts = lossPct < 1 ? 10 : lossPct < 5 ? 5 : 0;
+        const jitPts = jitterMs < 10 ? 10 : jitterMs < 20 ? 5 : 0;
+        const rttPts = rttMs < 10 ? 20 : rttMs < 20 ? 10 : rttMs < 50 ? 5 : 0;
+        const delta = loadedDelta !== null ? loadedDelta : Math.max(0, jitterMs * 0.9);
+        const bloatPts = delta < 10 ? 20 : delta < 20 ? 10 : delta < 50 ? 5 : 0;
+        const dl = state.network.downlink || 50;
+        const dlPts = dl >= 100 ? 20 : dl >= 50 ? 10 : dl >= 10 ? 5 : 0;
+
+        const grade = (pts, max) => {
+          const r = pts / max;
+          if (r >= 0.85) return { text: 'GREAT', color: 'var(--accent-green)' };
+          if (r >= 0.65) return { text: 'GOOD', color: 'var(--accent-lime)' };
+          if (r >= 0.45) return { text: 'AVG', color: 'var(--accent-yellow)' };
+          if (r >= 0.25) return { text: 'POOR', color: 'var(--accent-orange)' };
+          return { text: 'BAD', color: 'var(--accent-red)' };
+        };
+
+        return {
+          gaming: grade(lossPts + rttPts + bloatPts, 50),
+          rtc: grade(lossPts + jitPts + rttPts + bloatPts, 60),
+          stream: grade(dlPts + lossPts + rttPts + bloatPts, 70)
+        };
+      }
+
+      function computeOrbScore(rttMs, jitterMs, lossPct) {
+        if (rttMs === null) return null;
+        let score = 100;
+        score -= Math.min(40, Math.max(0, (rttMs - 20) * 0.25));
+        score -= Math.min(25, jitterMs * 0.55);
+        score -= Math.min(45, lossPct * 4.5);
+        return Math.max(0, Math.min(100, Math.round(score)));
+      }
+
+      function getOrbColor(score) {
+        if (score >= 90) return 'var(--accent-green)';
+        if (score >= 80) return 'var(--accent-lime)';
+        if (score >= 70) return 'var(--accent-yellow)';
+        if (score >= 50) return 'var(--accent-orange)';
+        return 'var(--accent-red)';
+      }
+
+      function getMedian(arr) {
+        if (!arr.length) return null;
+        const s = arr.slice().sort((a, b) => a - b);
+        const mid = Math.floor(s.length / 2);
+        return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+      }
+
+      // ==========================================
+      // 9. MEASUREMENT ENGINE (SIM / HTTP/2 / WS / WEBRTC / MULTI)
+      // ==========================================
+      function resolveTargetUrl() {
+        switch (state.endpointMode) {
+          case 'cloudflare': return 'https://1.1.1.1/cdn-cgi/trace';
+          case 'google':     return 'https://www.google.com/generate_204';
+          case 'yandex':     return 'https://yandex.ru/generate_204';
+          case 'websocket':  return 'websocket';
+          case 'webrtc':     return 'webrtc';
+          case 'custom':     return (state.customUrl || '').trim() || 'https://1.1.1.1/cdn-cgi/trace';
+          default:           return 'simulated';
+        }
+      }
+
+      function extractResourceTiming(fullUrl, fallbackRtt) {
+        if (!state.useTimingApi || !performance || !performance.getEntriesByName) {
+          return { rtt: fallbackRtt, method: 'FETCH', protocol: 'http', timingRtt: null };
+        }
+        try {
+          const entries = performance.getEntriesByName(fullUrl, 'resource');
+          if (entries && entries.length > 0) {
+            const entry = entries[entries.length - 1];
+            const proto = (entry.nextHopProtocol || '').toLowerCase();
+            const protoTag = proto ? proto.toUpperCase() : 'HTTP';
+            if (entry.responseStart > 0 && entry.requestStart > 0 && entry.responseStart >= entry.requestStart) {
+              const pureRtt = Math.round((entry.responseStart - entry.requestStart) * 10) / 10;
+              return { rtt: Math.max(0.1, pureRtt), method: `${protoTag}·TTFB`, protocol: proto || 'http', timingRtt: pureRtt };
+            }
+            if (entry.duration > 0) {
+              const durRtt = Math.round(entry.duration * 10) / 10;
+              return { rtt: Math.max(0.1, durRtt), method: proto ? `${protoTag}·RT` : 'RT-API', protocol: proto || 'http', timingRtt: durRtt };
+            }
+          }
+          if (performance.getEntriesByType && performance.getEntriesByType('resource').length > 150 && performance.clearResourceTimings) {
+            performance.clearResourceTimings();
+          }
+        } catch (_) {}
+        return { rtt: fallbackRtt, method: 'FETCH', protocol: 'http', timingRtt: null };
+      }
+
+      async function probeSynthetic(offset = 0, lossMul = 1.0) {
+        const base = state.sim.baseRtt + offset;
+        const lossChance = Math.min(0.95, (state.sim.lossRate / 100) * lossMul);
+        const jitterAmp = state.sim.jitterAmp;
+
+        if (offset === 0 && state.sim.forceGlitchCount > 0) {
+          state.sim.forceGlitchCount--;
+          if (Math.random() < 0.5) {
+            await new Promise(r => setTimeout(r, 45));
+            return { dropped: true, rtt: CONFIG.timeoutMs, method: 'SIM', protocol: 'sim', timingRtt: null };
+          }
+          const spikeRtt = Math.max(state.thresholds.spikeRttMs + 25, 175) + Math.random() * 140;
+          await new Promise(r => setTimeout(r, Math.min(spikeRtt, 55)));
+          return { dropped: false, rtt: Math.round(spikeRtt * 10) / 10, method: 'SIM', protocol: 'sim', timingRtt: null };
+        }
+
+        if (Math.random() < lossChance) {
+          await new Promise(r => setTimeout(r, 35));
+          return { dropped: true, rtt: CONFIG.timeoutMs, method: 'SIM', protocol: 'sim', timingRtt: null };
+        }
+
+        const isBurst = Math.random() < 0.08;
+        const jitterVariance = (Math.random() * 2 - 1) * jitterAmp + (isBurst ? 40 + Math.random() * 55 : 0);
+        const calculatedRtt = Math.max(8, Math.round(base + jitterVariance));
+        await new Promise(r => setTimeout(r, Math.min(calculatedRtt, 50)));
+        return { dropped: false, rtt: calculatedRtt, method: 'SIM', protocol: 'sim', timingRtt: null };
+      }
+
+      async function probeHttp(url, tryCors = false) {
+        const cacheBuster = `_t=${Date.now()}_${Math.floor(performance.now() * 1000)}`;
+        const fullUrl = url.includes('?') ? `${url}&${cacheBuster}` : `${url}?${cacheBuster}`;
+        const runFetch = async (method, mode) => {
+          const controller = new AbortController();
+          activeAbortController = controller;
+          const timeoutId = setTimeout(() => { try { controller.abort(); } catch (_) {} }, CONFIG.timeoutMs);
+          const tStart = performance.now();
+          try {
+            await fetch(fullUrl, { method, mode, cache: 'no-store', signal: controller.signal });
+            clearTimeout(timeoutId);
+            const wallRtt = Math.round((performance.now() - tStart) * 10) / 10;
+            return { dropped: false, ...extractResourceTiming(fullUrl, wallRtt) };
+          } catch (err) {
+            clearTimeout(timeoutId);
+            throw err;
+          } finally {
+            activeAbortController = null;
+          }
+        };
+        if (state.useTimingApi && tryCors) {
+          try { return await runFetch('GET', 'cors'); } catch (_) {}
+        }
+        try { return await runFetch('HEAD', 'no-cors'); }
+        catch (_) {
+          try { return await runFetch('GET', 'no-cors'); }
+          catch (_) { return { dropped: true, rtt: CONFIG.timeoutMs, method: 'HTTP-ERR', protocol: 'http', timingRtt: null }; }
+        }
+      }
+
+      async function executeMultiTargetProbe() {
+        const isSim = state.endpointMode === 'simulation';
+        const results = await Promise.all(MULTI_TARGETS.map(async (t) => {
+          const res = isSim ? await probeSynthetic(t.simOffset, t.simLossMul) : await probeHttp(t.url, t.id === 'sim_edge');
+          const st = state.multiStats[t.id];
+          st.sent++;
+          if (res.dropped) {
+            st.lost++;
+            st.cur = null;
+            st.samples.push({ rtt: 0, dropped: true });
+          } else {
+            st.cur = res.rtt;
+            st.max = Math.max(st.max, res.rtt);
+            st.rtts.push(res.rtt);
+            if (st.rtts.length > 120) st.rtts.shift();
+            st.samples.push({ rtt: res.rtt, dropped: false });
+          }
+          if (st.samples.length > CONFIG.maxSamples) st.samples.shift();
+          return res;
+        }));
+        renderMultiTargetTable();
+        return results[0];
+      }
+
+      function renderMultiTargetTable() {
+        if (state.chartMode !== 'multi') return;
+        const rows = MULTI_TARGETS.map((t) => {
+          const st = state.multiStats[t.id];
+          const loss = st.sent > 0 ? (st.lost / st.sent) * 100 : 0;
+          const med = getMedian(st.rtts);
+          return { t, st, loss, med };
+        }).sort((a, b) => b.loss - a.loss || (b.med || 0) - (a.med || 0));
+
+        el.multiTargetBody.innerHTML = rows.map(({ t, st, loss, med }) => `
+          <tr>
+            <td><span class="target-dot" style="background:${t.color}"></span>${t.name}</td>
+            <td>${st.cur !== null ? Math.round(st.cur) + 'ms' : 'DROP'}</td>
+            <td>${med !== null ? Math.round(med) + 'ms' : '--'}</td>
+            <td>${st.max ? Math.round(st.max) + 'ms' : '--'}</td>
+            <td style="color:${loss > 0 ? 'var(--accent-red)' : 'var(--accent-green)'}">${loss.toFixed(1)}%</td>
+          </tr>
+        `).join('');
+      }
+
+      async function executeSinglePing() {
+        if (!state.running || state.probeInFlight) return;
+        state.probeInFlight = true;
+        state.totalSent++;
+
+        // Handle Interval Boost expiration
+        const nowMs = performance.now();
+        if (state.alerting.boostUntil > 0 && nowMs > state.alerting.boostUntil) {
+          state.alerting.boostUntil = 0;
+          state.intervalMs = state.baseIntervalMs;
+          el.boostBadge.style.display = 'none';
+          logEvent(`Interval Boost ended → ${state.intervalMs}ms`, 'info');
+        }
+
+        const target = resolveTargetUrl();
+        let result;
+
+        try {
+          if (state.chartMode === 'multi') {
+            result = await executeMultiTargetProbe();
+          } else if (target === 'simulated') {
+            result = await probeSynthetic(0, 1.0);
+          } else if (target === 'websocket') {
+            const wsUrl = (state.wsUrl || '').trim() || 'wss://ws.postman-echo.com/raw';
+            result = await wsClient.ping(wsUrl, CONFIG.timeoutMs);
+          } else if (target === 'webrtc') {
+            result = await rtcClient.ping(CONFIG.timeoutMs);
+          } else {
+            result = await probeHttp(target, state.endpointMode === 'cloudflare' || state.endpointMode === 'custom');
+          }
+        } catch (_) {
+          result = { dropped: true, rtt: CONFIG.timeoutMs, method: 'ERR', protocol: 'unknown', timingRtt: null };
+        }
+
+        state.probeInFlight = false;
+        const now = performance.now();
+        if (state.lastProbeEnd > 0) {
+          state.recentIntervals.push(now - state.lastProbeEnd);
+          if (state.recentIntervals.length > 20) state.recentIntervals.shift();
+        }
+        state.lastProbeEnd = now;
+
+        state.lastProbeMethod = result.method || 'FETCH';
+        state.lastProtocol = result.protocol || 'unknown';
+        processProbeResult(result);
+
+        if (state.running) {
+          const elapsed = performance.now() - now;
+          const delay = Math.max(0, state.intervalMs - elapsed);
+          timerId = setTimeout(executeSinglePing, delay);
+        }
+      }
+
+      function updateIncidentsTracker(sample) {
+        const isBad = sample.dropped || sample.rtt >= state.thresholds.spikeRttMs;
+        if (isBad) {
+          if (!state.activeIncident) {
+            state.activeIncident = {
+              startId: sample.id,
+              endId: sample.id,
+              startTime: sample.isoTime,
+              peakRtt: sample.dropped ? CONFIG.timeoutMs : sample.rtt,
+              drops: sample.dropped ? 1 : 0,
+              count: 1
+            };
+          } else {
+            state.activeIncident.endId = sample.id;
+            state.activeIncident.count++;
+            if (sample.dropped) state.activeIncident.drops++;
+            if (!sample.dropped && sample.rtt > state.activeIncident.peakRtt) {
+              state.activeIncident.peakRtt = sample.rtt;
+            }
+          }
+        } else if (state.activeIncident) {
+          state.activeIncident.severity = state.activeIncident.drops * 500 + state.activeIncident.peakRtt + state.activeIncident.count * 40;
+          state.incidents.push(state.activeIncident);
+          state.activeIncident = null;
+          renderTopIncidents();
+        }
+      }
+
+      function renderTopIncidents() {
+        const all = state.activeIncident ? [...state.incidents, { ...state.activeIncident, severity: state.activeIncident.drops * 500 + state.activeIncident.peakRtt + state.activeIncident.count * 40 }] : state.incidents;
+        el.incidentsCountLabel.textContent = `${all.length} DETECTED`;
+        if (!all.length) {
+          el.incidentsList.innerHTML = `<div style="font-family: var(--font-mono); font-size: 9.5px; color: var(--text-dim);">No degradation incidents detected yet.</div>`;
+          return;
+        }
+        const top3 = all.slice().sort((a, b) => b.severity - a.severity).slice(0, 3);
+        el.incidentsList.innerHTML = top3.map((inc, idx) => `
+          <div class="incident-card" data-start="${inc.startId}" data-end="${inc.endId}">
+            <span><b style="color:var(--accent-purple);">#${idx + 1}</b> PKT #${inc.startId}–#${inc.endId} (${inc.count} pkts)</span>
+            <span>PEAK: <b style="color:var(--accent-red);">${Math.round(inc.peakRtt)}ms</b> | DROPS: <b>${inc.drops}</b></span>
+          </div>
+        `).join('');
+
+        el.incidentsList.querySelectorAll('.incident-card').forEach(card => {
+          card.addEventListener('click', () => {
+            const sId = Number(card.dataset.start);
+            const eId = Number(card.dataset.end);
+            const sIdx = state.samples.findIndex(x => x.id >= sId);
+            const eIdx = state.samples.findIndex(x => x.id >= eId);
+            if (sIdx !== -1) {
+              state.focus.active = true;
+              state.focus.startIdx = Math.max(0, sIdx - 2);
+              state.focus.endIdx = Math.min(state.samples.length - 1, (eIdx === -1 ? state.samples.length - 1 : eIdx) + 2);
+              updateFocusBanner();
+              state.dirtyCanvas = true;
+              updateHUD();
+            }
+          });
+        });
+      }
+
+      function processProbeResult(res) {
+        const sampleId = state.totalSent;
+        const isoTime = new Date().toISOString();
+        let deltaJitter = 0;
+        let isSpike = false;
+
+        const isAnomaly = res.dropped || res.rtt >= state.thresholds.spikeRttMs;
+
+        // Asymmetric Hysteresis EWMA (ThousandEyes 80%/20% style)
+        const prevLatched = state.alerting.latchedDegraded;
+        const alpha = 0.25;
+        state.alerting.issueProb = state.alerting.issueProb * (1 - alpha) + (isAnomaly ? 1 : 0) * alpha;
+
+        if (state.alerting.antiFlap) {
+          if (!state.alerting.latchedDegraded && state.alerting.issueProb >= 0.80) {
+            state.alerting.latchedDegraded = true;
+            logEvent('HYSTERESIS ALERT: Sustained degradation (P≥80%)', 'drop');
+            fireWebhook('degraded_start', { issueProb: state.alerting.issueProb, rtt: res.rtt });
+            if (state.alerting.intervalBoost && state.intervalMs > 100) {
+              state.intervalMs = 100;
+              state.alerting.boostUntil = performance.now() + 30000;
+              el.boostBadge.style.display = 'inline-block';
+              logEvent('Interval Boost activated (100ms for 30s)', 'purple');
+            }
+          } else if (state.alerting.latchedDegraded && state.alerting.issueProb <= 0.20) {
+            state.alerting.latchedDegraded = false;
+            logEvent('HYSTERESIS CLEAR: Link recovered (P≤20%)', 'success');
+            fireWebhook('degraded_clear', { issueProb: state.alerting.issueProb });
+          }
+        }
+
+        if (res.dropped) {
+          state.totalLost++;
+          state.buckets[6]++;
+          state.tisCounts.deg++;
+          if (!state.alerting.antiFlap || !prevLatched || state.alerting.issueProb >= 0.4) {
+            audio.playDropTone();
+            haptic([40, 30, 40]);
+          }
+          logEvent(`PKT #${sampleId} LOST (${res.method || 'TIMEOUT'})`, 'drop');
+        } else {
+          state.totalReceived++;
+          const rtt = res.rtt;
+          state.currentRtt = rtt;
+          state.sumRtt += rtt;
+          state.minRtt = Math.min(state.minRtt, rtt);
+          state.maxRtt = Math.max(state.maxRtt, rtt);
+          state.meanRtt = Math.round((state.sumRtt / state.totalReceived) * 10) / 10;
+
+          if (rtt < 30) state.buckets[0]++;
+          else if (rtt < 60) state.buckets[1]++;
+          else if (rtt < 100) state.buckets[2]++;
+          else if (rtt < 150) state.buckets[3]++;
+          else if (rtt < 300) state.buckets[4]++;
+          else state.buckets[5]++;
+
+          if (rtt >= state.thresholds.spikeRttMs) state.tisCounts.deg++;
+          else if (rtt >= state.thresholds.warnRttMs) state.tisCounts.warn++;
+          else state.tisCounts.opt++;
+
+          if (state.lastValidRtt !== null) {
+            deltaJitter = Math.abs(rtt - state.lastValidRtt);
+            state.lastDelta = deltaJitter;
+            state.rollingJitter = state.rollingJitter + (deltaJitter - state.rollingJitter) / 16;
+            state.maxJitter = Math.max(state.maxJitter, state.rollingJitter);
+
+            if (deltaJitter >= state.thresholds.jitterSpikeMs) {
+              isSpike = true;
+              audio.playJitterSpike();
+              haptic(25);
+              logEvent(`JITTER SPIKE: Δ${Math.round(deltaJitter)}ms (RTT ${Math.round(rtt)}ms)`, 'jitter');
+            } else if (rtt >= state.thresholds.spikeRttMs) {
+              isSpike = true;
+              audio.playSuccessClick(rtt);
+              logEvent(`RTT SPIKE: ${Math.round(rtt)}ms (>${state.thresholds.spikeRttMs}ms)`, 'jitter');
+            } else {
+              audio.playSuccessClick(rtt);
+            }
+          } else {
+            if (rtt >= state.thresholds.spikeRttMs) isSpike = true;
+            audio.playSuccessClick(rtt);
+          }
+          state.lastValidRtt = rtt;
+        }
+
+        stepSimGpsIfNeeded(res.dropped ? 0 : res.rtt, res.dropped);
+
+        const sampleObj = {
+          id: sampleId,
+          isoTime,
+          timestamp: performance.now(),
+          endpoint: state.endpointMode,
+          method: res.method || 'FETCH',
+          protocol: res.protocol || 'unknown',
+          rtt: res.dropped ? 0 : res.rtt,
+          timingRtt: res.timingRtt ?? null,
+          jitter: Math.round(state.rollingJitter * 10) / 10,
+          delta: Math.round(deltaJitter * 10) / 10,
+          dropped: res.dropped,
+          isSpike: res.dropped || isSpike,
+          netType: state.network.type,
+          netEffective: state.network.effectiveType,
+          netDownlink: state.network.downlink,
+          lat: state.gps.enabled ? state.gps.lat : null,
+          lon: state.gps.enabled ? state.gps.lon : null,
+          bookmark: ''
+        };
+
+        state.samples.push(sampleObj);
+        state.allSamples.push(sampleObj);
+        if (state.samples.length > CONFIG.maxSamples) {
+          state.samples.shift();
+          if (state.focus.active) {
+            state.focus.startIdx = Math.max(0, state.focus.startIdx - 1);
+            state.focus.endIdx = Math.max(0, state.focus.endIdx - 1);
+          }
+        }
+        if (state.allSamples.length > CONFIG.maxStoredSamples) state.allSamples.shift();
+
+        updateIncidentsTracker(sampleObj);
+
+        // Baseline Drift Detection (SmokePing Medratio >150%)
+        if (state.alerting.baselineDrift && state.samples.length >= 30) {
+          const validAll = state.samples.filter(s => !s.dropped).map(s => s.rtt);
+          const recent = state.samples.slice(-12).filter(s => !s.dropped).map(s => s.rtt);
+          const histMed = getMedian(validAll);
+          const recMed = getMedian(recent);
+          if (histMed && recMed) {
+            const driftPct = Math.round(((recMed - histMed) / histMed) * 100);
+            el.valDriftPct.textContent = (driftPct >= 0 ? '+' : '') + driftPct + '%';
+            el.valDriftPct.style.color = driftPct >= 50 ? 'var(--accent-red)' : driftPct >= 25 ? 'var(--accent-yellow)' : 'var(--accent-green)';
+            if (driftPct >= 50 && performance.now() - state.alerting.lastDriftAlertAt > 15000) {
+              state.alerting.lastDriftAlertAt = performance.now();
+              logEvent(`BASELINE DRIFT: +${driftPct}% (med ${Math.round(recMed)}ms vs ${Math.round(histMed)}ms)`, 'purple');
+            }
+          }
+        }
+
+        state.dirtyCanvas = true;
+        updateHUD();
+      }
+
+      // ==========================================
+      // 10. ON-DEMAND BUFFERBLOAT & IETF RPM TEST
+      // ==========================================
+      async function runBufferbloatTest() {
+        if (state.bloat.running) return;
+        state.bloat.running = true;
+        el.btnRunBufferbloat.disabled = true;
+        el.btnRunBufferbloat.textContent = 'RUNNING...';
+        el.bloatStatusText.textContent = 'Phase 1/2: Measuring unloaded idle baseline...';
+        logEvent('Bufferbloat / RPM test started', 'purple');
+
+        const isSim = state.endpointMode === 'simulation' || state.endpointMode === 'webrtc';
+        const probeOnce = async (loaded) => {
+          if (isSim) {
+            const extra = loaded ? (12 + state.sim.jitterAmp * 1.4 + Math.random() * 45) : 0;
+            const rtt = Math.max(8, state.sim.baseRtt + (Math.random() * 10 - 5) + extra);
+            await new Promise(r => setTimeout(r, 60));
+            return rtt;
+          }
+          const res = await probeHttp('https://1.1.1.1/cdn-cgi/trace', true);
+          return res.dropped ? CONFIG.timeoutMs : res.rtt;
+        };
+
+        try {
+          const idleSamples = [];
+          for (let i = 0; i < 6; i++) idleSamples.push(await probeOnce(false));
+          const idleAvg = idleSamples.reduce((a, b) => a + b, 0) / idleSamples.length;
+
+          el.bloatStatusText.textContent = 'Phase 2/2: Measuring loaded latency under parallel load...';
+          const loadedSamples = [];
+          let loadActive = true;
+
+          // Parallel synthetic/HTTP load generator (safe bounded chunks)
+          const loadWorkers = !isSim ? [0, 1].map(async () => {
+            while (loadActive) {
+              try {
+                await fetch(`https://1.1.1.1/cdn-cgi/trace?_bl=${Date.now()}_${Math.random()}`, { mode: 'no-cors', cache: 'no-store' });
+              } catch (_) {}
+              await new Promise(r => setTimeout(r, 40));
+            }
+          }) : [];
+
+          for (let i = 0; i < 10; i++) {
+            loadedSamples.push(await probeOnce(true));
+          }
+          loadActive = false;
+          await Promise.allSettled(loadWorkers);
+
+          const loadedAvg = loadedSamples.reduce((a, b) => a + b, 0) / loadedSamples.length;
+          const delta = Math.max(0, loadedAvg - idleAvg);
+          const rpm = Math.round(60000 / Math.max(1, loadedAvg));
+
+          let grade = 'F', gColor = 'var(--accent-red)';
+          if (delta < 5) { grade = 'A+'; gColor = 'var(--accent-green)'; }
+          else if (delta < 30) { grade = 'A'; gColor = 'var(--accent-green)'; }
+          else if (delta < 60) { grade = 'B'; gColor = 'var(--accent-lime)'; }
+          else if (delta < 200) { grade = 'C'; gColor = 'var(--accent-yellow)'; }
+          else if (delta < 400) { grade = 'D'; gColor = 'var(--accent-orange)'; }
+
+          const rpmTier = rpm >= 6000 ? 'EXCELLENT' : rpm >= 1000 ? 'GOOD' : rpm >= 300 ? 'FAIR' : 'POOR';
+
+          state.bloat = { running: false, idleAvg, loadedAvg, delta, grade, rpm };
+          el.valBloatGrade.textContent = grade;
+          el.valBloatGrade.style.color = gColor;
+          el.valBloatDelta.textContent = `Δ +${Math.round(delta)} ms`;
+          el.valBloatRtt.textContent = `${Math.round(idleAvg)} / ${Math.round(loadedAvg)}`;
+          el.valBloatRpm.textContent = String(rpm);
+          el.valBloatRpmTier.textContent = `IETF: ${rpmTier}`;
+          el.bloatStatusText.textContent = `Completed (${isSim ? 'Simulated Load' : 'Live Edge Load'}): +${Math.round(delta)}ms bloat → Grade ${grade}`;
+          logEvent(`Bufferbloat: Grade ${grade} (+${Math.round(delta)}ms, ${rpm} RPM ${rpmTier})`, 'success');
+          updateHUD();
+        } catch (_) {
+          el.bloatStatusText.textContent = 'Bufferbloat test interrupted.';
+        } finally {
+          state.bloat.running = false;
+          el.btnRunBufferbloat.disabled = false;
+          el.btnRunBufferbloat.textContent = '⚡ RUN TEST';
+        }
+      }
+
+      // ==========================================
+      // 11. EXPORT CSV / JSON
+      // ==========================================
+      function triggerFileDownload(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function formatFileTimestamp() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+      }
+
+      function exportSamplesCsv() {
+        if (state.allSamples.length === 0) { logEvent('No samples to export yet', 'jitter'); return; }
+        const headers = [
+          'id', 'iso_time', 'endpoint', 'probe_method', 'protocol',
+          'rtt_ms', 'timing_api_ms', 'jitter_ms', 'delta_ms',
+          'dropped', 'is_spike', 'net_type', 'net_effective_type', 'net_downlink_mbps',
+          'gps_lat', 'gps_lon', 'bookmark'
+        ];
+        const esc = (v) => {
+          if (v === null || v === undefined) return '';
+          const s = String(v);
+          return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        const rows = [headers.join(',')];
+        for (const s of state.allSamples) {
+          rows.push([
+            s.id, s.isoTime, s.endpoint, s.method, s.protocol,
+            s.dropped ? '' : s.rtt, s.timingRtt ?? '', s.jitter, s.delta,
+            s.dropped ? 1 : 0, s.isSpike ? 1 : 0,
+            s.netType, s.netEffective, s.netDownlink ?? '',
+            s.lat ?? '', s.lon ?? '', s.bookmark || ''
+          ].map(esc).join(','));
+        }
+        const filename = `net-telemetry-v4-${formatFileTimestamp()}.csv`;
+        triggerFileDownload(rows.join('\n'), filename, 'text/csv;charset=utf-8;');
+        logEvent(`Exported ${state.allSamples.length} samples → ${filename}`, 'success');
+      }
+
+      function exportSamplesJson() {
+        if (state.allSamples.length === 0) { logEvent('No samples to export yet', 'jitter'); return; }
+        const lossPct = state.totalSent > 0 ? Number(((state.totalLost / state.totalSent) * 100).toFixed(2)) : 0;
+        const payload = {
+          app: 'Network Telemetry Radar Mobile HUD',
+          version: '4.0',
+          exportedAt: new Date().toISOString(),
+          config: {
+            endpointMode: state.endpointMode,
+            intervalMs: state.baseIntervalMs,
+            useTimingApi: state.useTimingApi,
+            thresholds: { ...state.thresholds }
+          },
+          network: { ...state.network },
+          bufferbloat: state.bloat.grade ? { ...state.bloat } : null,
+          bookmarks: state.bookmarks,
+          incidents: state.incidents,
+          summary: {
+            totalSent: state.totalSent,
+            totalReceived: state.totalReceived,
+            totalLost: state.totalLost,
+            lossPercent: lossPct,
+            minRttMs: state.minRtt === Infinity ? null : state.minRtt,
+            maxRttMs: state.maxRtt || null,
+            meanRttMs: state.meanRtt || null,
+            p95RttMs: state.lastP95,
+            rollingJitterMs: Number(state.rollingJitter.toFixed(2)),
+            peakJitterMs: Number(state.maxJitter.toFixed(2))
+          },
+          sampleCount: state.allSamples.length,
+          samples: state.allSamples
+        };
+        const filename = `net-telemetry-v4-${formatFileTimestamp()}.json`;
+        triggerFileDownload(JSON.stringify(payload, null, 2), filename, 'application/json;charset=utf-8;');
+        logEvent(`Exported ${state.allSamples.length} samples → ${filename}`, 'success');
+      }
+
+      // ==========================================
+      // 12. HUD UPDATE (LIVE OR FOCUS SLICE)
+      // ==========================================
+      function formatUptime(ms) {
+        const s = Math.floor(ms / 1000);
+        const m = Math.floor(s / 60);
+        const h = Math.floor(m / 60);
+        if (h > 0) return `${h}:${String(m % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+        return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      function updateLegendLabels() {
+        const w = state.thresholds.warnRttMs;
+        const s = state.thresholds.spikeRttMs;
+        el.legendGoodLabel.textContent = `<${w}ms`;
+        el.legendWarnLabel.textContent = `${w}-${s}ms`;
+        el.legendBadLabel.textContent = `>${s}ms/Drop`;
+      }
+
+      function updateFocusBanner() {
+        if (!state.focus.active || state.samples.length === 0) {
+          el.focusBanner.classList.remove('active');
+          return;
+        }
+        const a = Math.max(0, Math.min(state.focus.startIdx, state.focus.endIdx));
+        const b = Math.min(state.samples.length - 1, Math.max(state.focus.startIdx, state.focus.endIdx));
+        const sA = state.samples[a];
+        const sB = state.samples[b];
+        el.focusBanner.classList.add('active');
+        el.focusBannerText.textContent = `FOCUS: PKT #${sA.id}–#${sB.id} (${b - a + 1} pkts)`;
+      }
+
+      function updateHUD() {
+        const t = state.thresholds;
+        el.probeMethodBadge.textContent = state.chartMode === 'multi' ? 'MULTI' : state.lastProbeMethod;
+        el.issueProbLabel.innerHTML = `P(ERR): <b>${Math.round(state.alerting.issueProb * 100)}%</b>`;
+
+        let curRtt = state.currentRtt;
+        let minRtt = state.minRtt;
+        let maxRtt = state.maxRtt;
+        let meanRtt = state.meanRtt;
+        let jitter = state.rollingJitter;
+        let maxJit = state.maxJitter;
+        let sent = state.totalSent;
+        let lost = state.totalLost;
+        let rec = state.totalReceived;
+        let p95 = state.lastP95;
+
+        if (state.focus.active && state.samples.length > 0) {
+          const a = Math.max(0, Math.min(state.focus.startIdx, state.focus.endIdx));
+          const b = Math.min(state.samples.length - 1, Math.max(state.focus.startIdx, state.focus.endIdx));
+          const slice = state.samples.slice(a, b + 1);
+          sent = slice.length;
+          lost = slice.filter(x => x.dropped).length;
+          const valid = slice.filter(x => !x.dropped);
+          rec = valid.length;
+          const rtts = valid.map(x => x.rtt).sort((x, y) => x - y);
+          if (rtts.length) {
+            curRtt = valid[valid.length - 1].rtt;
+            minRtt = rtts[0];
+            maxRtt = rtts[rtts.length - 1];
+            meanRtt = Math.round((rtts.reduce((acc, v) => acc + v, 0) / rtts.length) * 10) / 10;
+            p95 = Math.round(rtts[Math.min(rtts.length - 1, Math.floor(rtts.length * 0.95))]);
+            jitter = valid.reduce((acc, v) => acc + v.jitter, 0) / valid.length;
+            maxJit = Math.max(...valid.map(v => v.jitter));
+          } else {
+            curRtt = null; minRtt = Infinity; maxRtt = 0; meanRtt = 0; p95 = null;
+          }
+        } else {
+          const validCount = state.samples.filter(s => !s.dropped).length;
+          if (validCount !== state.lastValidCount || state.lastP95 === null) {
+            const validRtts = state.samples.filter(s => !s.dropped).map(s => s.rtt).sort((a, b) => a - b);
+            state.lastP95 = validRtts.length ? Math.round(validRtts[Math.min(validRtts.length - 1, Math.floor(validRtts.length * 0.95))]) : null;
+            state.lastValidCount = validCount;
+          }
+          p95 = state.lastP95;
+        }
+
+        // RTT
+        if (curRtt !== null) {
+          el.valCurrentRtt.textContent = Math.round(curRtt);
+          if (curRtt < t.warnRttMs) el.valCurrentRtt.style.color = 'var(--accent-green)';
+          else if (curRtt < t.spikeRttMs) el.valCurrentRtt.style.color = 'var(--accent-yellow)';
+          else el.valCurrentRtt.style.color = 'var(--accent-red)';
+        } else {
+          el.valCurrentRtt.textContent = '--';
+          el.valCurrentRtt.style.color = '#fff';
+        }
+
+        el.valMinRtt.textContent = minRtt === Infinity ? '--' : Math.round(minRtt);
+        el.valMaxRtt.textContent = maxRtt === 0 ? '--' : Math.round(maxRtt);
+        el.valJitter.textContent = (Math.round(jitter * 10) / 10).toFixed(1);
+        el.valMaxJitter.textContent = (Math.round(maxJit * 10) / 10).toFixed(1);
+        el.valLastDelta.textContent = state.lastDelta ? Math.round(state.lastDelta) : '--';
+
+        const lossPercent = sent > 0 ? (lost / sent) * 100 : 0;
+        el.valLossPercent.textContent = lossPercent.toFixed(1);
+        el.valLostCount.textContent = lost;
+        el.valTotalSent.textContent = sent;
+        el.lossHealthBadge.textContent = lossPercent === 0 ? 'CLEAN' : lossPercent.toFixed(1) + '%';
+        el.lossHealthBadge.style.color = lossPercent === 0 ? 'var(--accent-green)' : lossPercent < t.degradedLossPct ? 'var(--accent-yellow)' : 'var(--accent-red)';
+
+        el.valMeanRtt.textContent = meanRtt > 0 ? meanRtt.toFixed(1) : '--';
+        el.valP95Rtt.textContent = p95 !== null ? p95 : '--';
+        el.valSampleCount.textContent = rec;
+
+        const countLabel = `(${state.allSamples.length})`;
+        el.exportCsvCount.textContent = countLabel;
+        el.exportJsonCount.textContent = countLabel;
+
+        // QoE: Orb Score, MOS, AIM, Live RPM, Time-in-State
+        const evalRtt = meanRtt > 0 ? meanRtt : curRtt;
+        if (evalRtt !== null) {
+          const mos = computeMos(evalRtt, jitter, lossPercent);
+          const orb = computeOrbScore(evalRtt, jitter, lossPercent);
+          const orbColor = getOrbColor(orb);
+          el.valOrbScore.textContent = String(orb);
+          el.valOrbScore.style.color = orbColor;
+          el.orbSpinner.style.borderTopColor = orbColor;
+          el.orbSpinner.style.borderRightColor = orbColor;
+          el.orbSpinner.style.animationDuration = `${Math.max(0.7, 3.2 - (orb / 40))}s`;
+
+          el.valMosScore.textContent = mos.toFixed(2);
+          el.valMosScore.style.color = mos >= 4.0 ? 'var(--accent-green)' : mos >= 3.5 ? 'var(--accent-yellow)' : 'var(--accent-red)';
+          el.valLiveRpm.textContent = String(Math.round(60000 / Math.max(1, evalRtt)));
+
+          const aim = computeAimGrades(evalRtt, jitter, lossPercent, state.bloat.delta);
+          el.aimGaming.textContent = aim.gaming.text; el.aimGaming.style.color = aim.gaming.color;
+          el.aimRtc.textContent = aim.rtc.text; el.aimRtc.style.color = aim.rtc.color;
+          el.aimStream.textContent = aim.stream.text; el.aimStream.style.color = aim.stream.color;
+        }
+
+        const tisTotal = state.tisCounts.opt + state.tisCounts.warn + state.tisCounts.deg;
+        if (tisTotal > 0) {
+          const pOpt = Math.round((state.tisCounts.opt / tisTotal) * 100);
+          const pWarn = Math.round((state.tisCounts.warn / tisTotal) * 100);
+          const pDeg = Math.max(0, 100 - pOpt - pWarn);
+          el.tisOptSeg.style.width = pOpt + '%';
+          el.tisWarnSeg.style.width = pWarn + '%';
+          el.tisDegSeg.style.width = pDeg + '%';
+          el.tisOptPct.textContent = pOpt + '%';
+          el.tisWarnPct.textContent = pWarn + '%';
+          el.tisDegPct.textContent = pDeg + '%';
+        }
+
+        if (state.recentIntervals.length >= 3) {
+          const avgInt = state.recentIntervals.reduce((a, b) => a + b, 0) / state.recentIntervals.length;
+          el.rateActualLabel.textContent = (1000 / avgInt).toFixed(1) + ' pps';
+        }
+
+        // Status pill (with anti-flap hysteresis support)
+        if (!state.running) {
+          el.statusDot.className = 'status-dot paused';
+          el.statusText.textContent = 'PAUSED';
+        } else if ((state.alerting.antiFlap && state.alerting.latchedDegraded) || lossPercent >= t.degradedLossPct || (!state.alerting.antiFlap && (curRtt || 0) >= t.spikeRttMs)) {
+          el.statusDot.className = 'status-dot danger';
+          el.statusText.textContent = 'DEGRADED';
+        } else if ((curRtt || 0) >= t.warnRttMs || jitter >= t.degradedJitterMs) {
+          el.statusDot.className = 'status-dot warning';
+          el.statusText.textContent = 'UNSTABLE';
+        } else {
+          el.statusDot.className = 'status-dot';
+          el.statusText.textContent = 'OPTIMAL';
+        }
+
+        el.uptimeLabel.textContent = 'UP: ' + formatUptime(performance.now() - state.startTime);
+      }
+
+      // ==========================================
+      // 13. CANVAS RENDERERS (LINE, SMOKE, MULTI, HISTOGRAM, GPS)
+      // ==========================================
+      function resizeCanvas(canvas) {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.floor(rect.width * dpr);
+        const h = Math.floor(rect.height * dpr);
+        if (w > 0 && h > 0 && (canvas.width !== w || canvas.height !== h)) {
+          canvas.width = w;
+          canvas.height = h;
+          return true;
+        }
+        return false;
+      }
+
+      function drawOscilloscope() {
+        const canvas = el.oscilloscopeCanvas;
+        resizeCanvas(canvas);
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        const dpr = window.devicePixelRatio || 1;
+        ctx.clearRect(0, 0, w, h);
+
+        const warnMs = state.thresholds.warnRttMs;
+        const spikeMs = state.thresholds.spikeRttMs;
+
+        let maxY = Math.max(160, spikeMs * 1.15);
+        for (const s of state.samples) {
+          if (!s.dropped && s.rtt > maxY) maxY = s.rtt * 1.15;
+        }
+        maxY = Math.max(160, Math.ceil(maxY / 20) * 20);
+
+        const yWarn = h - (warnMs / maxY) * h;
+        const ySpike = h - (spikeMs / maxY) * h;
+
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.05)'; ctx.fillRect(0, yWarn, w, h - yWarn);
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.05)'; ctx.fillRect(0, ySpike, w, Math.max(0, yWarn - ySpike));
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.06)'; ctx.fillRect(0, 0, w, Math.max(0, ySpike));
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = 1 * dpr;
+        ctx.setLineDash([3 * dpr, 3 * dpr]);
+        ctx.beginPath(); ctx.moveTo(0, yWarn); ctx.lineTo(w, yWarn); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, ySpike); ctx.lineTo(w, ySpike); ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.font = `${8 * dpr}px var(--font-mono)`;
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.7)'; ctx.fillText(`${warnMs}ms`, w - 36 * dpr, Math.max(10 * dpr, yWarn - 3 * dpr));
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.7)'; ctx.fillText(`${spikeMs}ms`, w - 40 * dpr, Math.max(10 * dpr, ySpike - 3 * dpr));
+
+        if (state.samples.length < 2) return;
+
+        const stepX = w / (CONFIG.maxSamples - 1);
+        const startIndex = CONFIG.maxSamples - state.samples.length;
+
+        // Focus Period overlay
+        if (state.focus.active) {
+          const a = Math.max(0, Math.min(state.focus.startIdx, state.focus.endIdx));
+          const b = Math.min(state.samples.length - 1, Math.max(state.focus.startIdx, state.focus.endIdx));
+          const x1 = (startIndex + a) * stepX;
+          const x2 = (startIndex + b) * stepX;
+          ctx.fillStyle = 'rgba(168, 85, 247, 0.16)';
+          ctx.fillRect(x1, 0, Math.max(4 * dpr, x2 - x1), h);
+          ctx.strokeStyle = 'rgba(168, 85, 247, 0.7)';
+          ctx.lineWidth = 1.5 * dpr;
+          ctx.strokeRect(x1, 0, Math.max(4 * dpr, x2 - x1), h);
+        }
+
+        if (state.chartMode === 'smoke') {
+          // SmokePing style: bucket into windows of 6 samples
+          const bucketSize = 6;
+          for (let i = 0; i < state.samples.length; i += bucketSize) {
+            const chunk = state.samples.slice(i, i + bucketSize);
+            const valid = chunk.filter(s => !s.dropped).map(s => s.rtt).sort((a, b) => a - b);
+            const lossRatio = (chunk.length - valid.length) / chunk.length;
+            const xLeft = (startIndex + i) * stepX;
+            const bW = Math.max(4 * dpr, chunk.length * stepX - 1 * dpr);
+
+            if (valid.length === 0) {
+              ctx.fillStyle = 'rgba(239, 68, 68, 0.45)';
+              ctx.fillRect(xLeft, 0, bW, h);
+              continue;
+            }
+            const minV = valid[0], maxV = valid[valid.length - 1];
+            const p25 = valid[Math.floor(valid.length * 0.25)];
+            const p75 = valid[Math.floor(valid.length * 0.75)];
+            const med = getMedian(valid);
+
+            const yMin = Math.max(6 * dpr, h - (maxV / maxY) * h);
+            const yMax = Math.min(h - 4 * dpr, h - (minV / maxY) * h);
+            const y75 = Math.max(6 * dpr, h - (p75 / maxY) * h);
+            const y25 = Math.min(h - 4 * dpr, h - (p25 / maxY) * h);
+            const yMed = Math.max(6 * dpr, h - (med / maxY) * h);
+
+            // Outer smoke
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
+            ctx.fillRect(xLeft, yMin, bW, Math.max(2 * dpr, yMax - yMin));
+            // Inner darker smoke
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.34)';
+            ctx.fillRect(xLeft, y75, bW, Math.max(2 * dpr, y25 - y75));
+            // Median line color-coded by packet loss %
+            ctx.fillStyle = lossRatio === 0 ? '#10b981' : lossRatio <= 0.2 ? '#f59e0b' : '#ef4444';
+            ctx.fillRect(xLeft, yMed - 1.5 * dpr, bW, 3 * dpr);
+          }
+        } else if (state.chartMode === 'multi') {
+          // Multi-target overlaid sparklines (gping style)
+          for (const t of MULTI_TARGETS) {
+            const arr = state.multiStats[t.id].samples;
+            if (arr.length < 2) continue;
+            const sIdx = CONFIG.maxSamples - arr.length;
+            ctx.beginPath();
+            let started = false;
+            for (let i = 0; i < arr.length; i++) {
+              const s = arr[i];
+              const x = (sIdx + i) * stepX;
+              const y = s.dropped ? (h - 8 * dpr) : Math.max(8 * dpr, h - (s.rtt / maxY) * h);
+              if (!started) { ctx.moveTo(x, y); started = true; }
+              else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = t.color;
+            ctx.lineWidth = 2 * dpr;
+            ctx.stroke();
+          }
+        } else {
+          // Classic high-precision line + Trippy full-height red bars for lost probes
+          ctx.beginPath();
+          let first = true;
+          for (let i = 0; i < state.samples.length; i++) {
+            const s = state.samples[i];
+            const x = (startIndex + i) * stepX;
+            const y = s.dropped ? (h - 10 * dpr) : Math.max(10 * dpr, h - (s.rtt / maxY) * h);
+            if (first) { ctx.moveTo(x, y); first = false; }
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = '#06b6d4';
+          ctx.lineWidth = 2 * dpr;
+          ctx.shadowColor = 'rgba(6, 182, 212, 0.5)';
+          ctx.shadowBlur = 5 * dpr;
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+
+          for (let i = 0; i < state.samples.length; i++) {
+            const s = state.samples[i];
+            const x = (startIndex + i) * stepX;
+            if (s.dropped) {
+              ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
+              ctx.fillRect(x - 1.5 * dpr, 0, 3 * dpr, h);
+              ctx.strokeStyle = '#ef4444';
+              ctx.lineWidth = 1.5 * dpr;
+              ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+            } else {
+              const y = Math.max(10 * dpr, h - (s.rtt / maxY) * h);
+              ctx.fillStyle = s.rtt >= spikeMs ? '#ef4444' : s.rtt >= warnMs ? '#f59e0b' : '#10b981';
+              ctx.beginPath();
+              ctx.arc(x, y, 2.3 * dpr, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // Draw PingPlotter-style Red Triangle Bookmarks along bottom edge
+        for (let i = 0; i < state.samples.length; i++) {
+          const s = state.samples[i];
+          if (s.bookmark) {
+            const x = (startIndex + i) * stepX;
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.moveTo(x, h - 10 * dpr);
+            ctx.lineTo(x - 5 * dpr, h);
+            ctx.lineTo(x + 5 * dpr, h);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+
+      function drawHistogram() {
+        const canvas = el.histogramCanvas;
+        resizeCanvas(canvas);
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        const dpr = window.devicePixelRatio || 1;
+        ctx.clearRect(0, 0, w, h);
+
+        const labels = ['<30ms', '30-60', '60-100', '100-150', '150-300', '>300ms', 'LOST'];
+        const colors = ['#10b981', '#10b981', '#f59e0b', '#f59e0b', '#ef4444', '#ef4444', '#dc2626'];
+        el.histSummary.innerHTML = `<span>TOTAL: ${state.totalSent} PKTS</span>`;
+
+        const maxVal = Math.max(1, ...state.buckets);
+        const padX = 10 * dpr, availW = w - padX * 2, slot = availW / 7;
+        const barW = Math.max(4 * dpr, slot - 8 * dpr);
+        const bottomY = h - 18 * dpr, availH = bottomY - 16 * dpr;
+
+        for (let i = 0; i < 7; i++) {
+          const count = state.buckets[i];
+          const barH = (count / maxVal) * availH;
+          const x = padX + i * slot + (slot - barW) / 2;
+          const y = bottomY - barH;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+          ctx.fillRect(x, bottomY - availH, barW, availH);
+          ctx.fillStyle = colors[i];
+          ctx.fillRect(x, y, barW, barH);
+          if (count > 0) {
+            ctx.fillStyle = '#fff';
+            ctx.font = `${8 * dpr}px var(--font-mono)`;
+            ctx.textAlign = 'center';
+            ctx.fillText(String(count), x + barW / 2, y - 3 * dpr);
+          }
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.8)';
+          ctx.font = `${7.5 * dpr}px var(--font-mono)`;
+          ctx.textAlign = 'center';
+          ctx.fillText(labels[i], x + barW / 2, h - 4 * dpr);
+        }
+      }
+
+      function drawGpsTrack() {
+        if (!state.gps.enabled || state.gps.track.length < 2) return;
+        const canvas = el.gpsCanvas;
+        resizeCanvas(canvas);
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        const dpr = window.devicePixelRatio || 1;
+        ctx.clearRect(0, 0, w, h);
+
+        let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+        for (const p of state.gps.track) {
+          if (p.lat < minLat) minLat = p.lat;
+          if (p.lat > maxLat) maxLat = p.lat;
+          if (p.lon < minLon) minLon = p.lon;
+          if (p.lon > maxLon) maxLon = p.lon;
+        }
+        const spanLat = Math.max(0.0002, maxLat - minLat);
+        const spanLon = Math.max(0.0002, maxLon - minLon);
+        const pad = 14 * dpr;
+
+        for (let i = 1; i < state.gps.track.length; i++) {
+          const p0 = state.gps.track[i - 1];
+          const p1 = state.gps.track[i];
+          const x0 = pad + ((p0.lon - minLon) / spanLon) * (w - pad * 2);
+          const y0 = h - pad - ((p0.lat - minLat) / spanLat) * (h - pad * 2);
+          const x1 = pad + ((p1.lon - minLon) / spanLon) * (w - pad * 2);
+          const y1 = h - pad - ((p1.lat - minLat) / spanLat) * (h - pad * 2);
+          ctx.strokeStyle = p1.dropped || p1.rtt >= state.thresholds.spikeRttMs ? '#ef4444'
+            : p1.rtt >= state.thresholds.warnRttMs ? '#f59e0b' : '#10b981';
+          ctx.lineWidth = 2.5 * dpr;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+        }
+        const last = state.gps.track[state.gps.track.length - 1];
+        const lx = pad + ((last.lon - minLon) / spanLon) * (w - pad * 2);
+        const ly = h - pad - ((last.lat - minLat) / spanLat) * (h - pad * 2);
+        ctx.fillStyle = '#06b6d4';
+        ctx.beginPath();
+        ctx.arc(lx, ly, 4 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function renderLoop() {
+        if (state.dirtyCanvas) {
+          drawOscilloscope();
+          drawHistogram();
+          drawGpsTrack();
+          state.dirtyCanvas = false;
+        }
+        rafId = requestAnimationFrame(renderLoop);
+      }
+
+      // ==========================================
+      // 14. CONTROLS & INTERACTIONS
+      // ==========================================
+      function syncFullscreenUI() {
+        const isNativeFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        const isImmersive = isNativeFs || document.body.classList.contains('hud-immersive');
+        el.btnFullscreen.classList.toggle('active', isImmersive);
+        el.btnFullscreen.textContent = isImmersive ? '✕ EXIT' : '⛶ FS';
+        state.dirtyCanvas = true;
+      }
+
+      async function toggleFullscreen() {
+        const docEl = document.documentElement;
+        const isNativeFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        if (isNativeFs) {
+          try { if (document.exitFullscreen) await document.exitFullscreen(); else if (document.webkitExitFullscreen) document.webkitExitFullscreen(); } catch (_) {}
+          document.body.classList.remove('hud-immersive');
+          syncFullscreenUI();
+          logEvent('Exited fullscreen', 'info');
+          return;
+        }
+        if (document.body.classList.contains('hud-immersive')) {
+          document.body.classList.remove('hud-immersive');
+          syncFullscreenUI();
+          logEvent('Exited immersive HUD', 'info');
+          return;
+        }
+        const reqFs = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+        if (reqFs) {
+          try {
+            await reqFs.call(docEl);
+            document.body.classList.add('hud-immersive');
+            syncFullscreenUI();
+            logEvent('Fullscreen HUD active', 'info');
+            return;
+          } catch (_) {}
+        }
+        document.body.classList.add('hud-immersive');
+        syncFullscreenUI();
+        logEvent('Immersive HUD mode active', 'info');
+      }
+
+      function setChartMode(mode) {
+        state.chartMode = mode;
+        el.btnChartLine.classList.toggle('active', mode === 'line');
+        el.btnChartSmoke.classList.toggle('active', mode === 'smoke');
+        el.btnChartMulti.classList.toggle('active', mode === 'multi');
+        el.multiTargetWrap.style.display = mode === 'multi' ? 'block' : 'none';
+        if (mode === 'multi') renderMultiTargetTable();
+        state.dirtyCanvas = true;
+        saveSettings();
+        logEvent(`Oscilloscope → ${mode.toUpperCase()} mode`, 'info');
+      }
+
+      function applySimPreset(name) {
+        const p = SIM_PRESETS[name];
+        if (!p) return;
+        state.sim.baseRtt = p.baseRtt;
+        state.sim.lossRate = p.lossRate;
+        state.sim.jitterAmp = p.jitterAmp;
+        state.sim.activePreset = name;
+        el.simBaseRtt.value = p.baseRtt; el.simBaseVal.textContent = p.baseRtt + 'ms';
+        el.simLossRate.value = p.lossRate; el.simLossVal.textContent = p.lossRate + '%';
+        el.simJitterAmp.value = p.jitterAmp; el.simJitterVal.textContent = '±' + p.jitterAmp + 'ms';
+        document.querySelectorAll('.sim-preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === name));
+        saveSettings();
+        logEvent(`Sim preset: ${name.toUpperCase()}`, 'info');
+      }
+
+      function syncThresholdInputs() {
+        const t = state.thresholds;
+        el.threshWarnRtt.value = t.warnRttMs; el.threshWarnRttVal.textContent = t.warnRttMs + 'ms';
+        el.threshSpikeRtt.value = t.spikeRttMs; el.threshSpikeRttVal.textContent = t.spikeRttMs + 'ms';
+        el.threshJitterSpike.value = t.jitterSpikeMs; el.threshJitterSpikeVal.textContent = t.jitterSpikeMs + 'ms';
+        el.threshDegradedLoss.value = t.degradedLossPct; el.threshDegradedLossVal.textContent = t.degradedLossPct + '%';
+        el.threshDegradedJitter.value = t.degradedJitterMs; el.threshDegradedJitterVal.textContent = t.degradedJitterMs + 'ms';
+        updateLegendLabels();
+      }
+
+      function updateGlitchButton() {
+        const isSim = state.endpointMode === 'simulation';
+        el.btnTriggerGlitch.disabled = !isSim;
+      }
+
+      function setRate(rateMs, btn, label, activeClass) {
+        audio.init();
+        state.intervalMs = rateMs;
+        state.baseIntervalMs = rateMs;
+        el.rateLabel.textContent = label;
+        [el.btnRateAggressive, el.btnRateNormal, el.btnRateSaver].forEach(b => b.className = 'segmented-btn');
+        btn.className = `segmented-btn active ${activeClass}`;
+        logEvent(`Interval → ${rateMs}ms`, 'info');
+        saveSettings();
+      }
+
+      function setAudioMode(mode, btn, label) {
+        audio.init();
+        state.audioMode = mode;
+        el.audioModeLabel.textContent = label;
+        [el.btnAudioAll, el.btnAudioSpikes, el.btnAudioMute].forEach(b => b.className = 'segmented-btn');
+        btn.className = 'segmented-btn active';
+        logEvent(`Audio mode: ${label}`, 'info');
+        saveSettings();
+      }
+
+      function setTimingMode(useApi) {
+        state.useTimingApi = useApi;
+        el.btnTimingApi.className = useApi ? 'segmented-btn active' : 'segmented-btn';
+        el.btnTimingFetch.className = !useApi ? 'segmented-btn active' : 'segmented-btn';
+        el.timingEngineLabel.textContent = useApi ? 'Resource Timing API (H2/H3)' : 'Classic Fetch Wall-Clock';
+        saveSettings();
+      }
+
+      function initControls() {
+        el.btnFullscreen.addEventListener('click', toggleFullscreen);
+        document.addEventListener('fullscreenchange', syncFullscreenUI);
+        document.addEventListener('webkitfullscreenchange', syncFullscreenUI);
+
+        el.btnWakeLock.addEventListener('click', toggleWakeLock);
+
+        el.btnPrivacy.addEventListener('click', () => {
+          state.privacyMode = !state.privacyMode;
+          document.body.classList.toggle('privacy-mode', state.privacyMode);
+          el.btnPrivacy.classList.toggle('priv-active', state.privacyMode);
+          logEvent(`Privacy Mode: ${state.privacyMode ? 'ON (blurred)' : 'OFF'}`, 'info');
+        });
+
+        el.btnInstallPwa.addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          try {
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            logEvent(`PWA install: ${choice.outcome}`, 'info');
+            deferredInstallPrompt = null;
+            el.btnInstallPwa.style.display = 'none';
+          } catch (_) {}
+        });
+
+        // Chart Modes
+        el.btnChartLine.addEventListener('click', () => setChartMode('line'));
+        el.btnChartSmoke.addEventListener('click', () => setChartMode('smoke'));
+        el.btnChartMulti.addEventListener('click', () => setChartMode('multi'));
+
+        // Bookmarks
+        el.btnOpenBookmark.addEventListener('click', () => {
+          el.bookmarkBar.classList.toggle('open');
+          if (el.bookmarkBar.classList.contains('open')) el.bookmarkNoteInput.focus();
+        });
+
+        const dropBookmark = () => {
+          const note = (el.bookmarkNoteInput.value || '').trim() || `Marker #${state.bookmarks.length + 1}`;
+          if (state.samples.length > 0) {
+            const latest = state.samples[state.samples.length - 1];
+            latest.bookmark = note;
+            state.bookmarks.push({ sampleId: latest.id, isoTime: latest.isoTime, note });
+            logEvent(`🚩 BOOKMARK @ PKT #${latest.id}: ${note}`, 'drop');
+            state.dirtyCanvas = true;
+          }
+          el.bookmarkNoteInput.value = '';
+          el.bookmarkBar.classList.remove('open');
+        };
+        el.btnSaveBookmark.addEventListener('click', dropBookmark);
+        el.bookmarkNoteInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') dropBookmark(); });
+
+        // Focus Period Drag & Scrubbing on Oscilloscope
+        const pointerToIdx = (e) => {
+          const rect = el.oscilloscopeCanvas.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+          const startIndex = CONFIG.maxSamples - state.samples.length;
+          const rawIdx = Math.round(ratio * (CONFIG.maxSamples - 1)) - startIndex;
+          return Math.max(0, Math.min(state.samples.length - 1, rawIdx));
+        };
+
+        el.oscilloscopeCanvas.addEventListener('pointerdown', (e) => {
+          if (state.samples.length < 3) return;
+          const idx = pointerToIdx(e);
+          state.focus.dragging = true;
+          state.focus.dragOriginIdx = idx;
+          state.focus.startIdx = idx;
+          state.focus.endIdx = idx;
+        });
+
+        el.oscilloscopeCanvas.addEventListener('pointermove', (e) => {
+          if (state.samples.length === 0) return;
+          const idx = pointerToIdx(e);
+          const s = state.samples[idx];
+          if (s) {
+            el.canvasTooltip.style.display = 'block';
+            const bm = s.bookmark ? ` 🚩${s.bookmark}` : '';
+            el.canvasTooltip.textContent = s.dropped
+              ? `PKT #${s.id} ✕ DROPPED (${s.method})${bm}`
+              : `PKT #${s.id}: ${Math.round(s.rtt)}ms [${s.method}] | J:${s.jitter}ms${bm}`;
+          }
+          if (state.focus.dragging) {
+            state.focus.active = true;
+            state.focus.startIdx = state.focus.dragOriginIdx;
+            state.focus.endIdx = idx;
+            updateFocusBanner();
+            state.dirtyCanvas = true;
+            updateHUD();
+          }
+        });
+
+        const endDrag = () => {
+          if (state.focus.dragging) {
+            state.focus.dragging = false;
+            if (Math.abs(state.focus.endIdx - state.focus.startIdx) < 2) {
+              // Single tap doesn't lock a 1-sample focus
+              state.focus.active = false;
+              updateFocusBanner();
+              state.dirtyCanvas = true;
+              updateHUD();
+            }
+          }
+        };
+        window.addEventListener('pointerup', endDrag);
+        el.oscilloscopeCanvas.addEventListener('pointerleave', () => {
+          if (!state.focus.dragging) el.canvasTooltip.style.display = 'none';
+        });
+
+        el.btnSnapLive.addEventListener('click', () => {
+          state.focus.active = false;
+          updateFocusBanner();
+          state.dirtyCanvas = true;
+          updateHUD();
+        });
+
+        // Bufferbloat & GPS
+        el.btnRunBufferbloat.addEventListener('click', runBufferbloatTest);
+        el.btnToggleGps.addEventListener('click', toggleGps);
+
+        // Toggle Run
+        el.btnToggleRun.addEventListener('click', () => {
+          audio.init();
+          state.running = !state.running;
+          if (state.running) {
+            el.btnToggleRun.className = 'btn-tactical btn-primary';
+            el.btnToggleIcon.textContent = '■';
+            el.btnToggleText.textContent = 'PAUSE PROBE';
+            logEvent('Probing resumed', 'info');
+            executeSinglePing();
+          } else {
+            el.btnToggleRun.className = 'btn-tactical btn-primary running';
+            el.btnToggleIcon.textContent = '▶';
+            el.btnToggleText.textContent = 'RESUME PROBE';
+            logEvent('Probing paused', 'info');
+            if (timerId) { clearTimeout(timerId); timerId = null; }
+            if (activeAbortController) { try { activeAbortController.abort(); } catch (_) {} }
+            state.probeInFlight = false;
+            updateHUD();
+          }
+        });
+
+        // Rate
+        el.btnRateAggressive.addEventListener('click', () => setRate(50, el.btnRateAggressive, 'Aggressive (50ms)', 'active-aggressive'));
+        el.btnRateNormal.addEventListener('click', () => setRate(200, el.btnRateNormal, 'Normal (200ms)', 'active-normal'));
+        el.btnRateSaver.addEventListener('click', () => setRate(1000, el.btnRateSaver, 'Battery Saver (1000ms)', 'active-saver'));
+
+        // Audio
+        el.btnAudioAll.addEventListener('click', () => setAudioMode('all', el.btnAudioAll, 'All Pings'));
+        el.btnAudioSpikes.addEventListener('click', () => setAudioMode('spikes', el.btnAudioSpikes, 'Drops & Spikes'));
+        el.btnAudioMute.addEventListener('click', () => setAudioMode('mute', el.btnAudioMute, 'Muted'));
+
+        el.volumeSlider.addEventListener('input', (e) => {
+          audio.init();
+          const val = parseInt(e.target.value, 10);
+          state.volume = val / 100;
+          el.volumeVal.textContent = val + '%';
+          audio.setVolume(state.volume);
+          saveSettings();
+        });
+
+        // Endpoint
+        el.endpointSelect.addEventListener('change', (e) => {
+          audio.init();
+          const prev = state.endpointMode;
+          state.endpointMode = e.target.value;
+          const isSim = state.endpointMode === 'simulation';
+          const isCustom = state.endpointMode === 'custom';
+          const isWs = state.endpointMode === 'websocket';
+          const isRtc = state.endpointMode === 'webrtc';
+          const isHttp = !isSim && !isWs && !isRtc;
+
+          if (prev === 'websocket' && !isWs) wsClient.close();
+          if (prev === 'webrtc' && !isRtc) rtcClient.close();
+
+          el.simSettingsPanel.style.display = isSim ? 'block' : 'none';
+          el.customUrlInput.style.display = isCustom ? 'block' : 'none';
+          el.wsSettingsPanel.style.display = isWs ? 'block' : 'none';
+          el.webrtcSettingsPanel.style.display = isRtc ? 'block' : 'none';
+          el.httpTimingRow.style.display = isHttp ? 'flex' : 'none';
+          updateGlitchButton();
+
+          const map = {
+            cloudflare: 'Cloudflare CDN',
+            google: 'Google Anycast',
+            yandex: 'Yandex Anycast',
+            websocket: 'WebSocket Echo (WSS)',
+            webrtc: 'WebRTC DataChannel (UDP)',
+            simulation: 'Synthetic Simulation',
+            custom: 'Custom HTTP URL'
+          };
+          el.targetModeLabel.textContent = map[state.endpointMode] || 'Endpoint';
+          logEvent(`Target → ${map[state.endpointMode]}`, 'info');
+          saveSettings();
+        });
+
+        el.customUrlInput.addEventListener('change', (e) => { state.customUrl = e.target.value.trim(); saveSettings(); });
+        el.wsUrlInput.addEventListener('change', (e) => { state.wsUrl = e.target.value.trim(); wsClient.close(); saveSettings(); });
+        el.webhookUrlInput.addEventListener('change', (e) => { state.webhookUrl = e.target.value.trim(); saveSettings(); logEvent('Webhook URL saved', 'info'); });
+
+        el.btnTimingApi.addEventListener('click', () => { setTimingMode(true); logEvent('HTTP engine → Resource Timing API', 'info'); });
+        el.btnTimingFetch.addEventListener('click', () => { setTimingMode(false); logEvent('HTTP engine → Classic Fetch', 'info'); });
+
+        // Sim sliders
+        el.simBaseRtt.addEventListener('input', (e) => { state.sim.baseRtt = parseInt(e.target.value, 10); el.simBaseVal.textContent = state.sim.baseRtt + 'ms'; state.sim.activePreset = null; document.querySelectorAll('.sim-preset-btn').forEach(b => b.classList.remove('active')); saveSettings(); });
+        el.simLossRate.addEventListener('input', (e) => { state.sim.lossRate = parseInt(e.target.value, 10); el.simLossVal.textContent = state.sim.lossRate + '%'; state.sim.activePreset = null; document.querySelectorAll('.sim-preset-btn').forEach(b => b.classList.remove('active')); saveSettings(); });
+        el.simJitterAmp.addEventListener('input', (e) => { state.sim.jitterAmp = parseInt(e.target.value, 10); el.simJitterVal.textContent = '±' + state.sim.jitterAmp + 'ms'; state.sim.activePreset = null; document.querySelectorAll('.sim-preset-btn').forEach(b => b.classList.remove('active')); saveSettings(); });
+        document.querySelectorAll('.sim-preset-btn').forEach(btn => btn.addEventListener('click', () => applySimPreset(btn.dataset.preset)));
+
+        // Accordions
+        el.btnToggleThresholds.addEventListener('click', () => {
+          const open = el.thresholdsPanel.classList.toggle('open');
+          el.thresholdsToggleCaret.textContent = open ? '▾ HIDE' : '▸ EXPAND';
+        });
+        el.btnToggleAlerting.addEventListener('click', () => {
+          const open = el.alertingPanel.classList.toggle('open');
+          el.alertingToggleCaret.textContent = open ? '▾ HIDE' : '▸ EXPAND';
+        });
+
+        // Smart Alerting toggles
+        el.chkAntiFlap.addEventListener('change', (e) => { state.alerting.antiFlap = e.target.checked; saveSettings(); });
+        el.chkBaselineDrift.addEventListener('change', (e) => { state.alerting.baselineDrift = e.target.checked; saveSettings(); });
+        el.chkIntervalBoost.addEventListener('change', (e) => { state.alerting.intervalBoost = e.target.checked; saveSettings(); });
+
+        // Threshold sliders
+        el.threshWarnRtt.addEventListener('input', (e) => {
+          const val = parseInt(e.target.value, 10);
+          if (val >= state.thresholds.spikeRttMs) { state.thresholds.spikeRttMs = Math.min(500, val + 10); el.threshSpikeRtt.value = state.thresholds.spikeRttMs; el.threshSpikeRttVal.textContent = state.thresholds.spikeRttMs + 'ms'; }
+          state.thresholds.warnRttMs = val; el.threshWarnRttVal.textContent = val + 'ms';
+          updateLegendLabels(); state.dirtyCanvas = true; updateHUD(); saveSettings();
+        });
+        el.threshSpikeRtt.addEventListener('input', (e) => {
+          const val = parseInt(e.target.value, 10);
+          if (val <= state.thresholds.warnRttMs) { state.thresholds.warnRttMs = Math.max(15, val - 10); el.threshWarnRtt.value = state.thresholds.warnRttMs; el.threshWarnRttVal.textContent = state.thresholds.warnRttMs + 'ms'; }
+          state.thresholds.spikeRttMs = val; el.threshSpikeRttVal.textContent = val + 'ms';
+          updateLegendLabels(); state.dirtyCanvas = true; updateHUD(); saveSettings();
+        });
+        el.threshJitterSpike.addEventListener('input', (e) => { state.thresholds.jitterSpikeMs = parseInt(e.target.value, 10); el.threshJitterSpikeVal.textContent = state.thresholds.jitterSpikeMs + 'ms'; saveSettings(); });
+        el.threshDegradedLoss.addEventListener('input', (e) => { state.thresholds.degradedLossPct = parseInt(e.target.value, 10); el.threshDegradedLossVal.textContent = state.thresholds.degradedLossPct + '%'; updateHUD(); saveSettings(); });
+        el.threshDegradedJitter.addEventListener('input', (e) => { state.thresholds.degradedJitterMs = parseInt(e.target.value, 10); el.threshDegradedJitterVal.textContent = state.thresholds.degradedJitterMs + 'ms'; updateHUD(); saveSettings(); });
+        el.btnResetThresholds.addEventListener('click', () => { state.thresholds = { ...DEFAULT_THRESHOLDS }; syncThresholdInputs(); state.dirtyCanvas = true; updateHUD(); saveSettings(); logEvent('Thresholds reset', 'info'); });
+
+        // Glitch & Reset
+        el.btnTriggerGlitch.addEventListener('click', () => {
+          if (state.endpointMode !== 'simulation') return;
+          audio.init();
+          state.sim.forceGlitchCount += 3;
+          logEvent('MANUAL GLITCH burst injected', 'drop');
+          haptic(50);
+        });
+
+        el.btnResetStats.addEventListener('click', () => {
+          audio.init();
+          state.totalSent = 0; state.totalReceived = 0; state.totalLost = 0;
+          state.currentRtt = null; state.minRtt = Infinity; state.maxRtt = 0;
+          state.meanRtt = 0; state.sumRtt = 0; state.rollingJitter = 0;
+          state.maxJitter = 0; state.lastValidRtt = null; state.lastDelta = 0;
+          state.samples = []; state.allSamples = []; state.buckets = [0, 0, 0, 0, 0, 0, 0];
+          state.recentIntervals = []; state.lastP95 = null; state.lastValidCount = 0;
+          state.tisCounts = { opt: 0, warn: 0, deg: 0 };
+          state.bookmarks = []; state.incidents = []; state.activeIncident = null;
+          state.gps.track = []; state.focus.active = false;
+          state.alerting.issueProb = 0; state.alerting.latchedDegraded = false;
+          state.startTime = performance.now();
+          initMultiStats();
+          renderTopIncidents();
+          updateFocusBanner();
+          state.dirtyCanvas = true;
+          logEvent('Statistics, incidents & buffers reset', 'info');
+          updateHUD();
+        });
+
+        // Export & Copy
+        el.btnExportCsv.addEventListener('click', exportSamplesCsv);
+        el.btnExportJson.addEventListener('click', exportSamplesJson);
+
+        el.btnCopyStats.addEventListener('click', async () => {
+          const loss = state.totalSent > 0 ? ((state.totalLost / state.totalSent) * 100).toFixed(1) : '0.0';
+          const text = [
+            `Network Telemetry Radar v4.0 PRO`,
+            `Time: ${new Date().toISOString()}`,
+            `Network: ${buildNetTypeLabel()} | Endpoint: ${state.endpointMode} (${state.lastProbeMethod})`,
+            `QoE: Orb=${el.valOrbScore.textContent}/100 | MOS=${el.valMosScore.textContent} | Gaming=${el.aimGaming.textContent} | RTC=${el.aimRtc.textContent}`,
+            `Samples: ${state.totalReceived}/${state.totalSent} | Loss: ${loss}%`,
+            `RTT: cur=${state.currentRtt ?? '--'} min=${state.minRtt === Infinity ? '--' : Math.round(state.minRtt)} max=${state.maxRtt || '--'} mean=${state.meanRtt || '--'} p95=${state.lastP95 ?? '--'}`,
+            `Jitter: ${(Math.round(state.rollingJitter * 10) / 10).toFixed(1)}ms | Bufferbloat: ${state.bloat.grade || '--'}`
+          ].join('\n');
+          let copied = false;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try { await navigator.clipboard.writeText(text); copied = true; } catch (_) {}
+          }
+          if (!copied) {
+            try {
+              const ta = document.createElement('textarea');
+              ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+              document.body.appendChild(ta); ta.select(); copied = document.execCommand('copy'); document.body.removeChild(ta);
+            } catch (_) {}
+          }
+          logEvent(copied ? 'Stats copied to clipboard' : 'Clipboard unavailable', copied ? 'info' : 'jitter');
+        });
+
+        el.btnClearLog.addEventListener('click', () => { el.logFeed.innerHTML = ''; logEvent('Log cleared', 'info'); });
+        window.addEventListener('resize', () => { state.dirtyCanvas = true; });
+
+        // Visibility API + Wake Lock auto-reacquire
+        document.addEventListener('visibilitychange', () => {
+          const hidden = document.hidden;
+          el.visibilityLabel.textContent = hidden ? 'BG' : 'FG';
+          if (!hidden && state.wakeLock.enabled) {
+            acquireWakeLock();
+          }
+          if (!state.autoPauseOnHidden) return;
+          if (hidden && state.running) {
+            state.running = false;
+            if (timerId) { clearTimeout(timerId); timerId = null; }
+            if (activeAbortController) { try { activeAbortController.abort(); } catch (_) {} }
+            state.probeInFlight = false;
+            el.btnToggleRun.className = 'btn-tactical btn-primary running';
+            el.btnToggleIcon.textContent = '▶';
+            el.btnToggleText.textContent = 'RESUME PROBE';
+            logEvent('Auto-paused (background)', 'info');
+            updateHUD();
+          } else if (!hidden && !state.running) {
+            logEvent('App foreground — press Resume to continue', 'info');
+          }
+        });
+      }
+
+      // ==========================================
+      // 15. BOOT
+      // ==========================================
+      function applyLoadedSettingsToUI() {
+        if (state.baseIntervalMs === 50) setRate(50, el.btnRateAggressive, 'Aggressive (50ms)', 'active-aggressive');
+        else if (state.baseIntervalMs === 200) setRate(200, el.btnRateNormal, 'Normal (200ms)', 'active-normal');
+        else setRate(1000, el.btnRateSaver, 'Battery Saver (1000ms)', 'active-saver');
+
+        if (state.audioMode === 'spikes') setAudioMode('spikes', el.btnAudioSpikes, 'Drops & Spikes');
+        else if (state.audioMode === 'mute') setAudioMode('mute', el.btnAudioMute, 'Muted');
+        else setAudioMode('all', el.btnAudioAll, 'All Pings');
+
+        el.volumeSlider.value = Math.round(state.volume * 100);
+        el.volumeVal.textContent = Math.round(state.volume * 100) + '%';
+
+        setTimingMode(state.useTimingApi);
+        el.wsUrlInput.value = state.wsUrl;
+        el.webhookUrlInput.value = state.webhookUrl;
+        if (state.customUrl) el.customUrlInput.value = state.customUrl;
+
+        el.chkAntiFlap.checked = state.alerting.antiFlap;
+        el.chkBaselineDrift.checked = state.alerting.baselineDrift;
+        el.chkIntervalBoost.checked = state.alerting.intervalBoost;
+
+        el.endpointSelect.value = state.endpointMode;
+        el.endpointSelect.dispatchEvent(new Event('change'));
+        setChartMode(state.chartMode);
+
+        el.simBaseRtt.value = state.sim.baseRtt; el.simBaseVal.textContent = state.sim.baseRtt + 'ms';
+        el.simLossRate.value = state.sim.lossRate; el.simLossVal.textContent = state.sim.lossRate + '%';
+        el.simJitterAmp.value = state.sim.jitterAmp; el.simJitterVal.textContent = '±' + state.sim.jitterAmp + 'ms';
+        if (state.sim.activePreset) {
+          document.querySelectorAll('.sim-preset-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === state.sim.activePreset));
+        }
+        syncThresholdInputs();
+      }
+
+      function boot() {
+        loadSettings();
+        initPwaManifest();
+        initNetworkMonitor();
+        initControls();
+        applyLoadedSettingsToUI();
+        updateGlitchButton();
+
+        logEvent('System ready — v4.0 PRO Mobile HUD', 'info');
+        logEvent('Drag oscilloscope to set Focus Period; tap + MARK for bookmarks', 'info');
+
+        const unlock = () => {
+          userHasInteracted = true;
+          audio.init();
+          window.removeEventListener('click', unlock);
+          window.removeEventListener('touchstart', unlock);
+        };
+        window.addEventListener('click', unlock, { once: true });
+        window.addEventListener('touchstart', unlock, { once: true });
+
+        rafId = requestAnimationFrame(renderLoop);
+        executeSinglePing();
+
+        setInterval(() => {
+          if (!state.running) {
+            el.uptimeLabel.textContent = 'UP: ' + formatUptime(performance.now() - state.startTime);
+          }
+        }, 1000);
+      }
+
+      if (document.readyState === 'loading') {
+        window.addEventListener('DOMContentLoaded', boot);
+      } else {
+        boot();
+      }
+    })();
+  </script>
+</body>
+</html>

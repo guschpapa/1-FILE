@@ -1,0 +1,612 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<singlefile_html_catalog generated="2026-11-27T05:38:44+03:00">
+  <category id="curated_lists" name="Курируемые списки, каталоги и форумы">
+    <resource>
+      <name>charmfrog/awesome-singlefile-tools</name>
+      <url>https://github.com/charmfrog/awesome-singlefile-tools</url>
+      <description>Курируемый список автономных local-first HTML-приложений без зависимостей и сборки (включая Teddy Wiki Lite)</description>
+    </resource>
+    <resource>
+      <name>r/coolgithubprojects — awesome_singlefile_tools</name>
+      <url>https://www.reddit.com/r/coolgithubprojects/comments/1wwepqy/awesome_singlefile_tools_curated_zerodependency/</url>
+      <description>Обсуждение awesome-singlefile-tools на Reddit</description>
+    </resource>
+    <resource>
+      <name>r/localfirst — why deal with node_modules</name>
+      <url>https://www.reddit.com/r/localfirst/comments/1wwekee/why_deal_with_node_modules_when_a_single_html/</url>
+      <description>Обсуждение однофайловых HTML-приложений на Reddit</description>
+    </resource>
+    <resource>
+      <name>tools.simonwillison.net</name>
+      <url>https://tools.simonwillison.net/</url>
+      <description>Эталонная коллекция из 245+ одностраничных HTML+JS утилит Саймона Уиллисона</description>
+    </resource>
+    <resource>
+      <name>tools.simonwillison.net/colophon</name>
+      <url>https://tools.simonwillison.net/colophon</url>
+      <description>Каталог colophon коллекции Саймона Уиллисона</description>
+    </resource>
+    <resource>
+      <name>Useful patterns for building HTML tools</name>
+      <url>https://simonwillison.net/2025/Dec/10/html-tools/</url>
+      <description>Статья Саймона Уиллисона о паттернах создания однофайловых HTML-утилит</description>
+    </resource>
+    <resource>
+      <name>iamsingle.app</name>
+      <url>https://iamsingle.app</url>
+      <description>Специализированный каталог SFWA (Single-File Web Apps) с рейтингом по звёздам GitHub и проверкой автономности</description>
+    </resource>
+    <resource>
+      <name>calebmadrigal/Single-File-Web-Apps</name>
+      <url>https://github.com/calebmadrigal/Single-File-Web-Apps</url>
+      <description>Классический курируемый GitHub-список однофайловых веб-приложений со встроенными ассетами</description>
+    </resource>
+    <resource>
+      <name>GitHub Topic: #single-file-html</name>
+      <url>https://github.com/topics/single-file-html</url>
+      <description>Живой топик GitHub для однофайловых HTML-проектов</description>
+    </resource>
+    <resource>
+      <name>GitHub Topic: #single-file-apps</name>
+      <url>https://github.com/topics/single-file-apps</url>
+      <description>Живой топик GitHub для однофайловых приложений</description>
+    </resource>
+    <resource>
+      <name>GitHub Topic: #no-build-step (HTML)</name>
+      <url>https://github.com/topics/no-build-step?l=html</url>
+      <description>Топик GitHub для HTML-проектов без шага сборки</description>
+    </resource>
+    <resource>
+      <name>Talk TiddlyWiki</name>
+      <url>https://talk.tiddlywiki.org/</url>
+      <description>Форум сообщества TiddlyWiki по самомодифицирующимся HTML-квайнам</description>
+    </resource>
+    <resource>
+      <name>Malleable Systems Collective</name>
+      <url>https://malleable.systems/</url>
+      <description>Сообщество по локальному «пластичному» софту</description>
+    </resource>
+  </category>
+
+  <category id="github_collections" name="Готовые GitHub-коллекции утилит (для GitHub / URL)">
+    <resource env="file://">
+      <name>guschpapa/singlefile-tools-pack</name>
+      <url>https://github.com/guschpapa/singlefile-tools-pack</url>
+      <description>Частный репозиторий с 6 новыми автономными PWA-одностраничниками и архивом из этого диалога</description>
+    </resource>
+    <resource env="file://">
+      <name>simonw/tools</name>
+      <url>https://github.com/simonw/tools</url>
+      <description>Исходники коллекции Саймона Уиллисона</description>
+    </resource>
+    <resource env="file://">
+      <name>praveenscience/One-File-Tools</name>
+      <url>https://github.com/praveenscience/One-File-Tools</url>
+      <description>Коллекция лёгких разработческих утилит по принципу «один инструмент = один .html файл»</description>
+    </resource>
+    <resource env="file://">
+      <name>drakeaxelrod/single-html-file-apps</name>
+      <url>https://github.com/drakeaxelrod/single-html-file-apps</url>
+      <description>Подборка автономных одностраничных веб-приложений и портативных демо-утилит без сборки</description>
+    </resource>
+    <resource env="file://">
+      <name>crypdick/tools</name>
+      <url>https://github.com/crypdick/tools</url>
+      <description>Коллекция простых самодостаточных одностраничных HTML-инструментов</description>
+    </resource>
+    <resource env="file://">
+      <name>DFabric/browser-tools</name>
+      <url>https://github.com/DFabric/browser-tools</url>
+      <description>Набор офлайн-утилит для браузера, раздаваемых статикой</description>
+    </resource>
+    <resource env="file://">
+      <name>feddernico/onepage-webapps</name>
+      <url>https://github.com/feddernico/onepage-webapps</url>
+      <description>Коллекция небольших одностраничных веб-приложений на чистых HTML, CSS и JS</description>
+    </resource>
+    <resource env="file://">
+      <name>chicogong/html-tools</name>
+      <url>https://github.com/chicogong/html-tools</url>
+      <description>Коллекция из 1 080+ однофайловых утилит без сборки с акцентом на офлайн и приватность</description>
+    </resource>
+    <resource env="file://">
+      <name>yurukusa/dev-toolkit</name>
+      <url>https://github.com/yurukusa/dev-toolkit</url>
+      <description>Коллекция из 440+ автономных однофайловых .html утилит для разработчиков</description>
+    </resource>
+    <resource env="file://">
+      <name>yurukusa.github.io</name>
+      <url>https://yurukusa.github.io/</url>
+      <description>Витрина коллекции yurukusa/dev-toolkit</description>
+    </resource>
+    <resource env="file://">
+      <name>dave1010/tools</name>
+      <url>https://github.com/dave1010/tools</url>
+      <description>Коллекция браузерных утилит и отладчиков, вдохновлённая simonw/tools</description>
+    </resource>
+    <resource env="file://">
+      <name>tools.dave.engineer</name>
+      <url>https://tools.dave.engineer</url>
+      <description>Витрина коллекции dave1010/tools</description>
+    </resource>
+    <resource env="file://">
+      <name>virtualarchitectures/Browser-Tools</name>
+      <url>https://github.com/virtualarchitectures/Browser-Tools</url>
+      <description>Набор однофайловых утилит для приватности, безопасности и работы с текстом</description>
+    </resource>
+    <resource env="file://">
+      <name>dxviie/tools</name>
+      <url>https://github.com/dxviie/tools</url>
+      <description>Подборка самодостаточных HTML+JS инструментов от David Vandenbogaerde</description>
+    </resource>
+    <resource env="file://">
+      <name>VarunBarad/tools</name>
+      <url>https://github.com/VarunBarad/tools</url>
+      <description>Коллекция одностраничных утилит (вёрстка изображений, подготовка PDF и др.)</description>
+    </resource>
+    <resource env="file://">
+      <name>PromptFerret/tools</name>
+      <url>https://github.com/PromptFerret/tools</url>
+      <description>Открытые одностраничные утилиты для ИИ-воркфлоу, форматирования текста и чат-ботов</description>
+    </resource>
+    <resource env="file://">
+      <name>mmrahmanbappi/100-vanilla-javascript-projects</name>
+      <url>https://github.com/mmrahmanbappi/100-vanilla-javascript-projects</url>
+      <description>100 изолированных мини-приложений на чистом JS в отдельных HTML-демо</description>
+    </resource>
+    <resource env="file://">
+      <name>tools.vinlam.com</name>
+      <url>https://tools.vinlam.com</url>
+      <description>Коллекция лёгких HTML-утилит по паттернам simonw/tools</description>
+    </resource>
+    <resource env="file://">
+      <name>vince-lam</name>
+      <url>https://github.com/vince-lam</url>
+      <description>GitHub-профиль автора tools.vinlam.com</description>
+    </resource>
+    <resource env="file://">
+      <name>huangziwei/tools</name>
+      <url>https://github.com/huangziwei/tools</url>
+      <description>Подборка легковесных утилит в отдельных самодостаточных HTML-документах</description>
+    </resource>
+    <resource env="file://">
+      <name>jbaranski/tools.jeffsoftware.com</name>
+      <url>https://github.com/jbaranski/tools.jeffsoftware.com</url>
+      <description>Набор инженерных одностраничных утилит (TPS, iCal, генераторы) по паттернам simonw/tools</description>
+    </resource>
+    <resource env="file://">
+      <name>sysid/simonw_tools</name>
+      <url>https://github.com/sysid/simonw_tools</url>
+      <description>Расширенный форк и коллекция промпт-сгенерированных HTML-инструментов</description>
+    </resource>
+    <resource env="file://">
+      <name>daniboygg/tools</name>
+      <url>https://github.com/daniboygg/tools</url>
+      <description>Персональная коллекция одностраничных браузерных генераторов и микро-утилит</description>
+    </resource>
+    <resource env="file://">
+      <name>Jaidevstudio/DevToolkit</name>
+      <url>https://github.com/Jaidevstudio/DevToolkit</url>
+      <description>Модульная коллекция веб-утилит для разработчиков на чистых HTML, CSS и JS</description>
+    </resource>
+    <resource env="file://">
+      <name>Vijay-Duke/devtoolbox</name>
+      <url>https://github.com/Vijay-Duke/devtoolbox</url>
+      <description>Минималистичный офлайн-набор инструментов разработчика</description>
+    </resource>
+    <resource env="file://">
+      <name>justhtmls/html-tools</name>
+      <url>https://github.com/justhtmls/html-tools</url>
+      <description>Открытая коллекция однофайловых инструментов JustHTMLs</description>
+    </resource>
+    <resource env="file://">
+      <name>mosquito/swiss-knife</name>
+      <url>https://github.com/mosquito/swiss-knife</url>
+      <description>100% клиентский «швейцарский нож» разработчика без сетевых вызовов</description>
+    </resource>
+  </category>
+
+  <category id="created_tools" name="Созданные в диалоге автономные PWA-инструменты">
+    <resource env="file://">
+      <name>1_SFWA_Auditor_Packer.html</name>
+      <url>https://github.com/guschpapa/singlefile-tools-pack/blob/main/1_SFWA_Auditor_Packer.html</url>
+      <description>Аудит .html-утилит в Blob Web Worker (CDN, eval, innerHTML) и упаковка зависимостей в офлайн-файл</description>
+    </resource>
+    <resource env="file://">
+      <name>2_AirGap_PCAP_HAR_Forensics.html</name>
+      <url>https://github.com/guschpapa/singlefile-tools-pack/blob/main/2_AirGap_PCAP_HAR_Forensics.html</url>
+      <description>Офлайн-анализатор .har/.pcap дампов с автопоиском JWT, Bearer, API-ключей и экспортом IOC</description>
+    </resource>
+    <resource env="static-host">
+      <name>3_WebSerial_Logic_Sniffer.html</name>
+      <url>https://github.com/guschpapa/singlefile-tools-pack/blob/main/3_WebSerial_Logic_Sniffer.html</url>
+      <description>Браузерный осциллограф и UART/HEX-сниффер поверх WebSerial и WebAudio</description>
+    </resource>
+    <resource env="file://">
+      <name>4_Bytebeat_Shader_LiveStudio.html</name>
+      <url>https://github.com/guschpapa/singlefile-tools-pack/blob/main/4_Bytebeat_Shader_LiveStudio.html</url>
+      <description>Лайвкодинг-студия Bytebeat + WebGL2/GLSL с записью видео в .webm</description>
+    </resource>
+    <resource env="file://">
+      <name>5_GGUF_Safetensors_XRay.html</name>
+      <url>https://github.com/guschpapa/singlefile-tools-pack/blob/main/5_GGUF_Safetensors_XRay.html</url>
+      <description>Мгновенный инспектор заголовков .gguf и .safetensors через File.slice() с оценкой VRAM</description>
+    </resource>
+    <resource env="file://">
+      <name>6_Quine_CRM_LocalGraph.html</name>
+      <url>https://github.com/guschpapa/singlefile-tools-pack/blob/main/6_Quine_CRM_LocalGraph.html</url>
+      <description>Самомодифицирующаяся база знаний и CRM с графом связей и кнопкой Save Self (Quine)</description>
+    </resource>
+    <resource>
+      <name>singlefile-tools-pack.zip (Google Drive)</name>
+      <url>https://drive.google.com/file/d/1N-FZLy65HNXX-nKppu9PjwDUhOvCaeOs/view?usp=drivesdk</url>
+      <description>Архив со всеми 6 созданными одностраничниками на Google Диске (guschpapa@gmail.com)</description>
+    </resource>
+  </category>
+
+  <category id="offsec_airgap" name="OffSec, Red-Team, OSINT и Air-Gapped арсенал">
+    <resource env="file://">
+      <name>NakliTechie/BOFH</name>
+      <url>https://github.com/NakliTechie/BOFH</url>
+      <description>Сисадминский/инфобез-комбайн в одном .html (50+ модулей: HEX, JWT, регулярки, кодеки)</description>
+    </resource>
+    <resource env="file://">
+      <name>delbyte/redfront</name>
+      <url>https://github.com/delbyte/redfront</url>
+      <description>Однофайловый OSINT-инструмент для враждебных и узкоканальных сетей</description>
+    </resource>
+    <resource env="file://">
+      <name>osintshifu/querytool</name>
+      <url>https://github.com/osintshifu/querytool</url>
+      <description>Локальный однофайловый конструктор OSINT-запросов и справочник источников</description>
+    </resource>
+    <resource env="file://">
+      <name>Cyber-Autopsie/PenTest-Toolkit-Pro</name>
+      <url>https://github.com/Cyber-Autopsie/PenTest-Toolkit-Pro</url>
+      <description>Офлайновый набор утилит для пентеста и аудита безопасности в одном .html</description>
+    </resource>
+    <resource env="file://">
+      <name>tripping-alien/HackersCheatsheet</name>
+      <url>https://github.com/tripping-alien/HackersCheatsheet</url>
+      <description>Портативная одностраничная шпаргалка с 20+ категориями CLI-команд</description>
+    </resource>
+    <resource env="static-host">
+      <name>atish53481/JWT-Attack-Forge</name>
+      <url>https://github.com/atish53481/JWT-Attack-Forge</url>
+      <description>Однофайловая лаборатория для проверки уязвимостей JWT на Web Crypto API</description>
+    </resource>
+    <resource env="file://">
+      <name>andrii2g/jwt-inspector</name>
+      <url>https://github.com/andrii2g/jwt-inspector</url>
+      <description>Офлайновый однофайловый декодер и верификатор JWT</description>
+    </resource>
+    <resource env="file://">
+      <name>sakimura/sd-jwt-decoder</name>
+      <url>https://github.com/sakimura/sd-jwt-decoder</url>
+      <description>Офлайновый однофайловый декодер и верификатор SD-JWT</description>
+    </resource>
+    <resource env="file://">
+      <name>0dayCTF/reverse-shell-generator</name>
+      <url>https://github.com/0dayCTF/reverse-shell-generator</url>
+      <description>Генератор reverse-shell пейлоадов для CTF и аудитов</description>
+    </resource>
+    <resource env="file://">
+      <name>weibell/reverse-shell-generator</name>
+      <url>https://github.com/weibell/reverse-shell-generator</url>
+      <description>Альтернативный однофайловый генератор reverse-shell пейлоадов</description>
+    </resource>
+    <resource env="static-host">
+      <name>ProfessorQuantumUniverse/QR-Stream</name>
+      <url>https://github.com/ProfessorQuantumUniverse/QR-Stream</url>
+      <description>Оптическая передача файлов через air-gap потоком анимированных QR-кодов</description>
+    </resource>
+    <resource env="file://">
+      <name>gchq/CyberChef</name>
+      <url>https://github.com/gchq/CyberChef</url>
+      <description>Швейцарский нож для криптографии, декодирования и анализа данных (есть однофайловый релиз)</description>
+    </resource>
+    <resource env="file://">
+      <name>Foxanthrope/BurpQuest</name>
+      <url>https://github.com/Foxanthrope/BurpQuest</url>
+      <description>Офлайновая утилита в одном HTML-файле для анализа HTTP/XML-выгрузок Burp Suite</description>
+    </resource>
+    <resource env="file://">
+      <name>Hypervault</name>
+      <url>https://hypervault.github.io</url>
+      <description>Однофайловая клиентская утилита шифрования (Triplesec), генерирующая саморасшифровывающийся .html</description>
+    </resource>
+  </category>
+
+  <category id="hardware_sdr" name="Аппаратный андеграунд (SDR, PCB, WebSerial, WebBluetooth)">
+    <resource env="static-host">
+      <name>diddy-boy/OFFgrid-SDR</name>
+      <url>https://github.com/diddy-boy/OFFgrid-SDR</url>
+      <description>Полностью автономный SDR-радиоприёмник в одном index.html (RTL-SDR, SDRplay, FM/DAB+/FT8)</description>
+    </resource>
+    <resource env="static-host">
+      <name>Hackaday.io: OFFgrid-SDR</name>
+      <url>https://hackaday.io/project/206845-offgrid-sdr</url>
+      <description>Страница проекта OFFgrid-SDR на Hackaday.io</description>
+    </resource>
+    <resource env="file://">
+      <name>VisualGerber</name>
+      <url>https://wespeakenglish.github.io/VisualGerber/</url>
+      <description>2D/3D-просмотрщик печатных плат (Gerber, Excellon, Pick&amp;Place) в одном .html файле</description>
+    </resource>
+    <resource env="file://">
+      <name>Hackaday.io: VisualGerber</name>
+      <url>https://hackaday.io/project/201202-gerber-viewer-that-fits-in-one-html-file</url>
+      <description>Страница проекта VisualGerber на Hackaday.io</description>
+    </resource>
+    <resource env="static-host">
+      <name>R-S-Nithesh/FlashForge</name>
+      <url>https://github.com/R-S-Nithesh/FlashForge</url>
+      <description>Однофайловый WebSerial-флешер .bin-прошивок для ESP32/ESP8266 с терминалом</description>
+    </resource>
+    <resource env="static-host">
+      <name>vqtuan789/Flasher_firmware</name>
+      <url>https://github.com/vqtuan789/Flasher_firmware</url>
+      <description>Автономный однофайловый портал прошивки ESP32 через WebSerial</description>
+    </resource>
+    <resource env="static-host">
+      <name>naseem-shawarba/esp-ble-sdk</name>
+      <url>https://github.com/naseem-shawarba/esp-ble-sdk</url>
+      <description>Однофайловое WebBluetooth-демо для обмена JSON-командами с ESP32 по BLE</description>
+    </resource>
+    <resource env="static-host">
+      <name>kaboom748/ESP-AnalogTV</name>
+      <url>https://github.com/kaboom748/ESP-AnalogTV</url>
+      <description>Автономный однофайловый пульт приёма аналогового видеосигнала для ESP8266/ESP32</description>
+    </resource>
+  </category>
+
+  <category id="demoscene_audio_retro" name="Demoscene, синтезаторы, WebGPU и ретро-эмуляторы">
+    <resource env="file://">
+      <name>mbitsnbites/soundbox</name>
+      <url>https://github.com/mbitsnbites/soundbox</url>
+      <description>Демосценерский HTML5-трекер и синтезатор для 4K/8K-интро</description>
+    </resource>
+    <resource env="file://">
+      <name>padenot/litsynth</name>
+      <url>https://github.com/padenot/litsynth</url>
+      <description>Минималистичный однофайловый WebAudio-синтезатор для лайвкодинга</description>
+    </resource>
+    <resource env="file://">
+      <name>MrCarter421/Yucca-FX-8-Bit</name>
+      <url>https://github.com/MrCarter421/Yucca-FX-8-Bit</url>
+      <description>8-битный чиптюн-синтезатор и генератор SFX в стиле NES в одном .html</description>
+    </resource>
+    <resource env="static-host">
+      <name>csounder/simple-fm-synth</name>
+      <url>https://github.com/csounder/simple-fm-synth</url>
+      <description>2-операторный FM-синтезатор на Csound 7 WASM в одном index.html</description>
+    </resource>
+    <resource env="static-host">
+      <name>TimMikeladze/termenvox</name>
+      <url>https://github.com/TimMikeladze/termenvox</url>
+      <description>Виртуальный терменвокс с трекингом рук через веб-камеру в одном index.html</description>
+    </resource>
+    <resource env="file://">
+      <name>aciderix/portable-retro-games</name>
+      <url>https://github.com/aciderix/portable-retro-games</url>
+      <description>Ретро-эмуляторы (NES, Game Boy) и ROM в Base64 внутри одного офлайнового .html</description>
+    </resource>
+    <resource env="static-host">
+      <name>MarketKernel/html-virtual-pc</name>
+      <url>https://github.com/MarketKernel/html-virtual-pc</url>
+      <description>Эмулятор x86 ПК в одном .html файле с поддержкой загрузки Windows XP</description>
+    </resource>
+    <resource env="file://">
+      <name>js13kGames/resources</name>
+      <url>https://github.com/js13kGames/resources</url>
+      <description>Каталог микро-утилит, генераторов звука (ZzFX/ZzFXM) и упаковщиков демосцены</description>
+    </resource>
+    <resource env="static-host">
+      <name>hepp/webgpu-examples</name>
+      <url>https://github.com/hepp/webgpu-examples</url>
+      <description>Коллекция однофайловых .html-примеров с инлайновыми WGSL-шейдерами под WebGPU</description>
+    </resource>
+    <resource env="static-host">
+      <name>tsherif/webgpu-examples</name>
+      <url>https://github.com/tsherif/webgpu-examples</url>
+      <description>Алгоритмы рендеринга на WebGPU, каждый в отдельном .html файле</description>
+    </resource>
+    <resource env="static-host">
+      <name>Noniv/abyssal-garden</name>
+      <url>https://github.com/Noniv/abyssal-garden</url>
+      <description>Процедурный 3D-мир на WebGPU в одном .html без внешних ассетов</description>
+    </resource>
+  </category>
+
+  <category id="llm_code_markdown" name="LLM, код, Markdown и математика">
+    <resource env="file://">
+      <name>Dicklesworthstone/your-source-to-prompt.html</name>
+      <url>https://github.com/Dicklesworthstone/your-source-to-prompt.html</url>
+      <description>Локальный бандлер кода в промпт в одном .html файле</description>
+    </resource>
+    <resource env="file://">
+      <name>lmg-anon/mikupad</name>
+      <url>https://github.com/lmg-anon/mikupad</url>
+      <description>Полноценный фронтенд и блокнот для работы с LLM внутри одного HTML-файла</description>
+    </resource>
+    <resource env="file://">
+      <name>dmeldrum6/Local-LLM-Chat</name>
+      <url>https://github.com/dmeldrum6/Local-LLM-Chat</url>
+      <description>Лёгкий одностраничный HTML-клиент для локальных моделей (LM Studio, Ollama)</description>
+    </resource>
+    <resource env="file://">
+      <name>karpathy/rendergit</name>
+      <url>https://github.com/karpathy/rendergit</url>
+      <description>Рендерер Git-репозитория в один статический .html с режимами Human View и LLM View</description>
+    </resource>
+    <resource env="file://">
+      <name>julianoczkowski/html</name>
+      <url>https://github.com/julianoczkowski/html</url>
+      <description>Превращение Markdown-заметок и логов в интерактивные однофайловые HTML-дашборды</description>
+    </resource>
+    <resource env="file://">
+      <name>iharnoor/html-everything</name>
+      <url>https://github.com/iharnoor/html-everything</url>
+      <description>Шаблоны для конвертации сырых данных в стильные однофайловые HTML-страницы</description>
+    </resource>
+    <resource env="file://">
+      <name>calebmadrigal/fuzzygraph</name>
+      <url>https://github.com/calebmadrigal/fuzzygraph</url>
+      <description>Однофайловый графический калькулятор с градиентной визуализацией уравнений</description>
+    </resource>
+    <resource env="file://">
+      <name>waelkabli/md-viewer.html</name>
+      <url>https://github.com/waelkabli/md-viewer.html</url>
+      <description>Однофайловый офлайн-просмотрщик и редактор Markdown на File System Access API</description>
+    </resource>
+    <resource env="file://">
+      <name>smford/md-web-renderer</name>
+      <url>https://github.com/smford/md-web-renderer</url>
+      <description>Однофайловый движок (index.html), превращающий папку с Markdown в сайт документации</description>
+    </resource>
+  </category>
+
+  <category id="malleable_productivity" name="Заметки, доски, таблицы, вики и мессенджеры">
+    <resource env="file://">
+      <name>Jermolene/TiddlyWiki5</name>
+      <url>https://github.com/Jermolene/TiddlyWiki5</url>
+      <description>Классическая нелинейная база знаний и вики внутри одного .html файла</description>
+    </resource>
+    <resource env="file://">
+      <name>Alamantus/FeatherWiki</name>
+      <url>https://github.com/Alamantus/FeatherWiki</url>
+      <description>Миниатюрная (~56 KB) персональная вики с сохранением базы прямо в свой .html файл</description>
+    </resource>
+    <resource env="file://">
+      <name>nyblnet/bento</name>
+      <url>https://github.com/nyblnet/bento</url>
+      <description>Bento Slides — полноценный редактор и плеер презентаций внутри одного .bento.html</description>
+    </resource>
+    <resource env="file://">
+      <name>chr15m/slingcode</name>
+      <url>https://github.com/chr15m/slingcode</url>
+      <description>Встроенная в один HTML-файл браузерная IDE и песочница</description>
+    </resource>
+    <resource env="file://">
+      <name>keepworking/nash</name>
+      <url>https://github.com/keepworking/nash</url>
+      <description>Минималистичный автономный блокнот в одном HTML-файле на базе contenteditable</description>
+    </resource>
+    <resource env="file://">
+      <name>robertsdotpm/tiddlyinstall</name>
+      <url>https://github.com/robertsdotpm/tiddlyinstall</url>
+      <description>Однофайловое HTML-приложение для сборки кроссплатформенных инсталляторов</description>
+    </resource>
+    <resource env="file://">
+      <name>JohnEarnest/Decker</name>
+      <url>https://github.com/JohnEarnest/Decker</url>
+      <description>Web-Decker — мультимедийный скетчпад в стиле HyperCard в одном HTML-файле</description>
+    </resource>
+    <resource env="file://">
+      <name>hyperspacesystems/hyperclay-local</name>
+      <url>https://github.com/hyperspacesystems/hyperclay-local</url>
+      <description>Hyperclay — среда для запуска самомодифицирующихся однофайловых HTML-приложений</description>
+    </resource>
+    <resource env="file://">
+      <name>vanyapr/makaroshki</name>
+      <url>https://github.com/vanyapr/makaroshki</url>
+      <description>Macaroni Messenger — однофайловый мессенджер, использующий Git-репозиторий как БД</description>
+    </resource>
+    <resource env="file://">
+      <name>harshhemani/flowboard</name>
+      <url>https://github.com/harshhemani/flowboard</url>
+      <description>Полностью офлайновая однофайловая Kanban-доска без CDN</description>
+    </resource>
+    <resource env="file://">
+      <name>chr15m/kanban-todo</name>
+      <url>https://github.com/chr15m/kanban-todo</url>
+      <description>Текстовая Kanban-доска в одном HTML-файле</description>
+    </resource>
+    <resource env="file://">
+      <name>zohaibus/localsheets</name>
+      <url>https://github.com/zohaibus/localsheets</url>
+      <description>Многолистовые электронные таблицы с формулами в одном .html файле</description>
+    </resource>
+    <resource env="file://">
+      <name>bilalonur/coredraft</name>
+      <url>https://github.com/bilalonur/coredraft</url>
+      <description>Автономная бесконечная доска для скетчинга и диаграмм в одном .html</description>
+    </resource>
+    <resource env="file://">
+      <name>nocodework/offline-whiteboard</name>
+      <url>https://github.com/nocodework/offline-whiteboard</url>
+      <description>Приватная офлайновая доска со стикерами в одном .html файле</description>
+    </resource>
+    <resource env="file://">
+      <name>AleksHood/Inter-Space-Board</name>
+      <url>https://github.com/AleksHood/Inter-Space-Board</url>
+      <description>Визуальная доска для мозговых штурмов в одном .html файле</description>
+    </resource>
+    <resource env="file://">
+      <name>andvolkovs/mindmap-tool-html</name>
+      <url>https://github.com/andvolkovs/mindmap-tool-html</url>
+      <description>Однофайловый редактор интеллект-карт с экспортом в PNG/SVG/PDF</description>
+    </resource>
+    <resource env="file://">
+      <name>ianarawjo/splat</name>
+      <url>https://github.com/ianarawjo/splat</url>
+      <description>Однофайловый редактор аффинных диаграмм с опциональным локальным семантическим поиском</description>
+    </resource>
+  </category>
+
+  <category id="hn_demos" name="Показательные демо с Hacker News (Show HN)">
+    <resource>
+      <name>Show HN: Techno Machine in one HTML file</name>
+      <url>https://news.ycombinator.com/item?id=45344312</url>
+      <description>Техно-секвенсор и синтезатор в одном HTML без внешних библиотек</description>
+    </resource>
+    <resource>
+      <name>Show HN: Emergent</name>
+      <url>https://news.ycombinator.com/item?id=43288126</url>
+      <description>Симулятор искусственной жизни и эволюции в одном HTML-файле (~50 KB)</description>
+    </resource>
+    <resource>
+      <name>Show HN: Single-file private Markdown viewer</name>
+      <url>https://news.ycombinator.com/item?id=45001230</url>
+      <description>Легковесный приватный просмотрщик Markdown в одном файле</description>
+    </resource>
+    <resource>
+      <name>Show HN: Nash</name>
+      <url>https://news.ycombinator.com/item?id=43376785</url>
+      <description>Обсуждение автономного блокнота Nash на Hacker News</description>
+    </resource>
+    <resource>
+      <name>Show HN: TiddlyInstall</name>
+      <url>https://news.ycombinator.com/item?id=45447954</url>
+      <description>Обсуждение однофайлового сборщика инсталляторов TiddlyInstall на Hacker News</description>
+    </resource>
+  </category>
+
+  <category id="packers_and_dorks" name="Упаковщики и поисковые дорки GitHub">
+    <resource>
+      <name>gildas-lormeau/SingleFile</name>
+      <url>https://github.com/gildas-lormeau/SingleFile</url>
+      <description>Расширение для сохранения любой веб-страницы в один автономный .html</description>
+    </resource>
+    <resource>
+      <name>gildas-lormeau/single-file-cli</name>
+      <url>https://github.com/gildas-lormeau/single-file-cli</url>
+      <description>CLI-версия SingleFile</description>
+    </resource>
+    <resource>
+      <name>Y2Z/monolith</name>
+      <url>https://github.com/Y2Z/monolith</url>
+      <description>Быстрый CLI-упаковщик веб-страниц и ресурсов в единый HTML5-документ на Rust</description>
+    </resource>
+    <resource>
+      <name>GitHub Dork: Inspired by simonw/tools</name>
+      <url>https://github.com/search?q=%22inspired+by%22+%22simonw%2Ftools%22+OR+%22tools.simonwillison.net%22&amp;type=repositories</url>
+      <description>Поиск новых репозиториев, вдохновлённых simonw/tools</description>
+    </resource>
+    <resource>
+      <name>GitHub Dork: single HTML file tools</name>
+      <url>https://github.com/search?q=%22single+HTML+file%22+tools+OR+utilities+language%3AHTML&amp;type=repositories&amp;s=updated</url>
+      <description>Поиск свежих HTML-репозиториев с однофайловыми утилитами</description>
+    </resource>
+  </category>
+</singlefile_html_catalog>

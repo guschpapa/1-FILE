@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>NETPULSE-24 v2.0 // Tactical Link Monitor</title>
+<style>
+  :root {
+    --bg: #080a0c;
+    --panel: #0e1216;
+    --border: #1e262f;
+    --text: #c9d1d9;
+    --muted: #6e7681;
+    --green: #00ff88;
+    --cyan: #00d4ff;
+    --amber: #ffb800;
+    --red: #ff3b5c;
+    --font: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 12px;
+    line-height: 1.4;
+    padding: 10px;
+    overflow-x: hidden;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    padding: 8px 12px;
+    margin-bottom: 10px;
+  }
+  .brand { font-weight: 700; color: var(--green); letter-spacing: 0.5px; }
+  .brand span { color: var(--muted); font-weight: 400; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  button, select, input {
+    background: #131920;
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-family: var(--font);
+    font-size: 11px;
+    padding: 5px 9px;
+    cursor: pointer;
+    outline: none;
+  }
+  button:hover { border-color: var(--cyan); color: #fff; }
+  button.active { border-color: var(--green); color: var(--green); background: rgba(0,255,136,0.08); }
+  button.danger { border-color: var(--red); color: var(--red); }
+  button.warn { border-color: var(--amber); color: var(--amber); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 10px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 10px;
+  }
+  .card-title {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 4px;
+  }
+
+  .col-12 { grid-column: span 12; }
+  .col-8 { grid-column: span 8; }
+  .col-6 { grid-column: span 6; }
+  .col-4 { grid-column: span 4; }
+  @media (max-width: 900px) {
+    .col-8, .col-6, .col-4 { grid-column: span 12; }
+  }
+
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+  }
+  .kpi {
+    background: #0a0d10;
+    border: 1px solid var(--border);
+    padding: 8px;
+  }
+  .kpi .lbl { font-size: 10px; color: var(--muted); }
+  .kpi .val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+
+  .tri-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  @media (max-width: 700px) { .tri-grid { grid-template-columns: 1fr; } }
+  .tri-node {
+    background: #0a0d10;
+    border: 1px solid var(--border);
+    padding: 8px;
+  }
+  .tri-node input { width: 100%; margin: 4px 0 6px; font-size: 11px; }
+  .tri-stats { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .tri-stats b { color: var(--text); }
+
+  .verdict-bar {
+    margin-top: 8px;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    background: #0a0d10;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+  }
+
+  canvas {
+    width: 100%;
+    height: 220px;
+    display: block;
+    background: #06080a;
+    border: 1px solid var(--border);
+  }
+
+  .log-box {
+    height: 150px;
+    overflow-y: auto;
+    background: #06080a;
+    border: 1px solid var(--border);
+    padding: 6px;
+    font-size: 11px;
+  }
+  .log-line { margin-bottom: 3px; white-space: pre-wrap; }
+  .c-green { color: var(--green); }
+  .c-cyan { color: var(--cyan); }
+  .c-amber { color: var(--amber); }
+  .c-red { color: var(--red); }
+  .c-muted { color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 400; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">⌬ NETPULSE-24 v2.0 <span>// WORKER + TRIANGULATION + BUFFERBLOAT</span></div>
+  <div class="controls">
+    <select id="modeSelect">
+      <option value="250">NORMAL (250ms / 4Hz)</option>
+      <option value="100">AGGRESSIVE (100ms / 10Hz)</option>
+      <option value="1000">SAVER (1000ms / 1Hz)</option>
+    </select>
+    <button id="btnStart" class="active">⚡ START</button>
+    <button id="btnBloat" class="warn">⏦ BUFFERBLOAT TEST</button>
+    <button id="btnWake">⏚ WAKE LOCK: OFF</button>
+    <button id="btnSonar">⌁ SONAR: OFF</button>
+    <button id="btnSaveSnap">💾 SNAPSHOT (IDB)</button>
+    <button id="btnBundle">📋 INCIDENT BUNDLE</button>
+  </div>
+</header>
+
+<div class="grid">
+  <!-- KPI -->
+  <div class="card col-12">
+    <div class="card-title">
+      <span>TARGET TELEMETRY (WINDOW: 100 PROBES // RFC 3550 JITTER)</span>
+      <span id="netInfo" class="c-muted">NET: DETECTING...</span>
+    </div>
+    <div class="kpi-row">
+      <div class="kpi"><div class="lbl">QUALITY SCORE</div><div class="val c-green" id="kpiScore">--</div></div>
+      <div class="kpi"><div class="lbl">RTT MEAN (ms)</div><div class="val c-cyan" id="kpiMean">--</div></div>
+      <div class="kpi"><div class="lbl">RTT P95 (ms)</div><div class="val" id="kpiP95">--</div></div>
+      <div class="kpi"><div class="lbl">JITTER RFC3550</div><div class="val c-amber" id="kpiJitter">--</div></div>
+      <div class="kpi"><div class="lbl">PACKET LOSS</div><div class="val" id="kpiLoss">0.0%</div></div>
+      <div class="kpi"><div class="lbl">BUFFERBLOAT</div><div class="val c-cyan" id="kpiBloat">--</div></div>
+    </div>
+  </div>
+
+  <!-- 3-ECHELON TRIANGULATION -->
+  <div class="card col-12">
+    <div class="card-title">
+      <span>3-ECHELON FAULT TRIANGULATION (L1 → L2 → L3)</span>
+      <span class="c-muted">PARALLEL WORKER PROBES</span>
+    </div>
+    <div class="tri-grid">
+      <div class="tri-node">
+        <div class="c-muted">L1 // LAN / GATEWAY / LOCAL</div>
+        <input id="urlL1" value="http://192.168.1.1/favicon.ico" />
+        <div class="tri-stats"><span>RTT: <b id="l1Rtt">--</b> ms</span><span>LOSS: <b id="l1Loss">0%</b></span></div>
+      </div>
+      <div class="tri-node">
+        <div class="c-muted">L2 // ISP / EXTERNAL REF</div>
+        <input id="urlL2" value="https://1.1.1.1/cdn-cgi/trace" />
+        <div class="tri-stats"><span>RTT: <b id="l2Rtt">--</b> ms</span><span>LOSS: <b id="l2Loss">0%</b></span></div>
+      </div>
+      <div class="tri-node">
+        <div class="c-muted">L3 // TARGET SERVICE (VPN / B24 / 1C)</div>
+        <input id="urlL3" value="https://ya.ru/favicon.ico" />
+        <div class="tri-stats"><span>RTT: <b id="l3Rtt">--</b> ms</span><span>LOSS: <b id="l3Loss">0%</b></span></div>
+      </div>
+    </div>
+    <div class="verdict-bar">
+      <span>FAULT LOCALIZATION: <span id="faultStatus" class="c-green">NOMINAL</span></span>
+      <span id="probeCounter" class="c-muted">PROBES: 0 | WORKER: IDLE</span>
+    </div>
+  </div>
+
+  <!-- OSCILLOSCOPE -->
+  <div class="card col-8">
+    <div class="card-title">
+      <span>OSCILLOSCOPE (60 FPS // L3 RTT [CYAN] + L2 REF [GREEN] + JITTER [AMBER] + DROPS [RED])</span>
+      <button id="btnPng" style="padding:2px 6px;font-size:10px;">EXPORT PNG</button>
+    </div>
+    <canvas id="scopeCanvas"></canvas>
+  </div>
+
+  <!-- EVENT LOG -->
+  <div class="card col-4">
+    <div class="card-title">
+      <span>ANOMALY & TELEMETRY LOG</span>
+      <button id="btnClearLog" style="padding:2px 6px;font-size:10px;">CLEAR</button>
+    </div>
+    <div class="log-box" id="logBox"></div>
+  </div>
+
+  <!-- INDEXEDDB SNAPSHOTS -->
+  <div class="card col-12">
+    <div class="card-title">
+      <span>INDEXEDDB SNAPSHOTS (netpulse_v2_db)</span>
+      <button id="btnExportAll" style="padding:2px 6px;font-size:10px;">EXPORT ALL JSON</button>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr><th>TIMESTAMP</th><th>FAULT</th><th>SCORE</th><th>L3 MEAN / P95</th><th>JITTER</th><th>LOSS</th><th>BLOAT</th><th>ACTION</th></tr>
+        </thead>
+        <tbody id="snapTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// 1. INLINE BLOB WORKER (ISOLATED PROBE ENGINE + RFC 3550 + TRIANGULATION)
+// ============================================================================
+const workerSource = `
+  let running = false;
+  let timer = null;
+  let intervalMs = 250;
+  let urls = { l1: '', l2: '', l3: '' };
+  let probeCount = 0;
+
+  // Ring buffer for L3 (60,000 samples)
+  const RING_SIZE = 60000;
+  const ringRtt = new Float64Array(RING_SIZE);
+  let ringIdx = 0;
+
+  // Rolling windows (100 samples)
+  const WIN = 100;
+  const win = {
+    l1: { rtts: [], drops: [] },
+    l2: { rtts: [], drops: [] },
+    l3: { rtts: [], drops: [] }
+  };
+
+  let lastL3Rtt = null;
+  let rfcJitter = 0;
+
+  async function probeUrl(url, timeoutMs) {
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), timeoutMs);
+    const t0 = performance.now();
+    try {
+      const sep = url.includes('?') ? '&' : '?';
+      await fetch(url + sep + '_np=' + Math.random().toString(36).slice(2), {
+        mode: 'no-cors',
+        cache: 'no-store',
+        signal: ctrl.signal
+      });
+      clearTimeout(to);
+      return { ok: true, rtt: performance.now() - t0 };
+    } catch (e) {
+      clearTimeout(to);
+      // Local LAN http:// from https:// or refused fast-fail still indicates reachability vs timeout
+      const elapsed = performance.now() - t0;
+      if (e.name === 'AbortError' || elapsed >= timeoutMs - 20) {
+        return { ok: false, rtt: timeoutMs };
+      }
+      return { ok: false, rtt: elapsed };
+    }
+  }
+
+  function pushWin(bucket, res) {
+    bucket.drops.push(res.ok ? 0 : 1);
+    if (bucket.drops.length > WIN) bucket.drops.shift();
+    if (res.ok) {
+      bucket.rtts.push(res.rtt);
+      if (bucket.rtts.length > WIN) bucket.rtts.shift();
+    }
+  }
+
+  function calcStats(bucket) {
+    const total = bucket.drops.length || 1;
+    const lost = bucket.drops.reduce((a, b) => a + b, 0);
+    const lossPct = (lost / total) * 100;
+    const arr = bucket.rtts;
+    if (!arr.length) return { mean: 0, p95: 0, loss: lossPct };
+    const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
+    const sorted = [...arr].sort((a, b) => a - b);
+    const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+    return { mean, p95, loss: lossPct };
+  }
+
+  function classifyFault(s1, s2, s3) {
+    if (s1.loss > 30 && s2.loss > 25 && s3.loss > 25) return 'LAN_DROP';
+    if (s2.loss > 20 || (s2.p95 > 250 && s3.p95 > 250)) return 'ISP_DEGRADATION';
+    if (s3.loss > 15 || (s3.p95 > 300 && s2.p95 < 120)) return 'VPN_OR_TARGET_FAIL';
+    return 'NOMINAL';
+  }
+
+  async function tick() {
+    if (!running) return;
+    const timeout = Math.max(1500, intervalMs * 4);
+    const [r1, r2, r3] = await Promise.all([
+      probeUrl(urls.l1, timeout),
+      probeUrl(urls.l2, timeout),
+      probeUrl(urls.l3, timeout)
+    ]);
+
+    probeCount++;
+    pushWin(win.l1, r1);
+    pushWin(win.l2, r2);
+    pushWin(win.l3, r3);
+
+    if (r3.ok) {
+      ringRtt[ringIdx % RING_SIZE] = r3.rtt;
+      ringIdx++;
+      if (lastL3Rtt !== null) {
+        const diff = Math.abs(r3.rtt - lastL3Rtt);
+        rfcJitter = rfcJitter + (diff - rfcJitter) / 16;
+      }
+      lastL3Rtt = r3.rtt;
+    }
+
+    const s1 = calcStats(win.l1);
+    const s2 = calcStats(win.l2);
+    const s3 = calcStats(win.l3);
+    const fault = classifyFault(s1, s2, s3);
+
+    // Quality score 0..100
+    let score = 100;
+    score -= s3.loss * 3.5;
+    score -= Math.max(0, (s3.mean - 40) * 0.2);
+    score -= rfcJitter * 0.8;
+    score = Math.max(0, Math.min(100, Math.round(score)));
+
+    self.postMessage({
+      type: 'TELEMETRY',
+      probeCount,
+      r1, r2, r3,
+      s1, s2, s3,
+      jitter: rfcJitter,
+      score,
+      fault
+    });
+
+    if (running) timer = setTimeout(tick, intervalMs);
+  }
+
+  self.onmessage = (e) => {
+    const msg = e.data;
+    if (msg.type === 'START') {
+      urls = msg.urls;
+      intervalMs = msg.intervalMs;
+      if (!running) {
+        running = true;
+        tick();
+      }
+    } else if (msg.type === 'STOP') {
+      running = false;
+      clearTimeout(timer);
+    } else if (msg.type === 'CONFIG') {
+      if (msg.urls) urls = msg.urls;
+      if (msg.intervalMs) intervalMs = msg.intervalMs;
+    }
+  };
+`;
+
+const workerBlob = new Blob([workerSource], { type: 'application/javascript' });
+const worker = new Worker(URL.createObjectURL(workerBlob));
+
+// ============================================================================
+// 2. STATE, UI ELEMENTS & AUDIO SONAR
+// ============================================================================
+const $ = (id) => document.getElementById(id);
+let isRunning = false;
+let wakeLock = null;
+let sonarEnabled = false;
+let audioCtx = null;
+
+const scopeHistory = []; // { l2, l3, jitter, drop }
+const MAX_SCOPE = 180;
+let latestTelemetry = null;
+let bloatResult = { grade: '--', delta: null, idle: null, loaded: null };
+let bloatCollecting = false;
+let bloatSamples = [];
+
+function logEvent(msg, cls = 'c-muted') {
+  const box = $('logBox');
+  const ts = new Date().toTimeString().slice(0, 8);
+  const div = document.createElement('div');
+  div.className = 'log-line ' + cls;
+  div.textContent = '[' + ts + '] ' + msg;
+  box.prepend(div);
+  if (box.children.length > 120) box.lastChild.remove();
+}
+
+function playBeep(freq, dur = 0.06, type = 'sine') {
+  if (!sonarEnabled) return;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + dur);
+}
+
+// Network Information API
+function updateNetInfo() {
+  const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (c) {
+    $('netInfo').textContent = `NET: ${(c.effectiveType || 'N/A').toUpperCase()} | DL: ${c.downlink || '?'} Mbps | RTT: ${c.rtt || '?'}ms`;
+  } else {
+    $('netInfo').textContent = 'NET: API UNAVAILABLE';
+  }
+}
+updateNetInfo();
+
+// ============================================================================
+// 3. WORKER MESSAGE HANDLER
+// ============================================================================
+let prevFault = 'NOMINAL';
+
+worker.onmessage = (e) => {
+  const d = e.data;
+  if (d.type !== 'TELEMETRY') return;
+  latestTelemetry = d;
+
+  if (bloatCollecting && d.r3.ok) bloatSamples.push(d.r3.rtt);
+
+  // KPIs
+  $('kpiScore').textContent = d.score;
+  $('kpiScore').className = 'val ' + (d.score >= 80 ? 'c-green' : d.score >= 50 ? 'c-amber' : 'c-red');
+  $('kpiMean').textContent = d.s3.mean.toFixed(1);
+  $('kpiP95').textContent = d.s3.p95.toFixed(1);
+  $('kpiJitter').textContent = d.jitter.toFixed(1);
+  $('kpiLoss').textContent = d.s3.loss.toFixed(1) + '%';
+  $('kpiLoss').className = 'val ' + (d.s3.loss === 0 ? 'c-green' : d.s3.loss < 5 ? 'c-amber' : 'c-red');
+
+  // Triangulation
+  $('l1Rtt').textContent = d.r1.ok ? d.r1.rtt.toFixed(0) : 'DROP';
+  $('l1Loss').textContent = d.s1.loss.toFixed(0) + '%';
+  $('l2Rtt').textContent = d.r2.ok ? d.r2.rtt.toFixed(0) : 'DROP';
+  $('l2Loss').textContent = d.s2.loss.toFixed(0) + '%';
+  $('l3Rtt').textContent = d.r3.ok ? d.r3.rtt.toFixed(0) : 'DROP';
+  $('l3Loss').textContent = d.s3.loss.toFixed(0) + '%';
+
+  $('faultStatus').textContent = d.fault;
+  $('faultStatus').className = d.fault === 'NOMINAL' ? 'c-green' : 'c-red';
+  $('probeCounter').textContent = `PROBES: ${d.probeCount} | WORKER: ACTIVE`;
+
+  if (d.fault !== prevFault) {
+    logEvent(`FAULT SHIFT: ${prevFault} -> ${d.fault}`, d.fault === 'NOMINAL' ? 'c-green' : 'c-red');
+    prevFault = d.fault;
+  }
+
+  // Sonar alerts
+  if (!d.r3.ok) {
+    playBeep(55, 0.12, 'sawtooth');
+    logEvent(`L3 PACKET DROP (RTT timeout)`, 'c-red');
+  } else if (d.jitter > 45) {
+    playBeep(1100, 0.05, 'triangle');
+  }
+
+  // Push to scope
+  scopeHistory.push({
+    l2: d.r2.ok ? d.r2.rtt : null,
+    l3: d.r3.ok ? d.r3.rtt : null,
+    jitter: d.jitter,
+    drop: !d.r3.ok
+  });
+  if (scopeHistory.length > MAX_SCOPE) scopeHistory.shift();
+};
+
+// ============================================================================
+// 4. 60 FPS CANVAS OSCILLOSCOPE
+// ============================================================================
+const canvas = $('scopeCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.floor(rect.width * window.devicePixelRatio);
+  canvas.height = Math.floor(rect.height * window.devicePixelRatio);
+  ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function renderScope() {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  ctx.fillStyle = '#06080a';
+  ctx.fillRect(0, 0, w, h);
+
+  // Auto-scale Y
+  let maxVal = 100;
+  for (const p of scopeHistory) {
+    if (p.l3 && p.l3 > maxVal) maxVal = p.l3;
+    if (p.l2 && p.l2 > maxVal) maxVal = p.l2;
+  }
+  maxVal = Math.ceil(maxVal / 50) * 50;
+
+  // Grid lines
+  ctx.strokeStyle = '#141a21';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#4e5761';
+  ctx.font = '10px monospace';
+  for (let i = 0; i <= 4; i++) {
+    const y = (h / 4) * i;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+    const label = Math.round(maxVal - (maxVal / 4) * i) + 'ms';
+    ctx.fillText(label, 4, y + 11);
+  }
+
+  const stepX = w / (MAX_SCOPE - 1);
+
+  // Draw Drops
+  ctx.strokeStyle = 'rgba(255, 59, 92, 0.5)';
+  scopeHistory.forEach((p, idx) => {
+    if (p.drop) {
+      const x = idx * stepX;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+  });
+
+  // Helper to draw line
+  function drawSeries(key, color, width = 1.5) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    let started = false;
+    scopeHistory.forEach((p, idx) => {
+      const v = p[key];
+      if (v === null || v === undefined) { started = false; return; }
+      const x = idx * stepX;
+      const y = h - (Math.min(v, maxVal) / maxVal) * h;
+      if (!started) { ctx.moveTo(x, y); started = true; }
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+
+  drawSeries('l2', 'rgba(0, 255, 136, 0.5)', 1.2);
+  drawSeries('jitter', '#ffb800', 1.2);
+  drawSeries('l3', '#00d4ff', 2);
+
+  requestAnimationFrame(renderScope);
+}
+requestAnimationFrame(renderScope);
+
+// ============================================================================
+// 5. BUFFERBLOAT DETECTOR (LOADED RTT - IDLE RTT)
+// ============================================================================
+$('btnBloat').onclick = async () => {
+  if (!isRunning || !latestTelemetry) {
+    logEvent('START PROBES BEFORE BUFFERBLOAT TEST', 'c-amber');
+    return;
+  }
+  const idleRtt = latestTelemetry.s3.mean || 1;
+  logEvent(`BUFFERBLOAT TEST STARTED (IDLE: ${idleRtt.toFixed(1)}ms)...`, 'c-amber');
+  $('btnBloat').disabled = true;
+  bloatSamples = [];
+  bloatCollecting = true;
+
+  const ctrl = new AbortController();
+  const stopTimer = setTimeout(() => ctrl.abort(), 6000);
+
+  // 3 parallel download streams to saturate link
+  const url = 'https://speed.cloudflare.com/__down?bytes=15000000&r=';
+  try {
+    await Promise.all([1, 2, 3].map(i =>
+      fetch(url + Math.random(), { cache: 'no-store', signal: ctrl.signal })
+        .then(r => r.arrayBuffer())
+        .catch(() => {})
+    ));
+  } finally {
+    clearTimeout(stopTimer);
+    bloatCollecting = false;
+    $('btnBloat').disabled = false;
+  }
+
+  if (!bloatSamples.length) {
+    logEvent('BUFFERBLOAT: NO SAMPLES COLLECTED', 'c-red');
+    return;
+  }
+  const loadedRtt = bloatSamples.reduce((a, b) => a + b, 0) / bloatSamples.length;
+  const delta = Math.max(0, loadedRtt - idleRtt);
+
+  let grade = 'F';
+  if (delta < 5) grade = 'A+';
+  else if (delta < 30) grade = 'A';
+  else if (delta < 60) grade = 'B';
+  else if (delta < 200) grade = 'C';
+  else if (delta < 400) grade = 'D';
+
+  bloatResult = { grade, delta: delta.toFixed(1), idle: idleRtt.toFixed(1), loaded: loadedRtt.toFixed(1) };
+  $('kpiBloat').textContent = `${grade} (+${bloatResult.delta}ms)`;
+  $('kpiBloat').className = 'val ' + (['A+', 'A'].includes(grade) ? 'c-green' : ['B', 'C'].includes(grade) ? 'c-amber' : 'c-red');
+  logEvent(`BUFFERBLOAT DONE: GRADE ${grade} | IDLE ${bloatResult.idle}ms -> LOADED ${bloatResult.loaded}ms (+${bloatResult.delta}ms)`, 'c-cyan');
+};
+
+// ============================================================================
+// 6. SCREEN WAKE LOCK API
+// ============================================================================
+async function toggleWakeLock() {
+  if (!('wakeLock' in navigator)) {
+    logEvent('WAKE LOCK API NOT SUPPORTED IN THIS BROWSER', 'c-red');
+    return;
+  }
+  if (wakeLock) {
+    await wakeLock.release();
+    wakeLock = null;
+    $('btnWake').textContent = '⏚ WAKE LOCK: OFF';
+    $('btnWake').classList.remove('active');
+    logEvent('WAKE LOCK RELEASED', 'c-muted');
+  } else {
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      $('btnWake').textContent = '⏚ WAKE LOCK: ON';
+      $('btnWake').classList.add('active');
+      logEvent('WAKE LOCK ACQUIRED', 'c-green');
+    } catch (e) {
+      logEvent('WAKE LOCK ERROR: ' + e.message, 'c-red');
+    }
+  }
+}
+$('btnWake').onclick = toggleWakeLock;
+document.addEventListener('visibilitychange', async () => {
+  if (wakeLock !== null && document.visibilityState === 'visible') {
+    wakeLock = await navigator.wakeLock.request('screen').catch(() => null);
+  }
+});
+
+// ============================================================================
+// 7. INDEXEDDB SNAPSHOT STORAGE
+// ============================================================================
+let db = null;
+const dbReq = indexedDB.open('netpulse_v2_db', 1);
+dbReq.onupgradeneeded = (e) => {
+  const d = e.target.result;
+  if (!d.objectStoreNames.contains('snapshots')) {
+    d.createObjectStore('snapshots', { keyPath: 'id', autoIncrement: true });
+  }
+};
+dbReq.onsuccess = (e) => {
+  db = e.target.result;
+  renderSnapshots();
+};
+
+function saveSnapshot() {
+  if (!db || !latestTelemetry) return;
+  const snap = {
+    ts: new Date().toISOString(),
+    fault: latestTelemetry.fault,
+    score: latestTelemetry.score,
+    l3Mean: Number(latestTelemetry.s3.mean.toFixed(1)),
+    l3P95: Number(latestTelemetry.s3.p95.toFixed(1)),
+    jitter: Number(latestTelemetry.jitter.toFixed(1)),
+    loss: Number(latestTelemetry.s3.loss.toFixed(1)),
+    bloat: bloatResult.grade + (bloatResult.delta ? ` (+${bloatResult.delta}ms)` : ''),
+    urls: { l1: $('urlL1').value, l2: $('urlL2').value, l3: $('urlL3').value }
+  };
+  const tx = db.transaction('snapshots', 'readwrite');
+  tx.objectStore('snapshots').add(snap);
+  tx.oncomplete = () => {
+    logEvent('SNAPSHOT SAVED TO INDEXEDDB', 'c-green');
+    renderSnapshots();
+  };
+}
+
+function renderSnapshots() {
+  if (!db) return;
+  const tx = db.transaction('snapshots', 'readonly');
+  const req = tx.objectStore('snapshots').getAll();
+  req.onsuccess = () => {
+    const rows = req.result.reverse().slice(0, 20);
+    const tbody = $('snapTableBody');
+    tbody.innerHTML = '';
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${r.ts.replace('T', ' ').slice(0, 19)}</td>
+        <td class="${r.fault === 'NOMINAL' ? 'c-green' : 'c-red'}">${r.fault}</td>
+        <td>${r.score}</td>
+        <td>${r.l3Mean} / ${r.l3P95} ms</td>
+        <td>${r.jitter} ms</td>
+        <td>${r.loss}%</td>
+        <td>${r.bloat}</td>
+        <td><button onclick="deleteSnap(${r.id})" style="padding:2px 6px;">DEL</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  };
+}
+
+window.deleteSnap = (id) => {
+  const tx = db.transaction('snapshots', 'readwrite');
+  tx.objectStore('snapshots').delete(id);
+  tx.oncomplete = renderSnapshots;
+};
+
+$('btnSaveSnap').onclick = saveSnapshot;
+$('btnExportAll').onclick = () => {
+  if (!db) return;
+  const tx = db.transaction('snapshots', 'readonly');
+  tx.objectStore('snapshots').getAll().onsuccess = (e) => {
+    const blob = new Blob([JSON.stringify(e.target.result, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `netpulse_snapshots_${Date.now()}.json`;
+    a.click();
+  };
+};
+
+// ============================================================================
+// 8. 1-CLICK INCIDENT BUNDLE (MARKDOWN + PNG)
+// ============================================================================
+$('btnBundle').onclick = async () => {
+  if (!latestTelemetry) {
+    logEvent('NO TELEMETRY TO EXPORT', 'c-amber');
+    return;
+  }
+  const d = latestTelemetry;
+  const md = [
+    `# NETPULSE-24 v2.0 // INCIDENT BUNDLE`,
+    `- **Timestamp:** ${new Date().toISOString()}`,
+    `- **Fault Localization:** \`${d.fault}\``,
+    `- **Quality Score:** ${d.score} / 100`,
+    `- **Network Info:** ${$('netInfo').textContent}`,
+    ``,
+    `## Triangulation Matrix`,
+    `| Echelon | Target | Mean RTT | P95 RTT | Loss |`,
+    `| :--- | :--- | :--- | :--- | :--- |`,
+    `| L1 (LAN) | ${$('urlL1').value} | ${d.s1.mean.toFixed(1)} ms | ${d.s1.p95.toFixed(1)} ms | ${d.s1.loss.toFixed(1)}% |`,
+    `| L2 (ISP) | ${$('urlL2').value} | ${d.s2.mean.toFixed(1)} ms | ${d.s2.p95.toFixed(1)} ms | ${d.s2.loss.toFixed(1)}% |`,
+    `| L3 (TARGET) | ${$('urlL3').value} | ${d.s3.mean.toFixed(1)} ms | ${d.s3.p95.toFixed(1)} ms | ${d.s3.loss.toFixed(1)}% |`,
+    ``,
+    `## Stability & Bufferbloat`,
+    `- **RFC 3550 Jitter:** ${d.jitter.toFixed(2)} ms`,
+    `- **Bufferbloat Grade:** ${bloatResult.grade} (Idle: ${bloatResult.idle || '--'}ms, Loaded: ${bloatResult.loaded || '--'}ms, Delta: +${bloatResult.delta || '--'}ms)`
+  ].join('\n');
+
+  try {
+    await navigator.clipboard.writeText(md);
+    logEvent('INCIDENT BUNDLE COPIED TO CLIPBOARD', 'c-green');
+  } catch (_) {}
+
+  const blob = new Blob([md], { type: 'text/markdown' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `incident_${Date.now()}.md`;
+  a.click();
+};
+
+$('btnPng').onclick = () => {
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = `netpulse_scope_${Date.now()}.png`;
+  a.click();
+};
+
+// ============================================================================
+// 9. CONTROLS BINDING
+// ============================================================================
+function getUrls() {
+  return { l1: $('urlL1').value.trim(), l2: $('urlL2').value.trim(), l3: $('urlL3').value.trim() };
+}
+
+$('btnStart').onclick = () => {
+  if (!isRunning) {
+    isRunning = true;
+    $('btnStart').textContent = '⏹ STOP';
+    $('btnStart').className = 'danger';
+    worker.postMessage({ type: 'START', urls: getUrls(), intervalMs: Number($('modeSelect').value) });
+    logEvent('WORKER STARTED', 'c-green');
+  } else {
+    isRunning = false;
+    $('btnStart').textContent = '⚡ START';
+    $('btnStart').className = 'active';
+    worker.postMessage({ type: 'STOP' });
+    $('probeCounter').textContent = 'WORKER: STOPPED';
+    logEvent('WORKER STOPPED', 'c-muted');
+  }
+};
+
+$('modeSelect').onchange = () => {
+  worker.postMessage({ type: 'CONFIG', intervalMs: Number($('modeSelect').value) });
+};
+['urlL1', 'urlL2', 'urlL3'].forEach(id => {
+  $(id).onchange = () => worker.postMessage({ type: 'CONFIG', urls: getUrls() });
+});
+$('btnSonar').onclick = () => {
+  sonarEnabled = !sonarEnabled;
+  $('btnSonar').textContent = sonarEnabled ? '⌁ SONAR: ON' : '⌁ SONAR: OFF';
+  $('btnSonar').classList.toggle('active', sonarEnabled);
+};
+$('btnClearLog').onclick = () => { $('logBox').innerHTML = ''; };
+</script>
+</body>
+</html>

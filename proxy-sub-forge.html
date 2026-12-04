@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Proxy &amp; Subscription Forge — Multi-Source Parser, Scrubber &amp; Converter</title>
+<style>
+  :root {
+    --bg-root: #0a0d12;
+    --bg-panel: #111620;
+    --bg-panel-2: #161d2b;
+    --bg-hover: #1c2536;
+    --border: #232d42;
+    --border-bright: #334362;
+    --text-main: #e6edf7;
+    --text-muted: #8b9bb4;
+    --text-dim: #5c6c85;
+    --accent: #38bdf8;
+    --accent-dim: rgba(56, 189, 248, 0.14);
+    --ok: #22c55e;
+    --ok-dim: rgba(34, 197, 94, 0.14);
+    --warn: #f59e0b;
+    --warn-dim: rgba(245, 158, 11, 0.15);
+    --err: #ef4444;
+    --err-dim: rgba(239, 68, 68, 0.16);
+    --purple: #a78bfa;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    --radius: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-root);
+    color: var(--text-main);
+    font-family: var(--sans);
+    font-size: 13.5px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  .app-shell {
+    max-width: 1540px;
+    margin: 0 auto;
+    padding: 16px 20px 48px;
+  }
+
+  header.topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 14px;
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-icon {
+    width: 38px; height: 38px; border-radius: 8px;
+    background: linear-gradient(135deg, #0ea5e9, #10b981);
+    display: grid; place-items: center;
+    font-family: var(--mono); font-weight: 800; font-size: 13px; color: #fff;
+  }
+  .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .brand .subtitle { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+    padding: 2px 8px; border-radius: 999px;
+    border: 1px solid var(--border-bright);
+    background: var(--bg-panel-2); color: var(--text-muted); white-space: nowrap;
+  }
+  .badge.ok { color: #4ade80; border-color: rgba(34,197,94,0.4); background: var(--ok-dim); }
+  .badge.warn { color: #fbbf24; border-color: rgba(245,158,11,0.4); background: var(--warn-dim); }
+  .badge.err { color: #f87171; border-color: rgba(239,68,68,0.45); background: var(--err-dim); }
+  .badge.accent { color: #7dd3fc; border-color: rgba(56,189,248,0.4); background: var(--accent-dim); }
+
+  button, select, input[type="text"], textarea {
+    font-family: inherit; font-size: 12.5px; color: var(--text-main);
+    background: var(--bg-panel-2); border: 1px solid var(--border-bright);
+    border-radius: 6px; padding: 6px 10px;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button { cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  button:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  button.primary:hover:not(:disabled) { background: #0369a1; }
+  button.demo-btn { background: rgba(56,189,248,0.1); border-color: rgba(56,189,248,0.4); color: #bae6fd; }
+  button.demo-btn.active { background: rgba(56,189,248,0.24); border-color: #38bdf8; color: #fff; }
+  button.danger-btn { color: #fca5a5; border-color: rgba(239,68,68,0.4); }
+  button.danger-btn:hover:not(:disabled) { background: var(--err-dim); border-color: var(--err); }
+
+  .demo-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; background: var(--bg-panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 10px 14px; margin-bottom: 14px;
+  }
+  .bar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  .workspace {
+    display: grid; grid-template-columns: 440px 1fr; gap: 16px; align-items: start;
+  }
+  @media (max-width: 1120px) { .workspace { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--bg-panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px;
+  }
+  .panel-header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 10px;
+  }
+  .panel-title { font-size: 13.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+
+  /* Sources */
+  textarea.url-box, textarea.raw-box {
+    width: 100%; background: #0b0f17; border: 1px solid var(--border); border-radius: 6px;
+    padding: 8px 10px; font-family: var(--mono); font-size: 11.5px; color: #dbeafe; resize: vertical;
+  }
+  textarea.url-box { min-height: 68px; }
+  textarea.raw-box { min-height: 110px; }
+
+  .drop-zone {
+    border: 1.5px dashed var(--border-bright); border-radius: 6px;
+    padding: 9px 12px; background: var(--bg-panel-2);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 12px; color: var(--text-muted); margin-bottom: 10px;
+  }
+  .drop-zone.dragover { border-color: var(--accent); background: rgba(56,189,248,0.1); color: var(--text-main); }
+
+  .sources-list { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
+  .source-card {
+    background: var(--bg-panel-2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 8px 10px; font-size: 12px;
+  }
+  .source-card.disabled { opacity: 0.55; }
+  .source-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+  .source-meta { font-family: var(--mono); font-size: 11px; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .cors-box {
+    display: none; margin-top: 8px; padding: 8px 10px; border-radius: 6px;
+    background: var(--warn-dim); border: 1px solid rgba(245,158,11,0.45);
+    font-size: 11.5px;
+  }
+  .cors-box.visible { display: block; }
+  .cors-cmd {
+    margin-top: 6px; background: #0b0f17; padding: 6px 8px; border-radius: 4px;
+    font-family: var(--mono); font-size: 11px; color: #fde68a; word-break: break-all;
+  }
+
+  /* KPI Strip */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 10px; margin-bottom: 14px;
+  }
+  .kpi-card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 11px 13px; }
+  .kpi-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .kpi-value { font-family: var(--mono); font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kpi-sub { font-family: var(--mono); font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  /* Table */
+  .toolbar-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .toolbar-row input[type="text"] { flex: 1; min-width: 180px; font-family: var(--mono); font-size: 12px; }
+  .table-wrap { overflow: auto; border: 1px solid var(--border); border-radius: 6px; max-height: 360px; }
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  thead th { position: sticky; top: 0; background: var(--bg-panel-2); color: var(--text-muted); text-align: left; padding: 8px 9px; border-bottom: 1px solid var(--border-bright); white-space: nowrap; }
+  tbody td { padding: 6px 9px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tbody tr:hover { background: var(--bg-hover); }
+
+  /* Export Tabs */
+  .tabs-bar { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 10px; }
+  .tab-btn { background: transparent; border: 1px solid transparent; color: var(--text-muted); padding: 5px 10px; font-size: 12px; }
+  .tab-btn:hover { background: var(--bg-panel-2); color: var(--text-main); border-color: var(--border); }
+  .tab-btn.active { background: var(--accent-dim); border-color: rgba(56,189,248,0.45); color: #bae6fd; }
+
+  pre.code-out {
+    background: #0b0f17; border: 1px solid var(--border); border-radius: 6px;
+    padding: 12px; font-family: var(--mono); font-size: 11.5px; line-height: 1.48;
+    color: #e2e8f0; overflow: auto; max-height: 380px; white-space: pre-wrap; word-break: break-all;
+  }
+
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; background: #0f172a; border: 1px solid var(--accent);
+    color: #e0f2fe; padding: 10px 16px; border-radius: 6px; font-family: var(--mono); font-size: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5); opacity: 0; transform: translateY(8px);
+    transition: opacity 0.2s, transform 0.2s; pointer-events: none; z-index: 1000;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">SF</div>
+      <div>
+        <h1>
+          Proxy &amp; Subscription Forge
+          <span class="badge accent">FILE:// READY</span>
+          <span class="badge ok">MULTI-SOURCE</span>
+        </h1>
+        <div class="subtitle">Пакетный парсер, нормализатор, Secret Scrubber и конвертер: HTTPS-подписки (netz.tg), ip:port:user:pass, URI, Base64, sing-box JSON и mihomo YAML</div>
+      </div>
+    </div>
+    <div class="bar-group">
+      <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; cursor:pointer; background:var(--bg-panel-2); border:1px solid var(--border-bright); padding:6px 10px; border-radius:6px;">
+        <input type="checkbox" id="chkScrub"> Обезличить секреты (Secret Scrubber)
+      </label>
+      <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; cursor:pointer; background:var(--bg-panel-2); border:1px solid var(--border-bright); padding:6px 10px; border-radius:6px;">
+        <input type="checkbox" id="chkDedupe" checked> Убирать дубли
+      </label>
+    </div>
+  </header>
+
+  <section class="demo-bar">
+    <div class="bar-group">
+      <span style="font-size:12px; font-weight:700; color:var(--text-muted);">Демо (10s Aha!):</span>
+      <button class="demo-btn active" data-demo="multi">1. Мульти-источник (SOCKS5 + VLESS + netz.tg)</button>
+      <button class="demo-btn" data-demo="singbox_opt">2. sing-box Reality + Оптимизация портов</button>
+      <button class="demo-btn" data-demo="base64_mihomo">3. Base64-подписка + mihomo YAML</button>
+    </div>
+    <div class="bar-group">
+      <button id="btnClearSources" class="danger-btn">Очистить всё</button>
+    </div>
+  </section>
+
+  <div class="workspace">
+    <!-- Left Column: Multi-Source Inputs & Registry -->
+    <div>
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">1. Загрузка URL-подписок (несколько сразу)</div>
+          <select id="uaSelect" title="User-Agent для curl/PowerShell команды">
+            <option value="sing-box">UA: sing-box</option>
+            <option value="clash-meta">UA: clash-meta</option>
+            <option value="v2rayN/6.45">UA: v2rayN</option>
+          </select>
+        </div>
+        <textarea id="urlsInput" class="url-box" spellcheck="false" placeholder="Вставьте HTTPS-ссылки (по одной на строку):&#10;https://netz.tg/998WbyggT4oHKkvn&#10;https://example.com/sub/token2"></textarea>
+        <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; align-items:center;">
+          <input type="text" id="corsRelayInput" placeholder="Опциональный CORS-relay URL (если нужен)" style="flex:1; min-width:160px; font-family:var(--mono); font-size:11.5px;">
+          <button id="btnFetchUrls" class="primary">Загрузить все URL</button>
+          <button id="btnGenCurlAll" title="Сгенерировать команду скачивания для всех URL">curl / PS</button>
+        </div>
+        <div id="corsBox" class="cors-box">
+          <div><strong>CORS / User-Agent подсказка:</strong> если сервер подписки (например <code>netz.tg</code>) блокирует браузерный <code>fetch()</code>, скачайте все подписки одной командой в терминале и перетащите/вставьте результат ниже:</div>
+          <div id="corsCmd" class="cors-cmd"></div>
+          <button id="btnCopyCorsCmd" style="margin-top:6px; padding:3px 8px; font-size:11px;">Копировать команду</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">2. Добавить файлы или текст (любой формат)</div>
+          <button id="btnAddTextSource" class="primary" style="padding:4px 10px; font-size:12px;">+ Добавить как источник</button>
+        </div>
+        <div id="dropZone" class="drop-zone">
+          <span>Перетащите сразу несколько <code>.json</code>, <code>.yaml</code>, <code>.txt</code></span>
+          <div>
+            <input type="file" id="fileInput" multiple accept=".json,.jsonc,.yaml,.yml,.txt,.conf" style="display:none">
+            <button id="btnPickFiles" style="padding:4px 9px; font-size:12px;">Выбрать файлы</button>
+          </div>
+        </div>
+        <textarea id="rawSourceInput" class="raw-box" spellcheck="false" placeholder="Вставьте ip:port:user:pass, vless://..., Base64 или sing-box JSON..."></textarea>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Активные источники (<span id="sourcesCount">0</span>)</div>
+          <span class="badge">Чекбокс = вкл/выкл</span>
+        </div>
+        <div id="sourcesList" class="sources-list"></div>
+      </section>
+    </div>
+
+    <!-- Right Column: KPIs, Unified Table, Multi-Hop & Exporters -->
+    <div>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Узлов в пуле</span><span id="kpiDupesBadge" class="badge">0 дублей</span></div>
+          <div class="kpi-value" id="kpiNodesCount">0</div>
+          <div class="kpi-sub" id="kpiProtoBreak">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Источников</span><span class="badge accent" id="kpiSourcesActive">0 вкл.</span></div>
+          <div class="kpi-value" id="kpiSourcesTotal">0</div>
+          <div class="kpi-sub" id="kpiUserInfoSub">Subscription-Userinfo: —</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Оптимизатор правил</span><span id="kpiOptBadge" class="badge ok">Ready</span></div>
+          <div class="kpi-value" id="kpiRulesCount">0</div>
+          <div class="kpi-sub" id="kpiOptSub">port_range сжатие: 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Secret Scrubber</span><span id="kpiScrubBadge" class="badge">OFF</span></div>
+          <div class="kpi-value" id="kpiSecretsCount">0</div>
+          <div class="kpi-sub">Уникальных секретов найдено</div>
+        </div>
+      </div>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Объединённая таблица узлов и Multi-Hop (detour)</div>
+          <div class="bar-group">
+            <select id="detourTargetSelect" title="Назначить detour для отфильтрованных узлов"></select>
+            <button id="btnApplyDetour">Применить detour к видимым</button>
+            <button id="btnClearDetour">Сбросить detour</button>
+          </div>
+        </div>
+
+        <div class="toolbar-row">
+          <input type="text" id="nodeSearch" placeholder="Фильтр по тегу, серверу, протоколу, источнику...">
+          <select id="protoFilter">
+            <option value="">Все протоколы</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Тег / Имя</th>
+                <th>Протокол</th>
+                <th>Сервер : Порт</th>
+                <th>TLS / Транспорт</th>
+                <th>Detour</th>
+                <th>Источник</th>
+              </tr>
+            </thead>
+            <tbody id="nodesTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Экспорт объединённой конфигурации</div>
+          <div class="bar-group">
+            <label style="font-size:12px; color:var(--text-muted); display:flex; align-items:center; gap:5px;">
+              <input type="checkbox" id="chkBase64Uri"> Base64 для URI
+            </label>
+            <button id="btnCopyOut" class="primary">Копировать результат</button>
+            <button id="btnDownloadOut">Скачать файл</button>
+          </div>
+        </div>
+
+        <div class="tabs-bar">
+          <button class="tab-btn active" data-export="sing-box">sing-box JSON</button>
+          <button class="tab-btn" data-export="mihomo">mihomo YAML</button>
+          <button class="tab-btn" data-export="uri">URI ссылки (vless:// / socks5://)</button>
+          <button class="tab-btn" data-export="lines">Proxy Lines (ip:port:user:pass)</button>
+          <button class="tab-btn" data-export="normalized">Normalized JSON</button>
+        </div>
+
+        <pre id="exportOut" class="code-out"></pre>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  // =========================================================================
+  // 1. UTILITIES & HELPERS
+  // =========================================================================
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  function fmtBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
+    const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let i = 0, v = bytes;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return v.toFixed(i === 0 ? 0 : 2) + ' ' + u[i];
+  }
+
+  function decodeBase64Utf8(b64) {
+    const clean = b64.trim().replace(/-/g, '+').replace(/_/g, '/');
+    const pad = clean.length % 4 ? clean + '='.repeat(4 - (clean.length % 4)) : clean;
+    const bin = atob(pad);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+
+  function encodeBase64Utf8(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function parseSubscriptionUserinfo(headerVal) {
+    if (!headerVal) return null;
+    const info = {};
+    for (const part of String(headerVal).split(';')) {
+      const [k, v] = part.trim().split('=');
+      if (k && v && /^\d+$/.test(v.trim())) info[k.trim().toLowerCase()] = Number(v.trim());
+    }
+    return Object.keys(info).length ? info : null;
+  }
+
+  // =========================================================================
+  // 2. UNIVERSAL PARSERS (PROXY LINES, URI, BASE64, SING-BOX, MIHOMO)
+  // =========================================================================
+  function parseProxyLine(line, sourceId, sourceName) {
+    const s = line.trim();
+    if (!s || s.startsWith('#')) return null;
+
+    // 1) IPv6 bracketed: [2001:db8::1]:1080[:user:pass]
+    const v6m = s.match(/^\[([^\]]+)\]:(\d+)(?::([^:]+):(.+))?$/);
+    if (v6m) {
+      return makeNode(sourceId, sourceName, {
+        tag: `SOCKS5 ${v6m[1]}:${v6m[2]}`,
+        protocol: 'socks',
+        server: v6m[1],
+        port: Number(v6m[2]),
+        auth: { username: v6m[3] || '', password: v6m[4] || '' }
+      });
+    }
+
+    // 2) user:pass@host:port
+    const atM = s.match(/^([^:@\s]+):([^@\s]+)@([a-zA-Z0-9.-]+):(\d+)$/);
+    if (atM) {
+      return makeNode(sourceId, sourceName, {
+        tag: `SOCKS5 ${atM[3]}:${atM[4]}`,
+        protocol: 'socks',
+        server: atM[3],
+        port: Number(atM[4]),
+        auth: { username: atM[1], password: atM[2] }
+      });
+    }
+
+    // 3) host:port:user:pass or host:port
+    const parts = s.split(':');
+    if (parts.length === 2 || parts.length === 4) {
+      const host = parts[0];
+      const port = Number(parts[1]);
+      if (/^[a-zA-Z0-9.-]+$/.test(host) && Number.isInteger(port) && port > 0 && port <= 65535) {
+        return makeNode(sourceId, sourceName, {
+          tag: `Proxy ${host}:${port}`,
+          protocol: 'socks',
+          server: host,
+          port,
+          auth: { username: parts[2] || '', password: parts[3] || '' }
+        });
+      }
+    }
+    return null;
+  }
+
+  function parseUriLine(uri, sourceId, sourceName) {
+    const raw = uri.trim();
+    const schemeM = raw.match(/^([a-zA-Z0-9+.-]+):\/\//);
+    if (!schemeM) return null;
+    const scheme = schemeM[1].toLowerCase();
+
+    if (scheme === 'vmess') {
+      try {
+        const body = raw.slice(8).split('#')[0];
+        const obj = JSON.parse(decodeBase64Utf8(body));
+        return makeNode(sourceId, sourceName, {
+          tag: obj.ps || `vmess-${obj.add}:${obj.port}`,
+          protocol: 'vmess',
+          server: obj.add || '',
+          port: Number(obj.port) || 443,
+          auth: { uuid: obj.id || '' },
+          tls: { enabled: obj.tls === 'tls', sni: obj.sni || obj.host || '' },
+          transport: { type: obj.net || 'tcp', path: obj.path || '', host: obj.host || '' }
+        });
+      } catch (_) { return null; }
+    }
+
+    try {
+      const u = new URL(raw);
+      const tag = u.hash ? decodeURIComponent(u.hash.slice(1)) : `${scheme}-${u.hostname}:${u.port}`;
+      const q = u.searchParams;
+      const port = Number(u.port) || (scheme === 'http' ? 80 : 443);
+
+      if (scheme === 'socks' || scheme === 'socks5' || scheme === 'http' || scheme === 'https') {
+        return makeNode(sourceId, sourceName, {
+          tag,
+          protocol: scheme.startsWith('socks') ? 'socks' : 'http',
+          server: u.hostname,
+          port,
+          auth: { username: decodeURIComponent(u.username || ''), password: decodeURIComponent(u.password || '') },
+          tls: { enabled: scheme === 'https', sni: u.hostname }
+        });
+      }
+
+      if (scheme === 'vless' || scheme === 'trojan' || scheme === 'hy2' || scheme === 'hysteria2') {
+        const sec = (q.get('security') || '').toLowerCase();
+        const isReality = sec === 'reality' || Boolean(q.get('pbk'));
+        const isTls = isReality || sec === 'tls' || scheme === 'trojan' || scheme.startsWith('hy');
+        return makeNode(sourceId, sourceName, {
+          tag,
+          protocol: scheme === 'hysteria2' ? 'hy2' : scheme,
+          server: u.hostname,
+          port,
+          auth: scheme === 'vless'
+            ? { uuid: decodeURIComponent(u.username) }
+            : { password: decodeURIComponent(u.username) },
+          flow: q.get('flow') || '',
+          packetEncoding: q.get('packetEncoding') || (scheme === 'vless' ? 'xudp' : ''),
+          tls: {
+            enabled: isTls,
+            sni: q.get('sni') || q.get('peer') || '',
+            fp: q.get('fp') || '',
+            alpn: q.get('alpn') ? q.get('alpn').split(',') : [],
+            insecure: q.get('insecure') === '1' || q.get('allowInsecure') === '1',
+            reality: {
+              enabled: isReality,
+              pbk: q.get('pbk') || '',
+              sid: q.get('sid') || ''
+            }
+          },
+          transport: {
+            type: q.get('type') || 'tcp',
+            serviceName: q.get('serviceName') || '',
+            path: q.get('path') || '',
+            host: q.get('host') || ''
+          }
+        });
+      }
+
+      if (scheme === 'ss') {
+        let method = '', password = '';
+        if (u.username && !u.password) {
+          try {
+            const dec = decodeBase64Utf8(decodeURIComponent(u.username));
+            const idx = dec.indexOf(':');
+            if (idx !== -1) { method = dec.slice(0, idx); password = dec.slice(idx + 1); }
+          } catch (_) {}
+        } else {
+          method = decodeURIComponent(u.username || '');
+          password = decodeURIComponent(u.password || '');
+        }
+        return makeNode(sourceId, sourceName, {
+          tag, protocol: 'ss', server: u.hostname, port,
+          auth: { method, password }
+        });
+      }
+    } catch (_) { return null; }
+    return null;
+  }
+
+  function makeNode(sourceId, sourceName, partial) {
+    return Object.assign({
+      id: '',
+      sourceId,
+      sourceName,
+      tag: 'node',
+      protocol: 'vless',
+      server: '',
+      port: 443,
+      auth: { uuid: '', username: '', password: '', method: '' },
+      tls: { enabled: false, sni: '', fp: '', alpn: [], insecure: false, reality: { enabled: false, pbk: '', sid: '' } },
+      transport: { type: 'tcp', serviceName: '', path: '', host: '' },
+      flow: '',
+      packetEncoding: '',
+      detour: ''
+    }, partial);
+  }
+
+  function parseSingboxJson(text, sourceId, sourceName) {
+    const obj = JSON.parse(text);
+    const nodes = [];
+    const skipTypes = new Set(['direct', 'block', 'dns', 'selector', 'urltest']);
+
+    if (Array.isArray(obj.outbounds)) {
+      for (const ob of obj.outbounds) {
+        if (!ob || !ob.type || skipTypes.has(ob.type) || !ob.server) continue;
+        nodes.push(makeNode(sourceId, sourceName, {
+          tag: ob.tag || `${ob.type}-${ob.server}`,
+          protocol: ob.type === 'hysteria2' ? 'hy2' : ob.type,
+          server: ob.server,
+          port: Number(ob.server_port) || 443,
+          auth: {
+            uuid: ob.uuid || '',
+            username: ob.username || '',
+            password: ob.password || '',
+            method: ob.method || ''
+          },
+          flow: ob.flow || '',
+          packetEncoding: ob.packet_encoding || '',
+          detour: ob.detour || '',
+          tls: {
+            enabled: Boolean(ob.tls && ob.tls.enabled),
+            sni: (ob.tls && ob.tls.server_name) || '',
+            fp: (ob.tls && ob.tls.utls && ob.tls.utls.fingerprint) || '',
+            alpn: (ob.tls && ob.tls.alpn) || [],
+            insecure: Boolean(ob.tls && ob.tls.insecure),
+            reality: {
+              enabled: Boolean(ob.tls && ob.tls.reality && ob.tls.reality.enabled),
+              pbk: (ob.tls && ob.tls.reality && ob.tls.reality.public_key) || '',
+              sid: (ob.tls && ob.tls.reality && ob.tls.reality.short_id) || ''
+            }
+          },
+          transport: {
+            type: (ob.transport && ob.transport.type) || 'tcp',
+            serviceName: (ob.transport && ob.transport.service_name) || '',
+            path: (ob.transport && ob.transport.path) || '',
+            host: (ob.transport && ob.transport.headers && ob.transport.headers.Host) || ''
+          }
+        }));
+      }
+    }
+
+    return { nodes, singboxTemplate: obj };
+  }
+
+  function parseMihomoYaml(text, sourceId, sourceName) {
+    const lines = text.split(/\r?\n/);
+    const nodes = [];
+    let inProxies = false;
+    let cur = null;
+
+    function flushCur() {
+      if (cur && cur.server) {
+        nodes.push(makeNode(sourceId, sourceName, {
+          tag: cur.name || `${cur.type}-${cur.server}`,
+          protocol: cur.type === 'hysteria2' ? 'hy2' : (cur.type || 'vless'),
+          server: cur.server,
+          port: Number(cur.port) || 443,
+          auth: { uuid: cur.uuid || '', username: cur.username || '', password: cur.password || '', method: cur.cipher || '' },
+          tls: { enabled: Boolean(cur.tls || cur.sni || cur.servername), sni: cur.sni || cur.servername || '', fp: cur['client-fingerprint'] || '' },
+          transport: { type: cur.network || 'tcp', serviceName: cur['grpc-service-name'] || '' }
+        }));
+      }
+      cur = null;
+    }
+
+    for (const ln of lines) {
+      const t = ln.trim();
+      if (!t || t.startsWith('#')) continue;
+      if (/^proxies\s*:/.test(t)) { inProxies = true; continue; }
+      if (inProxies && /^[a-zA-Z0-9_-]+\s*:/.test(ln) && !ln.startsWith(' ')) {
+        flushCur(); inProxies = false; continue;
+      }
+      if (!inProxies) continue;
+
+      if (t.startsWith('- {') && t.endsWith('}')) {
+        flushCur();
+        const inner = t.slice(3, -1);
+        const obj = {};
+        for (const pair of inner.split(',')) {
+          const ci = pair.indexOf(':');
+          if (ci !== -1) {
+            const k = pair.slice(0, ci).trim();
+            const v = pair.slice(ci + 1).trim().replace(/^["']|["']$/g, '');
+            obj[k] = v;
+          }
+        }
+        cur = obj;
+        flushCur();
+      } else if (t.startsWith('- name:')) {
+        flushCur();
+        cur = { name: t.slice(7).trim().replace(/^["']|["']$/g, '') };
+      } else if (cur && t.includes(':')) {
+        const ci = t.indexOf(':');
+        const k = t.slice(0, ci).trim();
+        const v = t.slice(ci + 1).trim().replace(/^["']|["']$/g, '');
+        cur[k] = v;
+      }
+    }
+    flushCur();
+    return nodes;
+  }
+
+  function parseSourceText(rawText, sourceId, sourceName) {
+    const trimmed = String(rawText || '').trim();
+    if (!trimmed) return { kind: 'empty', nodes: [], singboxTemplate: null };
+
+    // 1. Try sing-box JSON
+    if (trimmed.startsWith('{')) {
+      try {
+        const res = parseSingboxJson(trimmed, sourceId, sourceName);
+        if (res.nodes.length > 0 || (res.singboxTemplate && res.singboxTemplate.route)) {
+          return { kind: 'sing-box', nodes: res.nodes, singboxTemplate: res.singboxTemplate };
+        }
+      } catch (_) {}
+    }
+
+    // 2. Try mihomo YAML
+    if (/^proxies\s*:/m.test(trimmed)) {
+      const mNodes = parseMihomoYaml(trimmed, sourceId, sourceName);
+      if (mNodes.length > 0) return { kind: 'mihomo', nodes: mNodes, singboxTemplate: null };
+    }
+
+    // 3. Try Base64 subscription blob (single block with no spaces/colons)
+    let textToScan = trimmed;
+    let detectedKind = 'mixed';
+    if (!trimmed.includes('://') && !trimmed.includes('\n') && /^[A-Za-z0-9+/=_-]{24,}$/.test(trimmed)) {
+      try {
+        const decoded = decodeBase64Utf8(trimmed);
+        if (decoded.includes('://')) {
+          textToScan = decoded;
+          detectedKind = 'base64-sub';
+        }
+      } catch (_) {}
+    }
+
+    // 4. Line-by-line mixed parser (URI + ip:port:user:pass)
+    const nodes = [];
+    for (const ln of textToScan.split(/\r?\n/)) {
+      const s = ln.trim();
+      if (!s || s.startsWith('#')) continue;
+      let node = null;
+      if (s.includes('://')) node = parseUriLine(s, sourceId, sourceName);
+      else node = parseProxyLine(s, sourceId, sourceName);
+      if (node) nodes.push(node);
+    }
+
+    return { kind: detectedKind, nodes, singboxTemplate: null };
+  }
+
+  // =========================================================================
+  // 3. RULE COMPACTOR & SECRET SCRUBBER
+  // =========================================================================
+  function compactPortListToRanges(ports) {
+    if (!Array.isArray(ports) || ports.length < 4) return { ports, ranges: [] };
+    const sorted = Array.from(new Set(ports.map(Number).filter(Number.isInteger))).sort((a, b) => a - b);
+    const ranges = [];
+    const singles = [];
+
+    let start = sorted[0], prev = sorted[0];
+    for (let i = 1; i <= sorted.length; i++) {
+      if (i < sorted.length && sorted[i] === prev + 1) {
+        prev = sorted[i];
+      } else {
+        if (prev - start >= 3) ranges.push(`${start}:${prev}`);
+        else for (let p = start; p <= prev; p++) singles.push(p);
+        if (i < sorted.length) { start = sorted[i]; prev = sorted[i]; }
+      }
+    }
+    return { ports: singles, ranges };
+  }
+
+  function optimizeSingboxTemplate(tpl) {
+    if (!tpl || !tpl.route || !Array.isArray(tpl.route.rules)) return { template: tpl, compactedCount: 0 };
+    const clone = JSON.parse(JSON.stringify(tpl));
+    let compactedCount = 0;
+
+    for (const rule of clone.route.rules) {
+      if (Array.isArray(rule.port) && rule.port.length >= 4) {
+        const { ports, ranges } = compactPortListToRanges(rule.port);
+        if (ranges.length > 0) {
+          compactedCount++;
+          if (ports.length > 0) rule.port = ports;
+          else delete rule.port;
+          rule.port_range = Array.isArray(rule.port_range) ? rule.port_range.concat(ranges) : ranges;
+        }
+      }
+    }
+    return { template: clone, compactedCount };
+  }
+
+  function scrubNodes(nodes) {
+    const maps = { uuid: new Map(), pass: new Map(), user: new Map(), pbk: new Map(), sid: new Map() };
+    function mask(kind, val, prefix) {
+      if (!val) return '';
+      if (!maps[kind].has(val)) maps[kind].set(val, `<${prefix}_${maps[kind].size + 1}>`);
+      return maps[kind].get(val);
+    }
+
+    const scrubbed = nodes.map(n => {
+      const c = JSON.parse(JSON.stringify(n));
+      c.auth.uuid = mask('uuid', c.auth.uuid, 'UUID');
+      c.auth.password = mask('pass', c.auth.password, 'PASS');
+      c.auth.username = mask('user', c.auth.username, 'USER');
+      if (c.tls && c.tls.reality) {
+        c.tls.reality.pbk = mask('pbk', c.tls.reality.pbk, 'PBK');
+        c.tls.reality.sid = mask('sid', c.tls.reality.sid, 'SID');
+      }
+      return c;
+    });
+
+    const totalSecrets = maps.uuid.size + maps.pass.size + maps.user.size + maps.pbk.size + maps.sid.size;
+    return { scrubbed, totalSecrets };
+  }
+
+  function countUniqueSecrets(nodes) {
+    const sets = { uuid: new Set(), pass: new Set(), user: new Set(), pbk: new Set(), sid: new Set() };
+    for (const n of nodes) {
+      if (n.auth.uuid) sets.uuid.add(n.auth.uuid);
+      if (n.auth.password) sets.pass.add(n.auth.password);
+      if (n.auth.username) sets.user.add(n.auth.username);
+      if (n.tls && n.tls.reality && n.tls.reality.pbk) sets.pbk.add(n.tls.reality.pbk);
+      if (n.tls && n.tls.reality && n.tls.reality.sid) sets.sid.add(n.tls.reality.sid);
+    }
+    return sets.uuid.size + sets.pass.size + sets.user.size + sets.pbk.size + sets.sid.size;
+  }
+
+  // =========================================================================
+  // 4. EXPORTERS (SING-BOX, MIHOMO, URI, PROXY LINES, NORMALIZED)
+  // =========================================================================
+  function nodeToSingboxOutbound(n) {
+    const ob = { tag: n.tag, type: n.protocol === 'hy2' ? 'hysteria2' : n.protocol, server: n.server, server_port: n.port };
+    if (n.protocol === 'vless' || n.protocol === 'vmess') ob.uuid = n.auth.uuid;
+    if (n.protocol === 'trojan' || n.protocol === 'hy2' || n.protocol === 'ss') ob.password = n.auth.password;
+    if (n.protocol === 'ss' && n.auth.method) ob.method = n.auth.method;
+    if ((n.protocol === 'socks' || n.protocol === 'http') && n.auth.username) {
+      ob.username = n.auth.username;
+      ob.password = n.auth.password;
+    }
+    if (n.flow) ob.flow = n.flow;
+    if (n.packetEncoding) ob.packet_encoding = n.packetEncoding;
+    if (n.detour) ob.detour = n.detour;
+
+    if (n.tls && n.tls.enabled) {
+      ob.tls = { enabled: true };
+      if (n.tls.sni) ob.tls.server_name = n.tls.sni;
+      if (n.tls.insecure) ob.tls.insecure = true;
+      if (n.tls.fp) ob.tls.utls = { enabled: true, fingerprint: n.tls.fp };
+      if (n.tls.reality && n.tls.reality.enabled) {
+        ob.tls.reality = { enabled: true, public_key: n.tls.reality.pbk, short_id: n.tls.reality.sid };
+      }
+    }
+    if (n.transport && n.transport.type && n.transport.type !== 'tcp') {
+      ob.transport = { type: n.transport.type };
+      if (n.transport.serviceName) ob.transport.service_name = n.transport.serviceName;
+      if (n.transport.path) ob.transport.path = n.transport.path;
+    }
+    return ob;
+  }
+
+  function nodeToUri(n) {
+    const tag = encodeURIComponent(n.tag);
+    if (n.protocol === 'socks' || n.protocol === 'http') {
+      const auth = n.auth.username ? `${encodeURIComponent(n.auth.username)}:${encodeURIComponent(n.auth.password)}@` : '';
+      const sch = n.protocol === 'socks' ? 'socks5' : 'http';
+      return `${sch}://${auth}${n.server}:${n.port}#${tag}`;
+    }
+    if (n.protocol === 'vless' || n.protocol === 'trojan' || n.protocol === 'hy2') {
+      const user = encodeURIComponent(n.protocol === 'vless' ? n.auth.uuid : n.auth.password);
+      const p = new URLSearchParams();
+      if (n.tls && n.tls.reality && n.tls.reality.enabled) {
+        p.set('security', 'reality');
+        if (n.tls.reality.pbk) p.set('pbk', n.tls.reality.pbk);
+        if (n.tls.reality.sid) p.set('sid', n.tls.reality.sid);
+      } else if (n.tls && n.tls.enabled) {
+        p.set('security', 'tls');
+      }
+      if (n.tls && n.tls.sni) p.set('sni', n.tls.sni);
+      if (n.tls && n.tls.fp) p.set('fp', n.tls.fp);
+      if (n.flow) p.set('flow', n.flow);
+      if (n.transport && n.transport.type && n.transport.type !== 'tcp') p.set('type', n.transport.type);
+      if (n.transport && n.transport.serviceName) p.set('serviceName', n.transport.serviceName);
+      if (n.transport && n.transport.path) p.set('path', n.transport.path);
+      return `${n.protocol}://${user}@${n.server}:${n.port}?${p.toString()}#${tag}`;
+    }
+    if (n.protocol === 'ss') {
+      const cred = encodeBase64Utf8(`${n.auth.method || 'aes-256-gcm'}:${n.auth.password}`);
+      return `ss://${cred}@${n.server}:${n.port}#${tag}`;
+    }
+    return `# unsupported: ${n.protocol} ${n.server}:${n.port}`;
+  }
+
+  function exportAll(nodes, template, format, base64Uri) {
+    if (format === 'sing-box') {
+      const nodeTags = nodes.map(n => n.tag);
+      const outbounds = [
+        ...nodes.map(nodeToSingboxOutbound),
+        { type: 'urltest', tag: 'urltest_out', outbounds: nodeTags, url: 'https://cp.cloudflare.com/generate_204', interval: '15m' },
+        { type: 'direct', tag: 'direct_out' },
+        { type: 'block', tag: 'block_out' }
+      ];
+      if (template) {
+        const res = optimizeSingboxTemplate(template);
+        res.template.outbounds = outbounds;
+        return JSON.stringify(res.template, null, 2);
+      }
+      return JSON.stringify({
+        log: { level: 'info' },
+        inbounds: [{ type: 'mixed', tag: 'mixed_in', listen: '127.0.0.1', listen_port: 2080 }],
+        outbounds,
+        route: { final: 'urltest_out' }
+      }, null, 2);
+    }
+
+    if (format === 'mihomo') {
+      const lines = ['proxies:'];
+      for (const n of nodes) {
+        const obj = { name: n.tag, type: n.protocol === 'socks' ? 'socks5' : n.protocol, server: n.server, port: n.port };
+        if (n.auth.uuid) obj.uuid = n.auth.uuid;
+        if (n.auth.password) obj.password = n.auth.password;
+        if (n.auth.username) obj.username = n.auth.username;
+        if (n.tls && n.tls.enabled) obj.tls = true;
+        if (n.tls && n.tls.sni) obj.servername = n.tls.sni;
+        if (n.transport && n.transport.type && n.transport.type !== 'tcp') obj.network = n.transport.type;
+        if (n.detour) obj['dialer-proxy'] = n.detour;
+        lines.push(`  - ${JSON.stringify(obj)}`);
+      }
+      lines.push('', 'proxy-groups:', '  - name: PROXY', '    type: url-test', '    url: https://cp.cloudflare.com/generate_204', '    interval: 300', '    proxies:');
+      for (const n of nodes) lines.push(`      - ${JSON.stringify(n.tag)}`);
+      return lines.join('\n');
+    }
+
+    if (format === 'uri') {
+      const list = nodes.map(nodeToUri).join('\n');
+      return base64Uri ? encodeBase64Utf8(list) : list;
+    }
+
+    if (format === 'lines') {
+      return nodes.map(n => {
+        if (n.auth.username) return `${n.server}:${n.port}:${n.auth.username}:${n.auth.password}`;
+        return `${n.server}:${n.port}`;
+      }).join('\n');
+    }
+
+    return JSON.stringify(nodes, null, 2);
+  }
+
+  // =========================================================================
+  // 5. BUILT-IN DEMOS (10-Second Aha!)
+  // =========================================================================
+  function buildDemoSources(kind) {
+    if (kind === 'multi') {
+      return [
+        {
+          id: 'src_socks', name: 'SOCKS5 список (ip:port:user:pass)', enabled: true, url: '', status: 'OK',
+          userInfo: null, rawText: '194.59.8.229:19208:user335792:9etya2\n45.12.88.14:1080:demoUser:demoPass99'
+        },
+        {
+          id: 'src_uri', name: 'URI-ссылки (VLESS Reality + Hy2)', enabled: true, url: '', status: 'OK',
+          userInfo: null,
+          rawText: [
+            'vless://558e4db3-c722-4325-a05a-1796db8695b0@connect25.accessgate.link:443?security=reality&pbk=CQBmePak1QN5SsSmK_KTOSLjsCTaiaM4Jtxt7jLheko&sid=b0d8c9a285c70f6f&sni=timeweb.cloud&fp=firefox&type=grpc&serviceName=WARPRU#%F0%9F%87%B7%F0%9F%87%BA%20%D0%94%D0%BE%D1%81%D1%82%D1%83%D0%BF%20-%20%D0%A0%D0%BE%D1%81%D1%81%D0%B8%D1%8F',
+            'hy2://mySecretHy2Pass@fi.edge-node.example:443?sni=fi.edge-node.example&insecure=0#%F0%9F%87%AB%F0%9F%87%AE%20Finland%20Hy2'
+          ].join('\n')
+        },
+        {
+          id: 'src_netz', name: 'Подписка netz.tg (снимок)', enabled: true, url: 'https://netz.tg/998WbyggT4oHKkvn', status: 'SNAPSHOT',
+          userInfo: { upload: 1288490188, download: 18468359372, total: 107374182400, expire: 1798761600 },
+          rawText: [
+            'vless://558e4db3-c722-4325-a05a-1796db8695b0@deu.sessiontcp.cz:443?security=reality&pbk=CQBmePak1QN5SsSmK_KTOSLjsCTaiaM4Jtxt7jLheko&sid=b0d8c9a285c70f6f&sni=deu.sessiontcp.cz&fp=edge&type=grpc&serviceName=WARP_Node#%F0%9F%87%A9%F0%9F%87%AA%20%D0%93%D0%B5%D1%80%D0%BC%D0%B0%D0%BD%D0%B8%D1%8F',
+            'vless://558e4db3-c722-4325-a05a-1796db8695b0@connect25.accessgate.link:443?security=reality&pbk=CQBmePak1QN5SsSmK_KTOSLjsCTaiaM4Jtxt7jLheko&sid=b0d8c9a285c70f6f&sni=timeweb.cloud&fp=firefox&type=grpc&serviceName=WARPRU#%F0%9F%87%B7%F0%9F%87%BA%20%D0%94%D0%BE%D1%81%D1%82%D1%83%D0%BF%20-%20%D0%A0%D0%BE%D1%81%D1%81%D0%B8%D1%8F'
+          ].join('\n')
+        }
+      ];
+    }
+
+    if (kind === 'singbox_opt') {
+      const ports50k = Array.from({ length: 41 }, (_, i) => 50000 + i);
+      const sb = {
+        log: { level: 'info' },
+        dns: { final: 'dns_proxy_out', servers: [{ tag: 'local', type: 'local' }] },
+        inbounds: [{ type: 'mixed', tag: 'mixed_in_rule', listen: '127.0.0.1', listen_port: 3067 }],
+        outbounds: [
+          {
+            server: 'connect25.accessgate.link', server_port: 443, tag: '🇷🇺 Доступ - Россия', type: 'vless',
+            uuid: '558e4db3-c722-4325-a05a-1796db8695b0', packet_encoding: 'xudp',
+            tls: { enabled: true, server_name: 'timeweb.cloud', utls: { enabled: true, fingerprint: 'firefox' }, reality: { enabled: true, public_key: 'CQBmePak1QN5SsSmK_KTOSLjsCTaiaM4Jtxt7jLheko', short_id: 'b0d8c9a285c70f6f' } },
+            transport: { type: 'grpc', service_name: 'WARPRU' }
+          },
+          {
+            server: 'fra.sessiontcp.cz', server_port: 443, tag: '🇫🇷 Доступ - Франция', type: 'vless',
+            uuid: '558e4db3-c722-4325-a05a-1796db8695b0', packet_encoding: 'xudp',
+            tls: { enabled: true, server_name: 'fra.sessiontcp.cz', utls: { enabled: true, fingerprint: 'edge' }, reality: { enabled: true, public_key: 'CQBmePak1QN5SsSmK_KTOSLjsCTaiaM4Jtxt7jLheko', short_id: 'b0d8c9a285c70f6f' } },
+            transport: { type: 'grpc', service_name: 'WARP_Node' }
+          }
+        ],
+        route: {
+          final: 'urltest_out',
+          rules: [
+            { ip_is_private: true, outbound: 'direct_out' },
+            { outbound: 'urltest_out', ip_cidr: ['188.244.0.0/16', '66.22.0.0/16'], port: ports50k, process_name: ['Discord.exe'] }
+          ]
+        }
+      };
+      return [{ id: 'src_sb', name: 'sing-box-config.json', enabled: true, url: '', status: 'OK', userInfo: null, rawText: JSON.stringify(sb, null, 2) }];
+    }
+
+    // base64_mihomo
+    const b64 = encodeBase64Utf8([
+      'trojan://demoTrojanPass@nl.example.org:443?sni=nl.example.org#NL-Trojan',
+      'vless://11111111-2222-3333-4444-555555555555@sg.example.org:443?security=tls&sni=sg.example.org#SG-VLESS'
+    ].join('\n'));
+    const yaml = `proxies:\n  - { name: "JP-SOCKS", type: socks5, server: 194.59.8.229, port: 19208, username: user335792, password: 9etya2 }`;
+    return [
+      { id: 'src_b64', name: 'sub-base64.txt', enabled: true, url: '', status: 'OK', userInfo: null, rawText: b64 },
+      { id: 'src_yaml', name: 'mihomo.yaml', enabled: true, url: '', status: 'OK', userInfo: null, rawText: yaml }
+    ];
+  }
+
+  // =========================================================================
+  // 6. STATE, URL FETCHER & UI RENDERING
+  // =========================================================================
+  let sources = [];
+  let activeExportTab = 'sing-box';
+  let combinedState = { nodes: [], dupes: 0, template: null, compactedCount: 0, totalSecrets: 0 };
+
+  function buildCurlCommand(urls, ua) {
+    const cleanUrls = urls.map(u => u.trim()).filter(Boolean);
+    if (cleanUrls.length === 0) return '';
+    return cleanUrls.map((u, i) => `curl -sL -A "${ua}" "${u}" -o sub_${i + 1}.txt`).join(' && ');
+  }
+
+  function rebuildPipeline() {
+    const dedupe = document.getElementById('chkDedupe').checked;
+    const scrub = document.getElementById('chkScrub').checked;
+    const seen = new Set();
+    const pool = [];
+    let dupes = 0;
+    let template = null;
+
+    for (const src of sources) {
+      const parsed = parseSourceText(src.rawText, src.id, src.name);
+      src.kind = parsed.kind;
+      src.parsedCount = parsed.nodes.length;
+      if (!src.enabled) continue;
+      if (parsed.singboxTemplate && !template) template = parsed.singboxTemplate;
+
+      for (const n of parsed.nodes) {
+        const key = `${n.protocol}|${n.server}|${n.port}|${n.auth.uuid || n.auth.password || n.auth.username}`;
+        if (dedupe && seen.has(key)) {
+          dupes++;
+          continue;
+        }
+        seen.add(key);
+        n.id = 'n_' + pool.length;
+        pool.push(n);
+      }
+    }
+
+    const optInfo = template ? optimizeSingboxTemplate(template) : { template: null, compactedCount: 0 };
+    const uniqueSecrets = countUniqueSecrets(pool);
+    const finalNodes = scrub ? scrubNodes(pool).scrubbed : pool;
+
+    combinedState = {
+      nodes: finalNodes,
+      dupes,
+      template: optInfo.template,
+      compactedCount: optInfo.compactedCount,
+      totalSecrets: uniqueSecrets
+    };
+  }
+
+  function renderSourcesList() {
+    const wrap = document.getElementById('sourcesList');
+    wrap.innerHTML = '';
+    document.getElementById('sourcesCount').textContent = String(sources.length);
+
+    for (let i = 0; i < sources.length; i++) {
+      const s = sources[i];
+      const div = document.createElement('div');
+      div.className = 'source-card' + (s.enabled ? '' : ' disabled');
+      const stCls = s.status === 'OK' || s.status === 'SNAPSHOT' ? 'ok' : (s.status.includes('CORS') ? 'warn' : 'err');
+      let uiStr = '';
+      if (s.userInfo) {
+        const used = (s.userInfo.upload || 0) + (s.userInfo.download || 0);
+        const tot = s.userInfo.total ? fmtBytes(s.userInfo.total) : '∞';
+        uiStr = `<span class="badge accent">Трафик: ${fmtBytes(used)} / ${tot}</span>`;
+      }
+      div.innerHTML = `
+        <div class="source-top">
+          <label style="display:flex; align-items:center; gap:6px; font-weight:700; cursor:pointer;">
+            <input type="checkbox" class="chk-src" ${s.enabled ? 'checked' : ''}>
+            <span>${escHtml(s.name)}</span>
+          </label>
+          <div style="display:flex; gap:4px; align-items:center;">
+            <span class="badge ${stCls}">${escHtml(s.status)}</span>
+            <button class="btn-del-src danger-btn" style="padding:2px 6px; font-size:11px;">✕</button>
+          </div>
+        </div>
+        <div class="source-meta">
+          <span>Формат: ${escHtml(s.kind || 'auto')}</span>
+          <span>Узлов: ${s.parsedCount || 0}</span>
+          ${s.url ? `<span title="${escHtml(s.url)}">${escHtml(s.url.slice(0, 36))}…</span>` : ''}
+          ${uiStr}
+        </div>
+      `;
+      div.querySelector('.chk-src').addEventListener('change', (e) => {
+        sources[i].enabled = e.target.checked;
+        refreshAll();
+      });
+      div.querySelector('.btn-del-src').addEventListener('click', () => {
+        sources.splice(i, 1);
+        refreshAll();
+      });
+      wrap.appendChild(div);
+    }
+  }
+
+  function renderKpis() {
+    const st = combinedState;
+    document.getElementById('kpiNodesCount').textContent = String(st.nodes.length);
+    document.getElementById('kpiDupesBadge').textContent = `${st.dupes} дублей отсеяно`;
+
+    const pCounts = {};
+    for (const n of st.nodes) pCounts[n.protocol] = (pCounts[n.protocol] || 0) + 1;
+    document.getElementById('kpiProtoBreak').textContent = Object.entries(pCounts).map(([k, v]) => `${k}:${v}`).join(' · ') || '—';
+
+    const activeSrc = sources.filter(s => s.enabled).length;
+    document.getElementById('kpiSourcesTotal').textContent = String(sources.length);
+    document.getElementById('kpiSourcesActive').textContent = `${activeSrc} вкл.`;
+    const withUi = sources.find(s => s.enabled && s.userInfo);
+    document.getElementById('kpiUserInfoSub').textContent = withUi
+      ? `Трафик: ${fmtBytes((withUi.userInfo.upload || 0) + (withUi.userInfo.download || 0))}`
+      : 'Subscription-Userinfo: —';
+
+    const rulesCnt = (st.template && st.template.route && Array.isArray(st.template.route.rules)) ? st.template.route.rules.length : 0;
+    document.getElementById('kpiRulesCount').textContent = String(rulesCnt);
+    document.getElementById('kpiOptSub').textContent = `port_range сжатий: ${st.compactedCount}`;
+
+    const scrubOn = document.getElementById('chkScrub').checked;
+    document.getElementById('kpiSecretsCount').textContent = String(st.totalSecrets);
+    const sb = document.getElementById('kpiScrubBadge');
+    sb.textContent = scrubOn ? 'MASKED' : 'RAW';
+    sb.className = 'badge ' + (scrubOn ? 'ok' : 'warn');
+  }
+
+  function updateFiltersAndDetourSelect() {
+    const pSel = document.getElementById('protoFilter');
+    const prevP = pSel.value;
+    const protos = Array.from(new Set(combinedState.nodes.map(n => n.protocol)));
+    pSel.innerHTML = '<option value="">Все протоколы</option>';
+    for (const p of protos) {
+      const o = document.createElement('option'); o.value = p; o.textContent = p;
+      pSel.appendChild(o);
+    }
+    if (protos.includes(prevP)) pSel.value = prevP;
+
+    const dSel = document.getElementById('detourTargetSelect');
+    dSel.innerHTML = '<option value="">Выбрать узел для detour...</option>';
+    for (const n of combinedState.nodes) {
+      const o = document.createElement('option');
+      o.value = n.tag;
+      o.textContent = `${n.tag} (${n.protocol})`;
+      dSel.appendChild(o);
+    }
+  }
+
+  function getVisibleNodes() {
+    const q = document.getElementById('nodeSearch').value.trim().toLowerCase();
+    const pf = document.getElementById('protoFilter').value;
+    return combinedState.nodes.filter(n => {
+      if (pf && n.protocol !== pf) return false;
+      if (q && !n.tag.toLowerCase().includes(q) && !n.server.toLowerCase().includes(q) && !n.protocol.includes(q) && !n.sourceName.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }
+
+  function renderNodesTable() {
+    const list = getVisibleNodes();
+    const tbody = document.getElementById('nodesTbody');
+    tbody.innerHTML = '';
+
+    list.forEach((n, idx) => {
+      const tr = document.createElement('tr');
+      const tlsInfo = n.tls && n.tls.reality && n.tls.reality.enabled
+        ? `Reality (${n.transport.type})`
+        : (n.tls && n.tls.enabled ? `TLS (${n.transport.type})` : n.transport.type);
+      tr.innerHTML = `
+        <td style="color:var(--text-dim)">${idx + 1}</td>
+        <td style="color:#dbeafe; max-width:220px; overflow:hidden; text-overflow:ellipsis;" title="${escHtml(n.tag)}">${escHtml(n.tag)}</td>
+        <td><span class="badge accent">${escHtml(n.protocol)}</span></td>
+        <td>${escHtml(n.server)}:${n.port}</td>
+        <td style="color:var(--text-muted)">${escHtml(tlsInfo)}</td>
+        <td>${n.detour ? `<span class="badge warn">${escHtml(n.detour)}</span>` : '—'}</td>
+        <td style="color:var(--text-dim)">${escHtml(n.sourceName)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderExport() {
+    const b64Uri = document.getElementById('chkBase64Uri').checked;
+    document.getElementById('exportOut').textContent = exportAll(combinedState.nodes, combinedState.template, activeExportTab, b64Uri);
+  }
+
+  function refreshAll() {
+    rebuildPipeline();
+    renderSourcesList();
+    renderKpis();
+    updateFiltersAndDetourSelect();
+    renderNodesTable();
+    renderExport();
+  }
+
+  // =========================================================================
+  // 7. ASYNC URL FETCHER & EVENTS
+  // =========================================================================
+  async function fetchAllUrls() {
+    const urls = document.getElementById('urlsInput').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const relay = document.getElementById('corsRelayInput').value.trim();
+    const ua = document.getElementById('uaSelect').value;
+    if (urls.length === 0) { showToast('Введите хотя бы один URL'); return; }
+
+    let corsBlockedAny = false;
+    for (let i = 0; i < urls.length; i++) {
+      const url = urls[i];
+      const fetchTarget = relay ? (relay + encodeURIComponent(url)) : url;
+      try {
+        const resp = await fetch(fetchTarget);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const text = await resp.text();
+        const ui = parseSubscriptionUserinfo(resp.headers.get('subscription-userinfo'));
+        sources.push({
+          id: 'url_' + Date.now() + '_' + i,
+          name: new URL(url).hostname + ' (URL)',
+          enabled: true,
+          url,
+          status: 'OK',
+          userInfo: ui,
+          rawText: text
+        });
+      } catch (e) {
+        corsBlockedAny = true;
+        sources.push({
+          id: 'url_' + Date.now() + '_' + i,
+          name: (() => { try { return new URL(url).hostname; } catch (_) { return 'URL'; } })() + ' (CORS)',
+          enabled: false,
+          url,
+          status: 'CORS Blocked',
+          userInfo: null,
+          rawText: ''
+        });
+      }
+    }
+
+    if (corsBlockedAny) {
+      document.getElementById('corsCmd').textContent = buildCurlCommand(urls, ua);
+      document.getElementById('corsBox').classList.add('visible');
+    } else {
+      document.getElementById('corsBox').classList.remove('visible');
+    }
+    refreshAll();
+    showToast(corsBlockedAny ? 'Часть URL заблокирована CORS — используйте curl команду ниже' : 'Все URL загружены!');
+  }
+
+  document.getElementById('btnFetchUrls').addEventListener('click', fetchAllUrls);
+  document.getElementById('btnGenCurlAll').addEventListener('click', () => {
+    const urls = document.getElementById('urlsInput').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const ua = document.getElementById('uaSelect').value;
+    if (!urls.length) { showToast('Список URL пуст'); return; }
+    document.getElementById('corsCmd').textContent = buildCurlCommand(urls, ua);
+    document.getElementById('corsBox').classList.add('visible');
+  });
+
+  document.getElementById('btnCopyCorsCmd').addEventListener('click', async () => {
+    const txt = document.getElementById('corsCmd').textContent;
+    try { await navigator.clipboard.writeText(txt); showToast('Команда скопирована'); } catch (_) {}
+  });
+
+  document.getElementById('btnAddTextSource').addEventListener('click', () => {
+    const raw = document.getElementById('rawSourceInput').value;
+    if (!raw.trim()) { showToast('Вставьте текст или конфиг'); return; }
+    sources.push({
+      id: 'txt_' + Date.now(),
+      name: `Источник #${sources.length + 1}`,
+      enabled: true,
+      url: '',
+      status: 'OK',
+      userInfo: null,
+      rawText: raw
+    });
+    document.getElementById('rawSourceInput').value = '';
+    refreshAll();
+    showToast('Источник добавлен');
+  });
+
+  // Multi-file Drag & Drop
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  document.getElementById('btnPickFiles').addEventListener('click', () => fileInput.click());
+  function handleFiles(fileList) {
+    Array.from(fileList).forEach(f => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        sources.push({
+          id: 'file_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name: f.name,
+          enabled: true,
+          url: '',
+          status: 'OK',
+          userInfo: null,
+          rawText: String(reader.result || '')
+        });
+        refreshAll();
+      };
+      reader.readAsText(f);
+    });
+    showToast(`Добавлено файлов: ${fileList.length}`);
+  }
+  fileInput.addEventListener('change', (e) => { if (e.target.files.length) handleFiles(e.target.files); fileInput.value = ''; });
+  ['dragenter', 'dragover'].forEach(ev => dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.add('dragover'); }));
+  ['dragleave', 'drop'].forEach(ev => dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); }));
+  dropZone.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files); });
+
+  // Demos
+  document.querySelectorAll('.demo-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.demo-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const kind = btn.getAttribute('data-demo');
+      sources = buildDemoSources(kind);
+      document.getElementById('corsBox').classList.remove('visible');
+      refreshAll();
+      showToast('Загружено демо: ' + kind);
+    });
+  });
+
+  document.getElementById('btnClearSources').addEventListener('click', () => {
+    sources = [];
+    refreshAll();
+  });
+
+  // Detour actions
+  document.getElementById('btnApplyDetour').addEventListener('click', () => {
+    const target = document.getElementById('detourTargetSelect').value;
+    if (!target) { showToast('Выберите узел для detour'); return; }
+    const visibleIds = new Set(getVisibleNodes().map(n => n.id));
+    // Mutate detour in matching rawText? For simplicity keep detour override map by tag+server+port
+    for (const n of combinedState.nodes) {
+      if (visibleIds.has(n.id) && n.tag !== target) n.detour = target;
+    }
+    renderNodesTable();
+    renderExport();
+    showToast(`Detour → "${target}" применён`);
+  });
+
+  document.getElementById('btnClearDetour').addEventListener('click', () => {
+    for (const n of combinedState.nodes) n.detour = '';
+    renderNodesTable();
+    renderExport();
+    showToast('Detour сброшен');
+  });
+
+  // Filters & Export Tabs
+  document.getElementById('chkScrub').addEventListener('change', refreshAll);
+  document.getElementById('chkDedupe').addEventListener('change', refreshAll);
+  document.getElementById('chkBase64Uri').addEventListener('change', renderExport);
+  document.getElementById('nodeSearch').addEventListener('input', renderNodesTable);
+  document.getElementById('protoFilter').addEventListener('change', renderNodesTable);
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeExportTab = btn.getAttribute('data-export');
+      renderExport();
+    });
+  });
+
+  document.getElementById('btnCopyOut').addEventListener('click', async () => {
+    const txt = document.getElementById('exportOut').textContent;
+    try { await navigator.clipboard.writeText(txt); showToast('Скопировано в буфер'); } catch (_) {}
+  });
+
+  document.getElementById('btnDownloadOut').addEventListener('click', () => {
+    const txt = document.getElementById('exportOut').textContent;
+    const ext = activeExportTab === 'sing-box' || activeExportTab === 'normalized' ? 'json' : (activeExportTab === 'mihomo' ? 'yaml' : 'txt');
+    const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `merged-proxy.${ext}`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  // Init with Multi-Source Demo
+  document.getElementById('urlsInput').value = 'https://netz.tg/998WbyggT4oHKkvn';
+  sources = buildDemoSources('multi');
+  refreshAll();
+})();
+</script>
+</body>
+</html>

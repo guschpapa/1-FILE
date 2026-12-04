@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caveman Shredder × Clippy Context Tamagotchi — Retro-95 Token &amp; Health Studio</title>
+<style>
+  :root {
+    --desk-bg: #0f3b40;
+    --desk-grid: rgba(255, 255, 255, 0.04);
+    --win-face: #c0c0c0;
+    --win-light: #ffffff;
+    --win-mid: #dfdfdf;
+    --win-dark: #808080;
+    --win-black: #000000;
+    --win-title-1: #000080;
+    --win-title-2: #1084d0;
+    --win-title-text: #ffffff;
+    --win-text: #111111;
+    --win-muted: #444444;
+    --code-bg: #0d1117;
+    --code-fg: #e6edf3;
+    --code-border: #30363d;
+    --del-bg: rgba(239, 68, 68, 0.25);
+    --del-fg: #fca5a5;
+    --ins-bg: rgba(34, 197, 94, 0.22);
+    --ins-fg: #86efac;
+    --prot-bg: rgba(56, 189, 248, 0.16);
+    --prot-fg: #7dd3fc;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: "Segoe UI", Tahoma, Verdana, -apple-system, sans-serif;
+  }
+
+  body.dark-win95 {
+    --desk-bg: #090d14;
+    --desk-grid: rgba(56, 189, 248, 0.04);
+    --win-face: #1b2230;
+    --win-light: #33415c;
+    --win-mid: #242e42;
+    --win-dark: #0e131d;
+    --win-black: #05070b;
+    --win-title-1: #0f3460;
+    --win-title-2: #0284c7;
+    --win-title-text: #f8fafc;
+    --win-text: #e2e8f0;
+    --win-muted: #94a3b8;
+    --code-bg: #0a0e14;
+    --code-fg: #e6edf3;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background-color: var(--desk-bg);
+    background-image:
+      linear-gradient(var(--desk-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--desk-grid) 1px, transparent 1px);
+    background-size: 24px 24px;
+    color: var(--win-text);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.45;
+    min-height: 100vh;
+    padding: 14px;
+  }
+
+  /* Classic Win95 Bevels */
+  .w95-window {
+    max-width: 1440px;
+    margin: 0 auto;
+    background: var(--win-face);
+    border-top: 2px solid var(--win-light);
+    border-left: 2px solid var(--win-light);
+    border-right: 2px solid var(--win-black);
+    border-bottom: 2px solid var(--win-black);
+    box-shadow: inset -1px -1px 0 var(--win-dark), inset 1px 1px 0 var(--win-mid), 6px 6px 0 rgba(0,0,0,0.35);
+    padding: 3px;
+  }
+
+  .w95-titlebar {
+    background: linear-gradient(90deg, var(--win-title-1), var(--win-title-2));
+    color: var(--win-title-text);
+    padding: 5px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    user-select: none;
+  }
+
+  .w95-title-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 13.5px;
+    letter-spacing: 0.01em;
+  }
+
+  .w95-title-icon {
+    width: 20px;
+    height: 20px;
+    background: #facc15;
+    color: #000;
+    font-family: var(--mono);
+    font-weight: 900;
+    font-size: 11px;
+    display: grid;
+    place-items: center;
+    border: 1px solid #000;
+  }
+
+  .w95-title-right {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .w95-btn {
+    background: var(--win-face);
+    color: var(--win-text);
+    border-top: 2px solid var(--win-light);
+    border-left: 2px solid var(--win-light);
+    border-right: 2px solid var(--win-black);
+    border-bottom: 2px solid var(--win-black);
+    box-shadow: inset -1px -1px 0 var(--win-dark);
+    padding: 4px 10px;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  .w95-btn:hover { filter: brightness(1.05); }
+  .w95-btn:active, .w95-btn.pressed {
+    border-top: 2px solid var(--win-black);
+    border-left: 2px solid var(--win-black);
+    border-right: 2px solid var(--win-light);
+    border-bottom: 2px solid var(--win-light);
+    box-shadow: inset 1px 1px 0 var(--win-dark);
+    background: var(--win-mid);
+  }
+
+  .w95-btn.accent-btn {
+    background: #0284c7;
+    color: #fff;
+    border-top-color: #7dd3fc;
+    border-left-color: #7dd3fc;
+  }
+  .w95-btn.accent-btn.pressed {
+    background: #0369a1;
+    border-top-color: #000;
+    border-left-color: #000;
+  }
+
+  .w95-btn.cave-btn.pressed {
+    background: #15803d;
+    color: #fff;
+  }
+
+  .w95-select {
+    background: var(--win-light);
+    color: #111;
+    border-top: 2px solid var(--win-dark);
+    border-left: 2px solid var(--win-dark);
+    border-right: 2px solid var(--win-light);
+    border-bottom: 2px solid var(--win-light);
+    padding: 3px 6px;
+    font-size: 12px;
+    font-family: var(--mono);
+  }
+
+  body.dark-win95 .w95-select {
+    background: #0f172a;
+    color: #e2e8f0;
+  }
+
+  .w95-inset {
+    border-top: 2px solid var(--win-dark);
+    border-left: 2px solid var(--win-dark);
+    border-right: 2px solid var(--win-light);
+    border-bottom: 2px solid var(--win-light);
+    background: var(--win-mid);
+    padding: 10px;
+  }
+
+  .w95-groupbox {
+    border: 1px solid var(--win-dark);
+    box-shadow: 1px 1px 0 var(--win-light);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    position: relative;
+  }
+
+  .w95-groupbox-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--win-muted);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Toolbar */
+  .toolbar-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--win-dark);
+    box-shadow: 0 1px 0 var(--win-light);
+    margin-bottom: 10px;
+  }
+
+  .toolbar-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Layout */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 330px 1fr;
+    gap: 12px;
+    padding: 0 8px 8px;
+    align-items: start;
+  }
+
+  @media (max-width: 1040px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Clippy Tamagotchi Panel */
+  .clippy-stage {
+    background: #ffffe1;
+    color: #111;
+    border-top: 2px solid var(--win-dark);
+    border-left: 2px solid var(--win-dark);
+    border-right: 2px solid var(--win-light);
+    border-bottom: 2px solid var(--win-light);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  body.dark-win95 .clippy-stage {
+    background: #131c2e;
+    color: #e2e8f0;
+  }
+
+  .speech-bubble {
+    background: #ffffcc;
+    color: #111;
+    border: 1.5px solid #000;
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    width: 100%;
+    position: relative;
+    box-shadow: 3px 3px 0 rgba(0,0,0,0.2);
+    margin-bottom: 12px;
+    min-height: 62px;
+  }
+
+  .speech-bubble::after {
+    content: "";
+    position: absolute;
+    bottom: -9px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-width: 9px 9px 0 9px;
+    border-style: solid;
+    border-color: #000 transparent transparent transparent;
+  }
+
+  .speech-bubble::before {
+    content: "";
+    position: absolute;
+    bottom: -7px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1;
+    border-width: 8px 8px 0 8px;
+    border-style: solid;
+    border-color: #ffffcc transparent transparent transparent;
+  }
+
+  .clippy-avatar-wrap {
+    width: 150px;
+    height: 150px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .clippy-avatar-wrap:hover { filter: brightness(1.06); }
+
+  @keyframes clippyFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-5px); }
+  }
+  @keyframes clippyPanic {
+    0%, 100% { transform: translate(0, 0) rotate(0deg); }
+    25% { transform: translate(-3px, 1px) rotate(-4deg); }
+    75% { transform: translate(3px, -1px) rotate(4deg); }
+  }
+  @keyframes clippyDizzy {
+    0%, 100% { transform: rotate(-6deg); }
+    50% { transform: rotate(6deg); }
+  }
+  @keyframes clippyGhost {
+    0%, 100% { transform: translateY(0px); opacity: 0.72; }
+    50% { transform: translateY(-10px); opacity: 0.4; }
+  }
+  @keyframes sweatDrop {
+    0% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(14px); opacity: 0; }
+  }
+
+  .state-zen .clippy-svg { animation: clippyFloat 2.8s ease-in-out infinite; }
+  .state-curious .clippy-svg { animation: clippyFloat 2.2s ease-in-out infinite; }
+  .state-bloated .clippy-svg { animation: clippyFloat 1.6s ease-in-out infinite; }
+  .state-dizzy .clippy-svg { animation: clippyDizzy 0.9s ease-in-out infinite; }
+  .state-panic .clippy-svg { animation: clippyPanic 0.28s linear infinite; }
+  .state-oom .clippy-svg { animation: clippyGhost 2.0s ease-in-out infinite; }
+  .sweat { animation: sweatDrop 1.1s linear infinite; }
+
+  .clippy-status-pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 3px;
+    border: 1px solid #000;
+    margin-top: 4px;
+    text-transform: uppercase;
+  }
+
+  /* Tamagotchi Bars */
+  .vital-row {
+    margin-top: 10px;
+    width: 100%;
+  }
+
+  .vital-label {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+
+  .w95-progress {
+    height: 16px;
+    background: #0d1117;
+    border-top: 2px solid var(--win-dark);
+    border-left: 2px solid var(--win-dark);
+    border-right: 2px solid var(--win-light);
+    border-bottom: 2px solid var(--win-light);
+    padding: 2px;
+    overflow: hidden;
+  }
+
+  .w95-progress-fill {
+    height: 100%;
+    transition: width 0.25s ease, background 0.25s ease;
+    background: #22c55e;
+  }
+
+  /* KPI Metrics Strip */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .kpi-box {
+    background: var(--code-bg);
+    color: var(--code-fg);
+    border-top: 2px solid var(--win-dark);
+    border-left: 2px solid var(--win-dark);
+    border-right: 2px solid var(--win-light);
+    border-bottom: 2px solid var(--win-light);
+    padding: 8px 10px;
+    font-family: var(--mono);
+  }
+
+  .kpi-box .k-lbl {
+    font-size: 10px;
+    color: #8b949e;
+    text-transform: uppercase;
+  }
+
+  .kpi-box .k-val {
+    font-size: 18px;
+    font-weight: 700;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kpi-box .k-sub {
+    font-size: 10.5px;
+    color: #7dd3fc;
+    margin-top: 2px;
+  }
+
+  /* Split Editor & Diff */
+  .editors-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  @media (max-width: 860px) {
+    .editors-grid { grid-template-columns: 1fr; }
+  }
+
+  .pane-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    flex-wrap: wrap;
+  }
+
+  textarea#sourceInput {
+    width: 100%;
+    height: 360px;
+    resize: vertical;
+    background: var(--code-bg);
+    color: var(--code-fg);
+    border-top: 2px solid var(--win-dark);
+    border-left: 2px solid var(--win-dark);
+    border-right: 2px solid var(--win-light);
+    border-bottom: 2px solid var(--win-light);
+    padding: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .output-view {
+    width: 100%;
+    height: 360px;
+    overflow: auto;
+    background: var(--code-bg);
+    color: var(--code-fg);
+    border-top: 2px solid var(--win-dark);
+    border-left: 2px solid var(--win-dark);
+    border-right: 2px solid var(--win-light);
+    border-bottom: 2px solid var(--win-light);
+    padding: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .diff-del {
+    background: var(--del-bg);
+    color: var(--del-fg);
+    text-decoration: line-through;
+    border-radius: 2px;
+    padding: 0 2px;
+  }
+
+  .diff-ins {
+    background: var(--ins-bg);
+    color: var(--ins-fg);
+    border-radius: 2px;
+    padding: 0 2px;
+  }
+
+  .diff-prot {
+    background: var(--prot-bg);
+    color: var(--prot-fg);
+    border-radius: 2px;
+    padding: 0 2px;
+  }
+
+  /* Dropzone */
+  .drop-bar {
+    border: 1.5px dashed var(--win-dark);
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--win-muted);
+    background: var(--win-mid);
+  }
+  .drop-bar.dragover {
+    border-color: #0284c7;
+    background: rgba(2, 132, 199, 0.14);
+    color: var(--win-text);
+  }
+
+  /* Status Bar */
+  .w95-statusbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px 6px 2px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .sb-cell {
+    border-top: 1px solid var(--win-dark);
+    border-left: 1px solid var(--win-dark);
+    border-right: 1px solid var(--win-light);
+    border-bottom: 1px solid var(--win-light);
+    padding: 2px 8px;
+    color: var(--win-muted);
+  }
+
+  .sb-cell.grow { flex: 1; }
+
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    right: 18px;
+    background: #0f172a;
+    color: #e0f2fe;
+    border: 2px solid #38bdf8;
+    padding: 9px 14px;
+    font-family: var(--mono);
+    font-size: 12px;
+    box-shadow: 4px 4px 0 rgba(0,0,0,0.45);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+    z-index: 999;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  .badge-mini {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: #1e293b;
+    color: #7dd3fc;
+    border: 1px solid #334155;
+  }
+</style>
+</head>
+<body class="dark-win95">
+<div class="w95-window">
+  <!-- Win95 Title Bar -->
+  <div class="w95-titlebar">
+    <div class="w95-title-left">
+      <div class="w95-title-icon">CC</div>
+      <span>Caveman Shredder × Clippy Context Tamagotchi v1.0 [FILE:// READY]</span>
+    </div>
+    <div class="w95-title-right">
+      <button id="btnMute" class="w95-btn" title="8-битные звуки Web Audio">🔇 Звук: ВЫКЛ</button>
+      <button id="btnTheme" class="w95-btn" title="Переключить Win95 Classic / Dark">🎨 Тема: Dark-95</button>
+      <button id="btnCopySkill" class="w95-btn accent-btn" title="Скопировать готовый SKILL.md для ~/.claude/skills/caveman/">📋 Caveman SKILL.md</button>
+    </div>
+  </div>
+
+  <!-- Top Controls Strip -->
+  <div class="toolbar-strip">
+    <div class="toolbar-group">
+      <span style="font-weight:700; font-size:12px;">Демо (10s Aha!):</span>
+      <button class="w95-btn demo-btn pressed" data-demo="skill">1. Раздутый SKILL.md</button>
+      <button class="w95-btn demo-btn" data-demo="jsonl">2. Зацикленный .jsonl лог</button>
+      <button class="w95-btn demo-btn" data-demo="oom">3. Промпт на грани OOM</button>
+    </div>
+
+    <div class="toolbar-group">
+      <span style="font-weight:700; font-size:12px;">Режим шредера:</span>
+      <button class="w95-btn cave-btn" data-level="0">0. Оригинал</button>
+      <button class="w95-btn cave-btn pressed" data-level="1">1. Caveman</button>
+      <button class="w95-btn cave-btn" data-level="2">2. UltraCave</button>
+      <button class="w95-btn cave-btn" data-level="3">3. MegaCave</button>
+    </div>
+
+    <div class="toolbar-group">
+      <label style="font-size:11.5px; font-weight:700;">Окно:</label>
+      <select id="ctxWindowSelect" class="w95-select">
+        <option value="2000">2K (Стресс-тест)</option>
+        <option value="8192" selected>8K (SLM / Local)</option>
+        <option value="32768">32K</option>
+        <option value="128000">128K</option>
+        <option value="200000">200K (Claude)</option>
+      </select>
+      <label style="font-size:11.5px; font-weight:700;">Цена $/1M:</label>
+      <select id="priceSelect" class="w95-select">
+        <option value="3.0" selected>Sonnet ($3/1M)</option>
+        <option value="2.5">GPT-4o ($2.5/1M)</option>
+        <option value="1.25">Gemini Pro ($1.25/1M)</option>
+        <option value="15.0">Opus ($15/1M)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Main 2-Column Content -->
+  <div class="main-grid">
+    <!-- Left Column: Clippy Tamagotchi -->
+    <div>
+      <div class="w95-groupbox">
+        <div class="w95-groupbox-title">
+          <span>Живой Скрепыш (Agent Health Pet)</span>
+          <span id="clippyModeTag" class="badge-mini">CAVEMAN</span>
+        </div>
+
+        <div id="clippyStage" class="clippy-stage state-zen">
+          <div id="clippySpeech" class="speech-bubble">
+            Привет! Перетащи свой <code>SKILL.md</code>, <code>CLAUDE.md</code> или <code>.jsonl</code> — я покажу, где сгорают твои токены!
+          </div>
+
+          <div id="clippyAvatar" class="clippy-avatar-wrap" title="Кликни по Скрепышу для совета!">
+            <!-- Animated SVG Clippy -->
+            <svg class="clippy-svg" width="136" height="136" viewBox="0 0 140 140" xmlns="http://www.w3.org/2000/svg">
+              <!-- Shadow -->
+              <ellipse cx="70" cy="128" rx="34" ry="7" fill="rgba(0,0,0,0.22)"/>
+              <!-- Main Paperclip Wire (scales horizontally with bloat!) -->
+              <g id="clippyBodyGroup" transform="translate(70,70) scale(1,1) translate(-70,-70)">
+                <path id="clippyWire"
+                  d="M 48 92 L 48 40 C 48 20, 92 20, 92 40 L 92 98 C 92 118, 56 118, 56 98 L 56 48 C 56 36, 82 36, 82 48 L 82 88"
+                  fill="none" stroke="#94a3b8" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="clippyWireHighlight"
+                  d="M 48 92 L 48 40 C 48 20, 92 20, 92 40 L 92 98 C 92 118, 56 118, 56 98 L 56 48 C 56 36, 82 36, 82 48 L 82 88"
+                  fill="none" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+
+                <!-- Caveman Club (visible when Caveman mode >= 1) -->
+                <g id="cavemanClub" style="display:none;">
+                  <path d="M 96 86 L 118 54 C 122 48, 130 53, 125 61 L 103 91 Z" fill="#92400e" stroke="#1c1917" stroke-width="2"/>
+                  <circle cx="118" cy="60" r="2.2" fill="#d97706"/>
+                  <circle cx="112" cy="69" r="2" fill="#d97706"/>
+                </g>
+
+                <!-- Eyes -->
+                <g id="clippyEyesNormal">
+                  <ellipse cx="56" cy="54" rx="11" ry="13" fill="#fff" stroke="#0f172a" stroke-width="2.5"/>
+                  <ellipse cx="84" cy="54" rx="11" ry="13" fill="#fff" stroke="#0f172a" stroke-width="2.5"/>
+                  <circle id="pupilL" cx="58" cy="55" r="4.5" fill="#0f172a"/>
+                  <circle id="pupilR" cx="86" cy="55" r="4.5" fill="#0f172a"/>
+                  <circle cx="59.5" cy="53" r="1.5" fill="#fff"/>
+                  <circle cx="87.5" cy="53" r="1.5" fill="#fff"/>
+                </g>
+
+                <!-- Dizzy / OOM Eyes (hidden by default) -->
+                <g id="clippyEyesX" style="display:none;">
+                  <ellipse cx="56" cy="54" rx="11" ry="13" fill="#fff" stroke="#0f172a" stroke-width="2.5"/>
+                  <ellipse cx="84" cy="54" rx="11" ry="13" fill="#fff" stroke="#0f172a" stroke-width="2.5"/>
+                  <path d="M 51 49 L 61 59 M 61 49 L 51 59" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
+                  <path d="M 79 49 L 89 59 M 89 49 L 79 59" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
+                </g>
+
+                <!-- Eyebrows -->
+                <path id="browL" d="M 44 37 Q 56 31 66 37" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+                <path id="browR" d="M 74 37 Q 84 31 96 37" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+
+                <!-- Sweat Drops -->
+                <g id="clippySweat" style="display:none;">
+                  <path class="sweat" d="M 103 34 C 103 34, 108 42, 108 46 A 5 5 0 1 1 98 46 C 98 42, 103 34, 103 34 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="1"/>
+                  <path class="sweat" style="animation-delay:0.45s" d="M 34 44 C 34 44, 38 50, 38 53 A 4 4 0 1 1 30 53 C 30 50, 34 44, 34 44 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="1"/>
+                </g>
+              </g>
+            </svg>
+          </div>
+
+          <div id="clippyStatusPill" class="clippy-status-pill" style="background:#22c55e; color:#052e16;">HEALTH: 92/100 (FIT)</div>
+
+          <!-- Vitals -->
+          <div class="vital-row">
+            <div class="vital-label"><span>Заполнение окна</span><span id="vitFillText">0%</span></div>
+            <div class="w95-progress"><div id="vitFillBar" class="w95-progress-fill" style="width:10%"></div></div>
+          </div>
+
+          <div class="vital-row">
+            <div class="vital-label"><span>Доля «воды» (Fluff)</span><span id="vitFluffText">0%</span></div>
+            <div class="w95-progress"><div id="vitFluffBar" class="w95-progress-fill" style="width:10%; background:#f59e0b;"></div></div>
+          </div>
+
+          <div class="vital-row">
+            <div class="vital-label"><span>Повторы / Зацикливание</span><span id="vitLoopText">0%</span></div>
+            <div class="w95-progress"><div id="vitLoopBar" class="w95-progress-fill" style="width:0%; background:#a78bfa;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Diagnostics Summary -->
+      <div class="w95-groupbox">
+        <div class="w95-groupbox-title"><span>Диагностика контекста</span></div>
+        <div id="diagList" style="font-family:var(--mono); font-size:11.5px; display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+    </div>
+
+    <!-- Right Column: KPIs + Source Editor + Shredded Diff Output -->
+    <div>
+      <!-- KPI Strip -->
+      <div class="kpi-strip">
+        <div class="kpi-box">
+          <div class="k-lbl">Исходный объём</div>
+          <div class="k-val" id="kpiOrigTok">0 tok</div>
+          <div class="k-sub" id="kpiOrigChars">0 симв. · Markdown</div>
+        </div>
+        <div class="kpi-box">
+          <div class="k-lbl">После шредера</div>
+          <div class="k-val" id="kpiNewTok" style="color:#4ade80;">0 tok</div>
+          <div class="k-sub" id="kpiSavedPct">Сэкономлено: 0%</div>
+        </div>
+        <div class="kpi-box">
+          <div class="k-lbl">Экономия (1000 вызовов)</div>
+          <div class="k-val" id="kpiMoney" style="color:#fbbf24;">$0.00</div>
+          <div class="k-sub" id="kpiMoneySub">На входных токенах</div>
+        </div>
+        <div class="kpi-box">
+          <div class="k-lbl">Защищено от сжатия</div>
+          <div class="k-val" id="kpiProtected" style="color:#7dd3fc;">0 блоков</div>
+          <div class="k-sub">Код, YAML, URL, пути</div>
+        </div>
+      </div>
+
+      <!-- Drop Bar -->
+      <div id="dropZone" class="drop-bar">
+        <span>Перетащите сюда <code>SKILL.md</code>, <code>CLAUDE.md</code>, <code>AGENTS.md</code> или <code>session.jsonl</code></span>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input type="file" id="fileInput" accept=".md,.txt,.jsonl,.json,.yaml,.yml" style="display:none">
+          <button id="btnPickFile" class="w95-btn">Открыть файл</button>
+          <button id="btnCopyOut" class="w95-btn accent-btn">Копировать сжатый</button>
+          <button id="btnDownloadOut" class="w95-btn">Скачать .md</button>
+        </div>
+      </div>
+
+      <!-- Editors Split -->
+      <div class="editors-grid">
+        <div>
+          <div class="pane-head">
+            <span>Исходный промпт / транскрипт</span>
+            <span id="inputKindBadge" class="badge-mini">Markdown</span>
+          </div>
+          <textarea id="sourceInput" spellcheck="false" placeholder="Вставьте SKILL.md, системный промпт или .jsonl лог..."></textarea>
+        </div>
+
+        <div>
+          <div class="pane-head">
+            <span>Результат шредера</span>
+            <div style="display:flex; gap:4px;">
+              <button id="btnViewDiff" class="w95-btn pressed" style="padding:2px 7px; font-size:11px;">Visual Diff</button>
+              <button id="btnViewClean" class="w95-btn" style="padding:2px 7px; font-size:11px;">Чистый текст</button>
+            </div>
+          </div>
+          <div id="outputView" class="output-view"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Win95 Status Bar -->
+  <div class="w95-statusbar">
+    <div class="sb-cell grow" id="sbMain">Готово. 100% локально в браузере, 0 сетевых запросов.</div>
+    <div class="sb-cell" id="sbTime">0.0 ms</div>
+    <div class="sb-cell">FILE:// READY</div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  // =========================================================================
+  // 1. BUILT-IN DEMOS (10-Second Aha!)
+  // =========================================================================
+  const DEMOS = {
+    skill: `---
+name: deploy-helper
+description: Helps engineers safely deploy services to production
+---
+# Deployment Assistant Instructions
+
+Hello! Sure, I would be very happy to help you with deploying your application to production!
+Please note that it is extremely important to remember that you should always check the current git status in order to make sure there are no uncommitted changes before you start.
+
+Пожалуйста, обратите внимание, что для того чтобы избежать проблем на сервере, очень важно всегда делать резервную копию конфигурации. В данном случае на самом деле следует учитывать, что мы никогда не должны выкладывать секреты в репозиторий.
+
+## Step-by-Step Guidelines
+- First of all, please make sure that you run the linter and tests inside \`./src/server.py\` before touching anything.
+- Basically, you should actually inspect the configuration file located at \`/opt/homelab/docker-compose.yml\` in order to verify port bindings.
+- Feel free to check the official documentation at https://docs.docker.com/compose/ if you are not sure about syntax.
+- Remember that it is really important to run the exact verification command below:
+
+\`\`\`bash
+ruff check src/ && python -m py_compile src/server.py
+docker compose -f /opt/homelab/docker-compose.yml config
+\`\`\`
+
+As an AI language model, I will politely summarize every single step in detail and ask if there is anything else I can possibly assist you with today!`,
+
+    jsonl: `{"role":"user","content":"Fix the failing unit test in tests/test_auth.py"}
+{"role":"assistant","content":"Sure! I would be very happy to help you with that! Let's take a look at the file in order to understand what is actually going on."}
+{"role":"tool","name":"bash","status":"error","content":"pytest tests/test_auth.py -> AssertionError: Expected 200, got 401. Traceback line 42 in auth.py"}
+{"role":"assistant","content":"Oh, I see! Please note that the test failed with 401. Let me try running pytest again just to make sure."}
+{"role":"tool","name":"bash","status":"error","content":"pytest tests/test_auth.py -> AssertionError: Expected 200, got 401. Traceback line 42 in auth.py"}
+{"role":"assistant","content":"It is important to remember that the test still fails with 401. Let me try running pytest again to verify."}
+{"role":"tool","name":"bash","status":"error","content":"pytest tests/test_auth.py -> AssertionError: Expected 200, got 401. Traceback line 42 in auth.py"}
+{"role":"assistant","content":"Basically, it seems the token header is missing. Let me try running pytest one more time."}
+{"role":"tool","name":"bash","status":"error","content":"pytest tests/test_auth.py -> AssertionError: Expected 200, got 401. Traceback line 42 in auth.py"}`,
+
+    oom: `# Massive Uncompressed Project Context & Verbose Guidelines
+` + Array.from({ length: 18 }, (_, i) => `
+## Section ${i + 1}: Important Operational Reminder
+Please note that it is extremely important to remember that in order to maintain very high quality in our application configuration and documentation, you should always politely double-check every single directory and repository file. Basically, as an AI language model, you should actually provide a very thorough and detailed explanation of your implementation before making any changes to \`./services/worker_${i + 1}.js\`.
+Пожалуйста, обратите внимание, что для того чтобы не сломать рабочую конфигурацию, на самом деле очень важно проверить документацию и репозиторий перед каждым действием.`).join('\n')
+  };
+
+  // =========================================================================
+  // 2. UTILITIES & TOKEN ESTIMATOR
+  // =========================================================================
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  // Calibrated BPE token approximation (accounts for Latin, Cyrillic & code punctuation)
+  function estimateTokens(text) {
+    if (!text) return 0;
+    let tokens = 0;
+    const parts = text.match(/[A-Za-z0-9_]+|[А-Яа-яЁё]+|\s+|[^\sA-Za-z0-9_А-Яа-яЁё]/g);
+    if (!parts) return 0;
+    for (const p of parts) {
+      if (/^\s+$/.test(p)) {
+        if (p.includes('\n')) tokens += (p.match(/\n/g) || []).length * 0.5;
+        continue;
+      }
+      if (/^[А-Яа-яЁё]+$/.test(p)) {
+        tokens += Math.ceil(p.length / 2.3);
+      } else if (/^[A-Za-z0-9_]+$/.test(p)) {
+        tokens += Math.ceil(p.length / 4.0);
+      } else {
+        tokens += 1;
+      }
+    }
+    return Math.max(1, Math.round(tokens));
+  }
+
+  // =========================================================================
+  // 3. MARKDOWN / JSONL SEGMENTER & CAVEMAN SHREDDER ENGINE
+  // =========================================================================
+
+  function detectAndParseJsonl(text) {
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length < 2) return null;
+    const parsed = [];
+    for (const ln of lines) {
+      if (!ln.startsWith('{') || !ln.endsWith('}')) return null;
+      try { parsed.push(JSON.parse(ln)); } catch (_) { return null; }
+    }
+    // Check if it looks like an agent transcript
+    const hasAgentKeys = parsed.some(o => o.role || o.type || o.content || o.message);
+    if (!hasAgentKeys) return null;
+    return parsed;
+  }
+
+  // Isolates YAML frontmatter, fenced code, inline code, URLs and paths so they are NEVER corrupted
+  function segmentMarkdown(text) {
+    const segments = [];
+    let pos = 0;
+    const n = text.length;
+
+    // 1. YAML Frontmatter at very start
+    const fmMatch = text.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/);
+    if (fmMatch) {
+      segments.push({ type: 'protected', kind: 'yaml', text: fmMatch[0] });
+      pos = fmMatch[0].length;
+    }
+
+    // Regex matching fenced code, inline code, URLs, or UNIX/Windows paths
+    const protectRe = /(```[\s\S]*?```|`[^`\n]+`|https?:\/\/[^\s)>"']+|[A-Za-z]:\\[^\s`"'<>|]+|(?:^|[\s(])(?:\.\/|\.\.\/|\/(?:opt|etc|var|usr|home|mnt|src|tests)\/)[^\s`"'<>),]+)/gm;
+    protectRe.lastIndex = pos;
+
+    let m;
+    while ((m = protectRe.exec(text)) !== null) {
+      const matchStart = m.index;
+      let token = m[0];
+      let actualStart = matchStart;
+      // Preserve leading whitespace/paren outside protected token
+      if (/^[\s(]/.test(token)) {
+        actualStart += 1;
+        token = token.slice(1);
+      }
+      if (actualStart > pos) {
+        segments.push({ type: 'prose', text: text.slice(pos, actualStart) });
+      }
+      const kind = token.startsWith('```') ? 'codeblock'
+        : token.startsWith('`') ? 'inlinecode'
+        : token.startsWith('http') ? 'url' : 'path';
+      segments.push({ type: 'protected', kind, text: token });
+      pos = actualStart + token.length;
+      protectRe.lastIndex = pos;
+    }
+
+    if (pos < n) {
+      segments.push({ type: 'prose', text: text.slice(pos) });
+    }
+    return segments;
+  }
+
+  // Level 1: Polite filler & verbose phrase shredder (EN + RU)
+  const LEVEL1_PATTERNS = [
+    // EN polite openings / closings / hedging
+    [/\b(?:Hello!|Hi there!|Sure!|Certainly!|Of course!|Great question!)\s*/gi, ''],
+    [/\bI would be (?:very |more than )?happy to help you(?: with [^.!?\n]*)?[.!]?\s*/gi, ''],
+    [/\bAs an AI(?: language model)?,?\s*/gi, ''],
+    [/\bFeel free to\s+/gi, ''],
+    [/\bPlease note that\s+/gi, ''],
+    [/\bIt is (?:extremely |very |really )?important to (?:remember|note) that\s+/gi, ''],
+    [/\bRemember that it is (?:extremely |very |really )?important to\s+/gi, 'Must '],
+    [/\bFirst of all,?\s*/gi, ''],
+    [/\bPlease make sure (?:that )?you\s+/gi, 'Must '],
+    [/\bmake sure (?:that )?there are no\b/gi, 'verify zero'],
+    [/\bin order to\b/gi, 'to'],
+    [/\bLet's take a look at\b/gi, 'Check'],
+    [/\bI will politely summarize every single step in detail and ask if there is anything else I can possibly assist you with today!?\s*/gi, ''],
+    [/\bBasically,?\s*/gi, ''],
+    [/\bActually,?\s*/gi, ''],
+    // RU polite filler & boilerplate
+    [/Пожалуйста,?\s*обратите внимание,?\s*(?:что\s*)?/gi, ''],
+    [/Важно (?:отметить|помнить),?\s*что\s*/gi, ''],
+    [/для того чтобы\b/gi, 'чтобы'],
+    [/В данном случае\s*/gi, ''],
+    [/на самом деле\s*/gi, ''],
+    [/следует учитывать,?\s*что\s*/gi, 'учти: '],
+    [/Конечно,?\s*я с радостью помогу[^.!?\n]*[.!]?\s*/gi, '']
+  ];
+
+  // Level 2: UltraCave — drops EN articles, weak adverbs, hedges
+  const LEVEL2_PATTERNS = [
+    [/\b(?:a|an|the)\s+/gi, ''],
+    [/\b(?:very|really|extremely|quite|rather|just|simply|possibly|politely|actually|basically|thorough and detailed)\s+/gi, ''],
+    [/\b(?:очень|просто|весьма|достаточно|как правило|зачастую)\s+/gi, ''],
+    [/\byou should always\b/gi, 'always'],
+    [/\byou should\b/gi, ''],
+    [/\bwe never should\b/gi, 'never'],
+    [/\bмы никогда не должны\b/gi, 'запрещено'],
+    [/\bevery single\b/gi, 'each'],
+    [/\bif you are not sure about\b/gi, 'if unsure of']
+  ];
+
+  // Level 3: MegaCave — dense telegraphic abbreviations + copula drop
+  const LEVEL3_PATTERNS = [
+    [/\bconfiguration\b/gi, 'cfg'],
+    [/\bimplementation\b/gi, 'impl'],
+    [/\bdocumentation\b/gi, 'docs'],
+    [/\brepository\b/gi, 'repo'],
+    [/\bdirectory\b/gi, 'dir'],
+    [/\benvironment\b/gi, 'env'],
+    [/\bapplication\b/gi, 'app'],
+    [/\bverification\b/gi, 'verify'],
+    [/\bконфигураци[юия]\b/gi, 'конфиг'],
+    [/\bдокументаци[юия]\b/gi, 'доки'],
+    [/\bрепозитори[йяю]\b/gi, 'репо'],
+    [/\bрезервную копию\b/gi, 'бэкап'],
+    [/\b(?:is|are|was|were|be|been)\s+(?=[a-z])/gi, ''],
+    [/\b(?:that|which)\s+/gi, '']
+  ];
+
+  function shredProse(prose, level) {
+    if (level === 0) return prose;
+    let out = prose;
+
+    for (const [re, rep] of LEVEL1_PATTERNS) out = out.replace(re, rep);
+    if (level >= 2) {
+      for (const [re, rep] of LEVEL2_PATTERNS) out = out.replace(re, rep);
+    }
+    if (level >= 3) {
+      for (const [re, rep] of LEVEL3_PATTERNS) out = out.replace(re, rep);
+    }
+
+    // Clean double spaces & excess blank lines without destroying markdown line breaks
+    out = out
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/ +([,.;:!?])/g, '$1')
+      .replace(/\n{3,}/g, '\n\n')
+      .replace(/^[ \t]+$/gm, '');
+    return out;
+  }
+
+  function compressText(rawText, level) {
+    const t0 = performance.now();
+    const jsonlRows = detectAndParseJsonl(rawText);
+
+    if (jsonlRows) {
+      // Handle JSONL transcript: detect repeated identical tool calls/errors across alternating assistant turns
+      let loopCount = 0;
+      const compactedRows = [];
+      const seenToolCounts = new Map();
+      const firstToolRowIdx = new Map();
+
+      for (const row of jsonlRows) {
+        const content = typeof row.content === 'string' ? row.content : JSON.stringify(row.content || '');
+        const isTool = row.role === 'tool' || row.type === 'tool_result';
+        if (isTool) {
+          const sig = `${row.name || ''}:${row.status || ''}:${content.slice(0, 120)}`;
+          const prevCount = seenToolCounts.get(sig) || 0;
+          seenToolCounts.set(sig, prevCount + 1);
+          if (prevCount >= 1) {
+            loopCount++;
+            if (level >= 1) {
+              const firstIdx = firstToolRowIdx.get(sig);
+              if (firstIdx !== undefined && compactedRows[firstIdx]) {
+                compactedRows[firstIdx]._collapsed = prevCount;
+              }
+              continue; // collapse repeated identical tool errors in Caveman+
+            }
+          } else {
+            firstToolRowIdx.set(sig, compactedRows.length);
+          }
+        }
+        const clone = Object.assign({}, row);
+        if (typeof clone.content === 'string' && level >= 1 && !isTool) {
+          clone.content = shredProse(clone.content, level).trim();
+        }
+        compactedRows.push(clone);
+      }
+
+      const output = compactedRows.map(r => {
+        const tag = r._collapsed ? ` [×${r._collapsed + 1} identical retries collapsed]` : '';
+        const clean = Object.assign({}, r);
+        delete clean._collapsed;
+        if (tag && typeof clean.content === 'string') clean.content += tag;
+        return JSON.stringify(clean);
+      }).join('\n');
+
+      return {
+        isJsonl: true,
+        jsonlTurns: jsonlRows.length,
+        loopCount,
+        protectedCount: jsonlRows.filter(r => r.role === 'tool' || r.type === 'tool_result').length,
+        segments: [{ type: 'prose', original: rawText, compressed: output }],
+        output,
+        elapsedMs: performance.now() - t0
+      };
+    }
+
+    // Markdown / Prompt mode
+    const segs = segmentMarkdown(rawText);
+    let protectedCount = 0;
+    const processed = segs.map(seg => {
+      if (seg.type === 'protected') {
+        protectedCount++;
+        return { type: 'protected', kind: seg.kind, original: seg.text, compressed: seg.text };
+      }
+      const comp = shredProse(seg.text, level);
+      return { type: 'prose', original: seg.text, compressed: comp };
+    });
+
+    let output = processed.map(s => s.compressed).join('');
+
+    // Level 2+: Deduplicate exact repeated prose paragraphs (ignoring protected code)
+    let dupLines = 0;
+    if (level >= 2) {
+      const seen = new Set();
+      const lines = output.split('\n');
+      const kept = [];
+      let inCode = false;
+      for (const ln of lines) {
+        if (ln.trim().startsWith('```')) inCode = !inCode;
+        const norm = ln.trim().toLowerCase();
+        if (!inCode && norm.length > 36 && seen.has(norm)) {
+          dupLines++;
+          continue;
+        }
+        if (!inCode && norm.length > 36) seen.add(norm);
+        kept.push(ln);
+      }
+      output = kept.join('\n').replace(/\n{3,}/g, '\n\n');
+    }
+
+    return {
+      isJsonl: false,
+      jsonlTurns: 0,
+      loopCount: dupLines,
+      protectedCount,
+      segments: processed,
+      output,
+      elapsedMs: performance.now() - t0
+    };
+  }
+
+  // =========================================================================
+  // 4. CONTEXT HEALTH & CLIPPY TAMAGOTCHI BRAIN
+  // =========================================================================
+  function analyzeHealth(rawText, result, ctxWindow) {
+    const origTok = estimateTokens(rawText);
+    const newTok = estimateTokens(result.output);
+    const savedTok = Math.max(0, origTok - newTok);
+    const savedPct = origTok > 0 ? (savedTok / origTok) * 100 : 0;
+
+    // Estimate intrinsic fluff ratio (by comparing original against level 2 benchmark)
+    const bench = compressText(rawText, 2);
+    const benchTok = estimateTokens(bench.output);
+    const fluffPct = origTok > 0 ? Math.min(100, Math.max(0, ((origTok - benchTok) / origTok) * 100)) : 0;
+
+    // Detect line/sentence repetition ratio
+    const lines = rawText.split(/\r?\n/).map(l => l.trim().toLowerCase()).filter(l => l.length > 24);
+    const uniqueLines = new Set(lines);
+    let loopPct = lines.length > 0 ? ((lines.length - uniqueLines.size) / lines.length) * 100 : 0;
+    if (result.isJsonl && result.loopCount > 0) {
+      loopPct = Math.max(loopPct, (result.loopCount / Math.max(1, result.jsonlTurns)) * 100);
+    }
+
+    const activeTok = newTok;
+    const fillPct = Math.min(120, (activeTok / Math.max(1, ctxWindow)) * 100);
+
+    // Health score (0..100)
+    let health = 100;
+    health -= Math.min(55, fillPct * 0.55);
+    health -= Math.min(25, (currentLevel === 0 ? fluffPct : fluffPct * 0.25) * 0.6);
+    health -= Math.min(30, (currentLevel === 0 ? loopPct : loopPct * 0.2) * 0.8);
+    health = Math.max(0, Math.min(100, Math.round(health)));
+
+    // Clippy State Machine
+    let state = 'zen';
+    let label = 'FIT & SHARP';
+    let color = '#22c55e';
+    let speech = '';
+
+    if (fillPct >= 95) {
+      state = 'oom';
+      label = 'OOM GHOST!';
+      color = '#ef4444';
+      speech = `💀 Я умираю от Context Rot! ${activeTok} токенов не лезут в окно ${ctxWindow}! Срочно жми UltraCave / MegaCave!`;
+    } else if (fillPct >= 75) {
+      state = 'panic';
+      label = 'PANIC / BLOAT';
+      color = '#ef4444';
+      speech = `🚨 Тревога! Окно забито на ${fillPct.toFixed(0)}%! Модель начнёт забывать инструкции в середине промпта!`;
+    } else if (currentLevel === 0 && loopPct >= 18) {
+      state = 'dizzy';
+      label = 'LOOP DIZZY';
+      color = '#a78bfa';
+      speech = `😵 Голова кружится! Обнаружены повторы / retry-циклы (${loopPct.toFixed(0)}%). Врубай Caveman, чтобы схлопнуть дубли!`;
+    } else if (currentLevel === 0 && fluffPct >= 22) {
+      state = 'bloated';
+      label = 'FLUFF BLOATED';
+      color = '#f59e0b';
+      speech = `💦 Ох, сколько вежливой воды (~${fluffPct.toFixed(0)}%)! Я растолстел от "Please note that...". Жми Caveman!`;
+    } else if (savedPct >= 20) {
+      state = 'zen';
+      label = 'CAVEMAN FIT';
+      color = '#22c55e';
+      speech = `🦴 Ух! Минус ${savedPct.toFixed(1)}% токенов (-${savedTok} tok)! Код и пути (${result.protectedCount}) не тронуты. Why use many token when few token do trick!`;
+    } else if (fillPct >= 40) {
+      state = 'curious';
+      label = 'CURIOUS';
+      color = '#38bdf8';
+      speech = `🧐 Контекст заполнен на ${fillPct.toFixed(0)}%. Попробуй переключить режим на UltraCave или MegaCave, чтобы выжать максимум!`;
+    } else {
+      state = 'zen';
+      label = 'ZEN & CLEAN';
+      color = '#22c55e';
+      speech = `✨ Чистый, сухой контекст! Здоровье ${health}/100. Перетащи жирный SKILL.md или .jsonl, чтобы проверить меня на прочность.`;
+    }
+
+    return {
+      origTok,
+      newTok,
+      savedTok,
+      savedPct,
+      fluffPct,
+      loopPct,
+      fillPct,
+      health,
+      state,
+      label,
+      color,
+      speech
+    };
+  }
+
+  // =========================================================================
+  // 5. VISUAL WORD-LEVEL DIFF RENDERER
+  // =========================================================================
+  function renderWordDiffHtml(origText, compText, segments, level) {
+    if (level === 0) {
+      // Highlight protected blocks nicely even in Original view
+      return segments.map(s =>
+        s.type === 'protected'
+          ? `<span class="diff-prot" title="Защищено (${s.kind})">${escHtml(s.original)}</span>`
+          : escHtml(s.original)
+      ).join('');
+    }
+
+    // Simple LCS-lite greedy token diff per segment so it runs in <5ms even on huge prompts
+    function diffWords(a, b) {
+      const aw = a.match(/\S+|\s+/g) || [];
+      const bw = b.match(/\S+|\s+/g) || [];
+      let i = 0, j = 0;
+      let html = '';
+      while (i < aw.length && j < bw.length) {
+        if (aw[i] === bw[j]) {
+          html += escHtml(aw[i]);
+          i++; j++;
+        } else {
+          // Look ahead up to 12 tokens in aw to find bw[j]
+          let foundInA = -1;
+          for (let k = 1; k <= 12 && i + k < aw.length; k++) {
+            if (aw[i + k] === bw[j]) { foundInA = i + k; break; }
+          }
+          if (foundInA !== -1) {
+            const removed = aw.slice(i, foundInA).join('');
+            html += `<span class="diff-del">${escHtml(removed)}</span>`;
+            i = foundInA;
+          } else {
+            // Check look ahead in bw
+            let foundInB = -1;
+            for (let k = 1; k <= 6 && j + k < bw.length; k++) {
+              if (bw[j + k] === aw[i]) { foundInB = j + k; break; }
+            }
+            if (foundInB !== -1) {
+              const added = bw.slice(j, foundInB).join('');
+              html += `<span class="diff-ins">${escHtml(added)}</span>`;
+              j = foundInB;
+            } else {
+              html += `<span class="diff-del">${escHtml(aw[i])}</span><span class="diff-ins">${escHtml(bw[j])}</span>`;
+              i++; j++;
+            }
+          }
+        }
+      }
+      if (i < aw.length) html += `<span class="diff-del">${escHtml(aw.slice(i).join(''))}</span>`;
+      if (j < bw.length) html += `<span class="diff-ins">${escHtml(bw.slice(j).join(''))}</span>`;
+      return html;
+    }
+
+    return segments.map(s => {
+      if (s.type === 'protected') {
+        return `<span class="diff-prot" title="Защищено от сжатия (${s.kind})">${escHtml(s.compressed)}</span>`;
+      }
+      return diffWords(s.original, s.compressed);
+    }).join('');
+  }
+
+  // =========================================================================
+  // 6. 8-BIT WEB AUDIO SYNTH (Optional, Muted by default)
+  // =========================================================================
+  let soundEnabled = false;
+  let audioCtx = null;
+
+  function playBeep(freq, dur, type) {
+    if (!soundEnabled) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type || 'square';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+
+  // =========================================================================
+  // 7. STATE & UI CONTROLLER
+  // =========================================================================
+  let currentLevel = 1;
+  let viewMode = 'diff'; // 'diff' | 'clean'
+  let lastResult = null;
+  let lastHealth = null;
+
+  const CLIPPY_QUIPS = [
+    '📎 Похоже, ты пытаешься скормить модели 4000 токенов воды. Может, включим UltraCave?',
+    '🦴 Caveman Rule #1: Drop fluff. Keep code. Save money.',
+    '🔥 Совет Grill Me: не пиши код, пока не проверишь, зачем в промпте 3 одинаковых абзаца!',
+    '🛡️ Не бойся: блоки ```code```, YAML-шапка, URL и пути к файлам защищены от шредера.',
+    '💡 Перетащи сюда .jsonl из ~/.claude/projects/ — я найду зацикленные вызовы bash!'
+  ];
+  let quipIdx = 0;
+
+  function updateClippyVisuals(health) {
+    const stage = document.getElementById('clippyStage');
+    stage.className = 'clippy-stage state-' + health.state;
+
+    // Scale Clippy horizontally with bloat (1.0 when fit, up to 1.38 when bloated!)
+    const bloatScale = health.state === 'bloated' || health.state === 'panic'
+      ? Math.min(1.38, 1.0 + (health.fluffPct / 100) * 0.7 + (health.fillPct / 100) * 0.25)
+      : (currentLevel >= 2 ? 0.9 : 1.0);
+    document.getElementById('clippyBodyGroup').setAttribute(
+      'transform',
+      `translate(70,70) scale(${bloatScale.toFixed(2)}, 1) translate(-70,-70)`
+    );
+
+    // Wire tint on panic / oom
+    const wire = document.getElementById('clippyWire');
+    wire.setAttribute('stroke', health.state === 'panic' || health.state === 'oom' ? '#ef4444' : (health.state === 'bloated' ? '#f59e0b' : '#94a3b8'));
+
+    // Caveman club visibility
+    document.getElementById('cavemanClub').style.display = currentLevel >= 1 ? 'block' : 'none';
+    document.getElementById('clippyModeTag').textContent = ['ORIGINAL', 'CAVEMAN', 'ULTRACAVE', 'MEGACAVE'][currentLevel];
+
+    // Eyes & Sweat
+    const isX = health.state === 'oom' || health.state === 'dizzy';
+    document.getElementById('clippyEyesNormal').style.display = isX ? 'none' : 'block';
+    document.getElementById('clippyEyesX').style.display = isX ? 'block' : 'none';
+    document.getElementById('clippySweat').style.display = (health.state === 'bloated' || health.state === 'panic') ? 'block' : 'none';
+
+    // Eyebrows expression
+    const browL = document.getElementById('browL');
+    const browR = document.getElementById('browR');
+    if (health.state === 'panic' || health.state === 'bloated') {
+      browL.setAttribute('d', 'M 44 39 Q 55 32 66 42');
+      browR.setAttribute('d', 'M 74 42 Q 85 32 96 39');
+    } else if (currentLevel >= 2) {
+      browL.setAttribute('d', 'M 44 35 L 66 40');
+      browR.setAttribute('d', 'M 74 40 L 96 35');
+    } else {
+      browL.setAttribute('d', 'M 44 37 Q 56 31 66 37');
+      browR.setAttribute('d', 'M 74 37 Q 84 31 96 37');
+    }
+
+    document.getElementById('clippySpeech').textContent = health.speech;
+
+    const pill = document.getElementById('clippyStatusPill');
+    pill.textContent = `HEALTH: ${health.health}/100 (${health.label})`;
+    pill.style.background = health.color;
+    pill.style.color = (health.color === '#ef4444') ? '#fff' : '#052e16';
+
+    // Vital bars
+    const fillClamped = Math.min(100, Math.round(health.fillPct));
+    document.getElementById('vitFillText').textContent = `${health.fillPct.toFixed(1)}%`;
+    const fillBar = document.getElementById('vitFillBar');
+    fillBar.style.width = fillClamped + '%';
+    fillBar.style.background = health.fillPct > 80 ? '#ef4444' : (health.fillPct > 55 ? '#f59e0b' : '#22c55e');
+
+    document.getElementById('vitFluffText').textContent = `${health.fluffPct.toFixed(0)}%`;
+    document.getElementById('vitFluffBar').style.width = Math.min(100, Math.round(health.fluffPct)) + '%';
+
+    document.getElementById('vitLoopText').textContent = `${health.loopPct.toFixed(0)}%`;
+    document.getElementById('vitLoopBar').style.width = Math.min(100, Math.round(health.loopPct)) + '%';
+  }
+
+  function renderAll() {
+    const rawText = document.getElementById('sourceInput').value;
+    const ctxWindow = Number(document.getElementById('ctxWindowSelect').value);
+    const pricePer1M = Number(document.getElementById('priceSelect').value);
+
+    const res = compressText(rawText, currentLevel);
+    const health = analyzeHealth(rawText, res, ctxWindow);
+    lastResult = res;
+    lastHealth = health;
+
+    // KPIs
+    document.getElementById('kpiOrigTok').textContent = health.origTok.toLocaleString('ru-RU') + ' tok';
+    document.getElementById('kpiOrigChars').textContent = `${rawText.length.toLocaleString('ru-RU')} симв. · ${res.isJsonl ? 'JSONL (' + res.jsonlTurns + ' шагов)' : 'Markdown'}`;
+    document.getElementById('inputKindBadge').textContent = res.isJsonl ? 'JSONL Transcript' : 'Markdown / Prompt';
+
+    document.getElementById('kpiNewTok').textContent = health.newTok.toLocaleString('ru-RU') + ' tok';
+    document.getElementById('kpiSavedPct').textContent = `Сэкономлено: -${health.savedPct.toFixed(1)}% (-${health.savedTok} tok)`;
+
+    const savedUsd1000 = (health.savedTok * 1000 / 1e6) * pricePer1M;
+    document.getElementById('kpiMoney').textContent = '$' + savedUsd1000.toFixed(2);
+    document.getElementById('kpiProtected').textContent = `${res.protectedCount} блоков`;
+
+    // Clippy
+    updateClippyVisuals(health);
+
+    // Diagnostics list
+    const diag = document.getElementById('diagList');
+    const items = [];
+    if (res.isJsonl) items.push(`• Формат: JSONL транскрипт (${res.jsonlTurns} записей, повторов: ${res.loopCount})`);
+    if (health.fluffPct >= 20) items.push(`• Найдено ~${health.fluffPct.toFixed(0)}% словесной «воды» и вежливых штампов`);
+    if (health.loopPct >= 15) items.push(`• Внимание: повторяющиеся блоки/ошибки (${health.loopPct.toFixed(0)}%)`);
+    if (res.protectedCount > 0) items.push(`• Защищено от искажений: ${res.protectedCount} код/путь/URL блоков`);
+    if (health.fillPct >= 80) items.push(`• Критично: занято ${health.fillPct.toFixed(0)}% окна (${ctxWindow} tok)`);
+    if (items.length === 0) items.push('• Аномалий контекста не обнаружено — промпт компактный.');
+    diag.innerHTML = items.map(s => `<div>${escHtml(s)}</div>`).join('');
+
+    // Output View
+    const outEl = document.getElementById('outputView');
+    if (viewMode === 'diff') {
+      outEl.innerHTML = renderWordDiffHtml(rawText, res.output, res.segments, currentLevel);
+    } else {
+      outEl.textContent = res.output;
+    }
+
+    document.getElementById('sbTime').textContent = res.elapsedMs.toFixed(2) + ' ms';
+    document.getElementById('sbMain').textContent = `Режим: ${['Original', 'Caveman', 'UltraCave', 'MegaCave'][currentLevel]} | ${health.origTok} → ${health.newTok} tok (-${health.savedPct.toFixed(1)}%)`;
+  }
+
+  // Generate portable Caveman SKILL.md snippet
+  function buildCavemanSkillSnippet() {
+    const modeName = ['normal', 'caveman', 'ultracave', 'megacave'][Math.max(1, currentLevel)];
+    return `---
+name: caveman-mode
+description: Ultra-terse ${modeName} output mode. Cuts token waste up to 65% while preserving 100% of code, paths, and facts.
+---
+# Caveman Mode (${modeName.toUpperCase()})
+
+## Hard Rules
+- Answer first. Zero greetings, zero pleasantries, zero recaps.
+- Drop filler phrases ("Sure!", "Please note that", "In order to", "Feel free to").
+- Keep all code blocks, CLI commands, file paths, and URLs 100% exact and untouched.
+${currentLevel >= 2 ? '- Drop articles (a/an/the) and weak adverbs in prose explanations.\n' : ''}${currentLevel >= 3 ? '- Use telegraphic fragments and standard engineering abbreviations (cfg, impl, repo, dir, env).\n' : ''}- Never sacrifice technical accuracy for brevity.
+`;
+  }
+
+  // =========================================================================
+  // 8. EVENT BINDINGS
+  // =========================================================================
+  document.querySelectorAll('.demo-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.demo-btn').forEach(b => b.classList.remove('pressed'));
+      btn.classList.add('pressed');
+      const key = btn.getAttribute('data-demo');
+      document.getElementById('sourceInput').value = DEMOS[key];
+      if (key === 'oom') document.getElementById('ctxWindowSelect').value = '2000';
+      else document.getElementById('ctxWindowSelect').value = '8192';
+      // Show bloated state first on demo switch for dramatic before/after if on level 0, or keep active level
+      playBeep(520, 0.08, 'square');
+      renderAll();
+      showToast('Загружено демо: ' + key);
+    });
+  });
+
+  document.querySelectorAll('.cave-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.cave-btn').forEach(b => b.classList.remove('pressed'));
+      btn.classList.add('pressed');
+      currentLevel = Number(btn.getAttribute('data-level'));
+      playBeep(currentLevel === 0 ? 300 : 440 + currentLevel * 120, 0.09, 'triangle');
+      renderAll();
+    });
+  });
+
+  document.getElementById('btnViewDiff').addEventListener('click', () => {
+    viewMode = 'diff';
+    document.getElementById('btnViewDiff').classList.add('pressed');
+    document.getElementById('btnViewClean').classList.remove('pressed');
+    renderAll();
+  });
+
+  document.getElementById('btnViewClean').addEventListener('click', () => {
+    viewMode = 'clean';
+    document.getElementById('btnViewClean').classList.add('pressed');
+    document.getElementById('btnViewDiff').classList.remove('pressed');
+    renderAll();
+  });
+
+  document.getElementById('clippyAvatar').addEventListener('click', () => {
+    playBeep(660, 0.07, 'square');
+    document.getElementById('clippySpeech').textContent = CLIPPY_QUIPS[quipIdx % CLIPPY_QUIPS.length];
+    quipIdx++;
+  });
+
+  document.getElementById('btnMute').addEventListener('click', (e) => {
+    soundEnabled = !soundEnabled;
+    e.target.textContent = soundEnabled ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ';
+    if (soundEnabled) playBeep(740, 0.08, 'square');
+  });
+
+  document.getElementById('btnTheme').addEventListener('click', (e) => {
+    const isDark = document.body.classList.toggle('dark-win95');
+    e.target.textContent = isDark ? '🎨 Тема: Dark-95' : '🎨 Тема: Win95 Classic';
+  });
+
+  let inputTimer = null;
+  document.getElementById('sourceInput').addEventListener('input', () => {
+    clearTimeout(inputTimer);
+    inputTimer = setTimeout(renderAll, 160);
+  });
+  document.getElementById('ctxWindowSelect').addEventListener('change', renderAll);
+  document.getElementById('priceSelect').addEventListener('change', renderAll);
+
+  // Drag & Drop
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  document.getElementById('btnPickFile').addEventListener('click', () => fileInput.click());
+  function loadFile(f) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      document.querySelectorAll('.demo-btn').forEach(b => b.classList.remove('pressed'));
+      document.getElementById('sourceInput').value = String(reader.result || '');
+      renderAll();
+      showToast('Загружен файл: ' + f.name);
+    };
+    reader.readAsText(f);
+  }
+  fileInput.addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) loadFile(f);
+    fileInput.value = '';
+  });
+  ['dragenter', 'dragover'].forEach(ev => dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.add('dragover'); }));
+  ['dragleave', 'drop'].forEach(ev => dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); }));
+  dropZone.addEventListener('drop', (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) loadFile(f);
+  });
+
+  // Copy & Download
+  async function copyText(txt, msg) {
+    try {
+      await navigator.clipboard.writeText(txt);
+      showToast(msg);
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+      showToast(msg);
+    }
+  }
+
+  document.getElementById('btnCopyOut').addEventListener('click', () => {
+    if (lastResult) copyText(lastResult.output, 'Сжатый текст скопирован в буфер');
+  });
+
+  document.getElementById('btnCopySkill').addEventListener('click', () => {
+    copyText(buildCavemanSkillSnippet(), 'Caveman SKILL.md скопирован в буфер!');
+  });
+
+  document.getElementById('btnDownloadOut').addEventListener('click', () => {
+    if (!lastResult) return;
+    const blob = new Blob([lastResult.output], { type: 'text/markdown;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = lastResult.isJsonl ? 'compacted-session.jsonl' : 'caveman-compressed.md';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('Файл скачан');
+  });
+
+  // Initial Load (Demo 1)
+  document.getElementById('sourceInput').value = DEMOS.skill;
+  renderAll();
+})();
+</script>
+</body>
+</html>

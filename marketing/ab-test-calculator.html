@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A/B Test Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --c1:#4f46e5;   /* indigo accent */
+    --c2:#7c3aed;   /* violet accent */
+    --a1:#4f46e5;
+    --a2:#6366f1;
+    --ink:#15171e;
+    --muted:#6b7280;
+    --line:#e5e7eb;
+    --bg:#f4f5f8;
+    --ok:#12a150;
+    --okbg:#e8f7ee;
+    --no:#e5484d;
+    --nobg:#fdecec;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:'Manrope',system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+    color:var(--ink);
+    background:linear-gradient(160deg,#f7f8fb 0%,#eef0f6 100%);
+    min-height:100vh;
+    padding:28px 16px 60px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:920px;margin:0 auto}
+
+  /* header */
+  .head{display:flex;align-items:center;gap:13px;margin:2px 4px 22px}
+  .head .badge{
+    width:40px;height:40px;border-radius:12px;flex:none;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(150deg,var(--c1),var(--c2));
+    color:#fff;font-weight:800;font-size:14px;letter-spacing:.5px;
+    box-shadow:0 6px 16px rgba(79,70,229,.28);
+  }
+  .head .tt{font-weight:800;font-size:20px;letter-spacing:-.2px;line-height:1.1}
+  .head .ss{color:var(--muted);font-weight:600;font-size:13px;margin-top:2px}
+
+  .card{
+    background:#fff;border-radius:24px;
+    box-shadow:0 18px 50px rgba(30,40,90,.10),0 2px 6px rgba(30,40,90,.05);
+    overflow:hidden;
+  }
+
+  /* tabs */
+  .tabs{display:flex;gap:6px;padding:10px 10px 0}
+  .tab{
+    flex:1;border:0;cursor:pointer;font-family:inherit;
+    font-weight:700;font-size:14.5px;color:var(--muted);
+    padding:14px 10px;border-radius:16px 16px 0 0;background:transparent;
+    transition:.15s;position:relative;
+  }
+  .tab:hover{color:var(--ink)}
+  .tab.active{color:var(--ink);background:var(--bg)}
+  .tab.active::after{
+    content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;border-radius:3px;
+    background:linear-gradient(90deg,var(--a1),var(--a2));
+  }
+
+  .pane{display:none;padding:22px}
+  .pane.active{display:block}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  @media(max-width:720px){.grid{grid-template-columns:1fr;gap:18px}}
+
+  h2{font-size:17px;margin:2px 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 16px;line-height:1.45}
+
+  .field{margin-bottom:16px}
+  .field > label{display:block;font-weight:700;font-size:13px;margin-bottom:7px}
+  .field .hint{color:var(--muted);font-weight:500;font-size:11.5px}
+
+  .inp{position:relative;display:flex;align-items:center}
+  .inp input{
+    width:100%;font-family:inherit;font-size:15px;font-weight:600;color:var(--ink);
+    padding:12px 34px 12px 13px;border:1.5px solid var(--line);border-radius:12px;outline:none;
+    transition:.15s;background:#fff;
+  }
+  .inp input:focus{border-color:var(--c1);box-shadow:0 0 0 3px rgba(79,70,229,.16)}
+  .inp .unit{position:absolute;right:12px;color:var(--muted);font-weight:700;font-size:13px;pointer-events:none}
+  input.err{border-color:var(--no);box-shadow:0 0 0 3px rgba(229,72,77,.14)}
+
+  /* segmented toggle */
+  .seg{display:inline-flex;background:var(--bg);border-radius:11px;padding:3px;gap:3px}
+  .seg button{
+    border:0;cursor:pointer;font-family:inherit;font-weight:700;font-size:12.5px;color:var(--muted);
+    padding:8px 12px;border-radius:9px;background:transparent;transition:.12s;
+  }
+  .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(30,40,90,.14)}
+
+  /* results */
+  .res{background:var(--bg);border-radius:16px;padding:18px 18px 6px}
+  .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+       padding:11px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .row .k{color:var(--muted);font-size:13px;font-weight:600}
+  .row .v{font-weight:800;font-size:15px;text-align:right;font-variant-numeric:tabular-nums}
+  .big{font-size:15px}
+  .big .v{font-size:22px}
+
+  .hero{
+    text-align:center;padding:16px;border-radius:16px;margin-bottom:14px;
+    background:linear-gradient(150deg,var(--c1),var(--c2));color:#fff;
+  }
+  .hero .n{font-size:34px;font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+  .hero .l{font-size:12.5px;font-weight:700;opacity:.92;text-transform:uppercase;letter-spacing:.6px;margin-top:4px}
+
+  .verdict{border-radius:14px;padding:14px 16px;margin-bottom:14px;font-weight:700;font-size:14px;line-height:1.4}
+  .verdict.yes{background:var(--okbg);color:#0d6b38}
+  .verdict.no{background:var(--nobg);color:#a5282c}
+  .verdict .em{font-size:16px}
+
+  .note{border-radius:12px;padding:11px 13px;font-size:12.5px;line-height:1.45;font-weight:600;margin-top:12px}
+  .note.warn{background:#fff6e6;color:#8a5a00}
+  .note.info{background:#eaf6ff;color:#0b5f86}
+  .note.bad{background:var(--nobg);color:#a5282c}
+
+  .foot{color:var(--muted);font-size:11.5px;text-align:center;margin-top:22px;line-height:1.5}
+  .foot code{background:#fff;padding:1px 6px;border-radius:6px;border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="badge">A/B</div>
+    <div>
+      <div class="tt">A/B Test Calculator</div>
+      <div class="ss">Experiment planning &amp; significance analysis</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" data-tab="size">Sample size</button>
+      <button class="tab" data-tab="sig">Significance</button>
+    </div>
+
+    <!-- ============ PANE 1: SAMPLE SIZE ============ -->
+    <div class="pane active" id="pane-size">
+      <div class="grid">
+        <div>
+          <h2>Sample size &amp; duration</h2>
+          <p class="sub">How many visitors per variant you need before you can trust the result. Computed <em>before</em> launching the test.</p>
+
+          <div class="field">
+            <label>Baseline conversion rate <span class="hint">· current rate of variant A</span></label>
+            <div class="inp"><input id="s_base" type="number" step="0.1" min="0.01" max="99" value="2"><span class="unit">%</span></div>
+          </div>
+
+          <div class="field">
+            <label>Minimum detectable effect (MDE)</label>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <div class="inp" style="flex:1;min-width:130px"><input id="s_mde" type="number" step="0.5" min="0.01" value="10"><span class="unit" id="s_mde_unit">%</span></div>
+              <div class="seg" id="s_mde_type">
+                <button data-v="rel" class="on">Relative</button>
+                <button data-v="abs">Absolute pp</button>
+              </div>
+            </div>
+            <div class="hint" id="s_mde_hint" style="margin-top:7px">Smallest uplift worth detecting. 10% relative on a 2% baseline = target 2.20%.</div>
+          </div>
+
+          <div class="field">
+            <label>Statistical significance <span class="hint">· 1 − α</span></label>
+            <div class="seg" id="s_conf">
+              <button data-v="90">90%</button>
+              <button data-v="95" class="on">95%</button>
+              <button data-v="99">99%</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Statistical power <span class="hint">· 1 − β</span></label>
+            <div class="seg" id="s_pow">
+              <button data-v="80" class="on">80%</button>
+              <button data-v="90">90%</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Hypothesis</label>
+            <div class="seg" id="s_side">
+              <button data-v="2" class="on">Two-sided</button>
+              <button data-v="1">One-sided</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Daily visitors <span class="hint">· total across both variants (optional)</span></label>
+            <div class="inp"><input id="s_traffic" type="number" step="100" min="0" value="2000"><span class="unit">/day</span></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="hero">
+            <div class="n" id="s_out_per">—</div>
+            <div class="l">visitors needed per variant</div>
+          </div>
+          <div class="res">
+            <div class="row"><span class="k">Total (2 variants)</span><span class="v" id="s_out_total">—</span></div>
+            <div class="row"><span class="k">Baseline → target rate</span><span class="v" id="s_out_rates">—</span></div>
+            <div class="row"><span class="k">Absolute effect</span><span class="v" id="s_out_abs">—</span></div>
+            <div class="row"><span class="k">Estimated duration</span><span class="v" id="s_out_days">—</span></div>
+          </div>
+          <div id="s_note"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ PANE 2: SIGNIFICANCE ============ -->
+    <div class="pane" id="pane-sig">
+      <div class="grid">
+        <div>
+          <h2>Significance &amp; confidence</h2>
+          <p class="sub">Enter the results of a finished test to see whether the difference is real or noise.</p>
+
+          <div class="field">
+            <label>Variant A (control)</label>
+            <div style="display:flex;gap:10px">
+              <div class="inp" style="flex:1"><input id="g_va" type="number" min="1" step="1" value="10000" placeholder="visitors"><span class="unit">vis</span></div>
+              <div class="inp" style="flex:1"><input id="g_ca" type="number" min="0" step="1" value="200" placeholder="conv."><span class="unit">cv</span></div>
+            </div>
+            <div class="hint" id="g_ra" style="margin-top:6px">&nbsp;</div>
+          </div>
+
+          <div class="field">
+            <label>Variant B (test)</label>
+            <div style="display:flex;gap:10px">
+              <div class="inp" style="flex:1"><input id="g_vb" type="number" min="1" step="1" value="10000" placeholder="visitors"><span class="unit">vis</span></div>
+              <div class="inp" style="flex:1"><input id="g_cb" type="number" min="0" step="1" value="260" placeholder="conv."><span class="unit">cv</span></div>
+            </div>
+            <div class="hint" id="g_rb" style="margin-top:6px">&nbsp;</div>
+          </div>
+
+          <div class="field">
+            <label>Confidence level</label>
+            <div class="seg" id="g_conf">
+              <button data-v="90">90%</button>
+              <button data-v="95" class="on">95%</button>
+              <button data-v="99">99%</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div id="g_verdict" class="verdict no"><span class="em">•</span> Enter data to see the verdict.</div>
+          <div class="res">
+            <div class="row big"><span class="k">Conversion A / B</span><span class="v" id="g_out_cr">—</span></div>
+            <div class="row"><span class="k">Absolute uplift</span><span class="v" id="g_out_absup">—</span></div>
+            <div class="row"><span class="k">Relative uplift</span><span class="v" id="g_out_relup">—</span></div>
+            <div class="row"><span class="k">p-value (two-tailed)</span><span class="v" id="g_out_p">—</span></div>
+            <div class="row"><span class="k" id="g_ci_label">95% CI of difference</span><span class="v" id="g_out_ci">—</span></div>
+            <div class="row"><span class="k">CI conv. A (Wilson)</span><span class="v" id="g_out_wa">—</span></div>
+            <div class="row"><span class="k">CI conv. B (Wilson)</span><span class="v" id="g_out_wb">—</span></div>
+          </div>
+          <div id="g_note"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    Two-proportion z-test · normal approximation · Wilson score intervals for single rates.<br>
+    All calculations run locally in your browser. No data leaves this page.
+  </div>
+</div>
+
+<script>
+/* ---------- stats core ---------- */
+// Standard normal CDF via erf (Abramowitz & Stegun 7.1.26)
+function erf(x){
+  var s=x<0?-1:1; x=Math.abs(x);
+  var t=1/(1+0.3275911*x);
+  var y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x);
+  return s*y;
+}
+function normalCDF(z){ return 0.5*(1+erf(z/Math.SQRT2)); }
+
+// Inverse standard normal CDF (Acklam's algorithm)
+function normalInv(p){
+  if(p<=0) return -Infinity; if(p>=1) return Infinity;
+  var a=[-3.969683028665376e+01,2.209460984245205e+02,-2.759285104469687e+02,1.383577518672690e+02,-3.066479806614716e+01,2.506628277459239e+00];
+  var b=[-5.447609879822406e+01,1.615858368580409e+02,-1.556989798598866e+02,6.680131188771972e+01,-1.328068155288572e+01];
+  var c=[-7.784894002430293e-03,-3.223964580411365e-01,-2.400758277161838e+00,-2.549732539343734e+00,4.374664141464968e+00,2.938163982698783e+00];
+  var d=[7.784695709041462e-03,3.224671290700398e-01,2.445134137142996e+00,3.754408661907416e+00];
+  var pl=0.02425,ph=1-pl,q,r;
+  if(p<pl){ q=Math.sqrt(-2*Math.log(p)); return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  if(p<=ph){ q=p-0.5; r=q*q; return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1); }
+  q=Math.sqrt(-2*Math.log(1-p)); return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+}
+function wilson(x,n,z){
+  if(n<=0) return [0,0];
+  var p=x/n, z2=z*z;
+  var den=1+z2/n;
+  var centre=(p+z2/(2*n))/den;
+  var half=(z*Math.sqrt(p*(1-p)/n + z2/(4*n*n)))/den;
+  return [Math.max(0,centre-half), Math.min(1,centre+half)];
+}
+
+/* ---------- formatting ---------- */
+function pct(x,d){ return (x*100).toFixed(d==null?2:d)+'%'; }
+function num(x){ return Math.round(x).toLocaleString('en-US'); }
+function fmtP(p){
+  if(p<0.0001) return p.toExponential(1);
+  if(p<0.001)  return p.toFixed(5);
+  return p.toFixed(4);
+}
+function signed(x,d){ return (x>=0?'+':'')+(x).toFixed(d); }
+
+/* ---------- segmented + tab wiring ---------- */
+function segValue(id){ return document.querySelector('#'+id+' .on').dataset.v; }
+function wireSeg(id,cb){
+  document.querySelectorAll('#'+id+' button').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('#'+id+' button').forEach(function(x){x.classList.remove('on');});
+      b.classList.add('on'); cb && cb();
+    });
+  });
+}
+document.querySelectorAll('.tab').forEach(function(t){
+  t.addEventListener('click',function(){
+    document.querySelectorAll('.tab').forEach(function(x){x.classList.remove('active');});
+    document.querySelectorAll('.pane').forEach(function(x){x.classList.remove('active');});
+    t.classList.add('active');
+    document.getElementById('pane-'+t.dataset.tab).classList.add('active');
+  });
+});
+
+/* ---------- sample size ---------- */
+function calcSize(){
+  var base=parseFloat(document.getElementById('s_base').value)/100;
+  var mdeRaw=parseFloat(document.getElementById('s_mde').value);
+  var type=segValue('s_mde_type');
+  var conf=parseInt(segValue('s_conf'),10);
+  var pow=parseInt(segValue('s_pow'),10);
+  var side=parseInt(segValue('s_side'),10);
+  var traffic=parseFloat(document.getElementById('s_traffic').value);
+
+  var per=document.getElementById('s_out_per');
+  var noteEl=document.getElementById('s_note');
+  noteEl.innerHTML='';
+
+  function bad(msg){
+    per.textContent='—';
+    ['s_out_total','s_out_rates','s_out_abs','s_out_days'].forEach(function(id){document.getElementById(id).textContent='—';});
+    noteEl.innerHTML='<div class="note bad">'+msg+'</div>';
+  }
+
+  if(!(base>0&&base<1)){ return bad('Baseline must be between 0% and 100%.'); }
+  if(!(mdeRaw>0)){ return bad('MDE must be greater than 0.'); }
+
+  var p1=base, p2;
+  if(type==='rel'){ p2=base*(1+mdeRaw/100); } else { p2=base+mdeRaw/100; }
+  if(!(p2>0&&p2<1)){ return bad('Target rate ('+pct(p2)+') is out of the 0–100% range. Lower the MDE.'); }
+
+  var zA=normalInv(side===2 ? 1-(1-conf/100)/2 : conf/100);
+  var zB=normalInv(pow/100);
+  var delta=Math.abs(p2-p1);
+  var n=Math.pow(zA+zB,2)*(p1*(1-p1)+p2*(1-p2))/(delta*delta);
+  n=Math.ceil(n);
+  var total=n*2;
+
+  per.textContent=num(n);
+  document.getElementById('s_out_total').textContent=num(total);
+  document.getElementById('s_out_rates').textContent=pct(p1)+' → '+pct(p2);
+  document.getElementById('s_out_abs').textContent=signed((p2-p1)*100,2)+' pp';
+
+  if(traffic>0){
+    var days=Math.ceil(total/traffic);
+    document.getElementById('s_out_days').textContent=days+(days===1?' day':' days');
+    if(days<7){
+      noteEl.innerHTML='<div class="note warn">⚠ Under 7 days. Run at least one full week so weekday/weekend behaviour is covered before you decide.</div>';
+    } else {
+      var wk=(days/7);
+      noteEl.innerHTML='<div class="note info">≈ '+wk.toFixed(1)+' weeks at '+num(traffic)+' visitors/day. Round up to whole weeks to balance day-of-week effects.</div>';
+    }
+  } else {
+    document.getElementById('s_out_days').textContent='add traffic';
+  }
+}
+
+/* ---------- significance ---------- */
+function calcSig(){
+  var va=parseFloat(document.getElementById('g_va').value);
+  var ca=parseFloat(document.getElementById('g_ca').value);
+  var vb=parseFloat(document.getElementById('g_vb').value);
+  var cb=parseFloat(document.getElementById('g_cb').value);
+  var conf=parseInt(segValue('g_conf'),10);
+  var z=normalInv(1-(1-conf/100)/2);
+
+  var iA=document.getElementById('g_va'), iCA=document.getElementById('g_ca'),
+      iB=document.getElementById('g_vb'), iCB=document.getElementById('g_cb');
+  [iA,iCA,iB,iCB].forEach(function(e){e.classList.remove('err');});
+
+  var vEl=document.getElementById('g_verdict');
+  var noteEl=document.getElementById('g_note'); noteEl.innerHTML='';
+  document.getElementById('g_ci_label').textContent=conf+'% CI of difference';
+  document.getElementById('g_ra').innerHTML='&nbsp;';
+  document.getElementById('g_rb').innerHTML='&nbsp;';
+
+  function clear(){ ['g_out_cr','g_out_absup','g_out_relup','g_out_p','g_out_ci','g_out_wa','g_out_wb'].forEach(function(id){document.getElementById(id).textContent='—';}); }
+  function bad(msg,els){
+    (els||[]).forEach(function(e){e.classList.add('err');});
+    vEl.className='verdict no'; vEl.innerHTML='<span class="em">•</span> '+msg; clear();
+  }
+
+  if(!(va>0)||!(vb>0)){ return bad('Visitors must be greater than 0 for both variants.',[!(va>0)?iA:null,!(vb>0)?iB:null].filter(Boolean)); }
+  if(ca<0||cb<0||isNaN(ca)||isNaN(cb)){ return bad('Conversions cannot be negative.',[iCA,iCB]); }
+  if(ca>va){ return bad('Conversions of A cannot exceed its visitors.',[iCA]); }
+  if(cb>vb){ return bad('Conversions of B cannot exceed its visitors.',[iCB]); }
+
+  var pA=ca/va, pB=cb/vb;
+  document.getElementById('g_ra').textContent='= '+pct(pA)+' conversion';
+  document.getElementById('g_rb').textContent='= '+pct(pB)+' conversion';
+
+  var absUp=pB-pA;
+  var relUp=pA>0 ? absUp/pA : NaN;
+
+  // pooled z-test for the hypothesis / p-value
+  var pPool=(ca+cb)/(va+vb);
+  var sePool=Math.sqrt(pPool*(1-pPool)*(1/va+1/vb));
+  var zStat=sePool>0 ? absUp/sePool : 0;
+  var pVal=2*(1-normalCDF(Math.abs(zStat)));
+  if(pVal>1) pVal=1;
+
+  // unpooled SE for CI of the difference
+  var seDiff=Math.sqrt(pA*(1-pA)/va + pB*(1-pB)/vb);
+  var ciLo=absUp - z*seDiff, ciHi=absUp + z*seDiff;
+
+  var wa=wilson(ca,va,z), wb=wilson(cb,vb,z);
+
+  document.getElementById('g_out_cr').textContent=pct(pA)+'  /  '+pct(pB);
+  document.getElementById('g_out_absup').textContent=signed(absUp*100,2)+' pp';
+  document.getElementById('g_out_relup').textContent=isNaN(relUp)?'—':signed(relUp*100,1)+'%';
+  document.getElementById('g_out_p').textContent=fmtP(pVal);
+  document.getElementById('g_out_ci').textContent=signed(ciLo*100,2)+' pp … '+signed(ciHi*100,2)+' pp';
+  document.getElementById('g_out_wa').textContent=pct(wa[0])+' … '+pct(wa[1]);
+  document.getElementById('g_out_wb').textContent=pct(wb[0])+' … '+pct(wb[1]);
+
+  var alpha=1-conf/100;
+  var sig=pVal<alpha;
+  if(sig){
+    var dir = absUp>0 ? 'B beats A' : 'A beats B';
+    var mag = Math.abs(relUp*100).toFixed(1);
+    vEl.className='verdict yes';
+    vEl.innerHTML='<span class="em">🟢</span> Significant at '+conf+'%. '+dir+' by '+mag+'% relative (p = '+fmtP(pVal)+'). '+(absUp>0?'Implement B.':'Keep A.');
+  } else {
+    vEl.className='verdict no';
+    vEl.innerHTML='<span class="em">🔴</span> Not significant at '+conf+'%. p = '+fmtP(pVal)+'. The difference could be noise. Keep A or collect more data.';
+    noteEl.innerHTML='<div class="note info">The '+conf+'% CI of the difference includes 0 pp, so you can’t rule out “no effect” yet.</div>';
+  }
+}
+
+/* ---------- MDE hint + unit sync ---------- */
+function syncMde(){
+  var t=segValue('s_mde_type');
+  document.getElementById('s_mde_unit').textContent = t==='rel' ? '%' : 'pp';
+  var base=parseFloat(document.getElementById('s_base').value);
+  var mde=parseFloat(document.getElementById('s_mde').value);
+  var hint=document.getElementById('s_mde_hint');
+  if(!isNaN(base)&&!isNaN(mde)){
+    if(t==='rel'){ hint.textContent='Smallest uplift worth detecting. '+mde+'% relative on a '+base+'% baseline = target '+(base*(1+mde/100)).toFixed(2)+'%.'; }
+    else { hint.textContent='Absolute change in points. '+mde+' pp on a '+base+'% baseline = target '+(base+mde).toFixed(2)+'%.'; }
+  }
+}
+
+/* ---------- bindings ---------- */
+['s_base','s_mde','s_traffic'].forEach(function(id){document.getElementById(id).addEventListener('input',function(){syncMde();calcSize();});});
+wireSeg('s_mde_type',function(){syncMde();calcSize();});
+wireSeg('s_conf',calcSize);
+wireSeg('s_pow',calcSize);
+wireSeg('s_side',calcSize);
+['g_va','g_ca','g_vb','g_cb'].forEach(function(id){document.getElementById(id).addEventListener('input',calcSig);});
+wireSeg('g_conf',calcSig);
+
+syncMde(); calcSize(); calcSig();
+</script>
+</body>
+</html>

@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BurpQuest — HTTP History Viewer</title>
+<style>
+/* ═══════════════════════════════════
+   1. RESET & VARIABLES
+   Palette basée sur #eb5f33 (orange BurpQuest)
+   Fond slate sombre avec 5 niveaux de profondeur
+   ═══════════════════════════════════ */
+:root{
+  --bg-0:#0c0e17;--bg-1:#10131e;--bg-2:#161a28;--bg-3:#1c2133;--bg-4:#232940;
+  --bg-hover:#2a3148;--bg-active:rgba(235,95,51,.07);
+  --border:#1f2538;--border-light:#2c3350;
+  --tx-0:#e8eaf0;--tx-1:#9ba3b8;--tx-2:#6b7389;--tx-3:#4a5168;
+  --em:#eb5f33;--em-dim:rgba(235,95,51,.14);--em2:#60a5fa;
+  --red:#f87171;--orange:#fb923c;--yellow:#fbbf24;--purple:#a78bfa;--cyan:#22d3ee;
+  --font:'Inter','SF Pro Display',-apple-system,system-ui,sans-serif;
+  --mono:'JetBrains Mono','Fira Code','Cascadia Code','Consolas',monospace;
+  --radius:8px;--radius-sm:5px;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--font);background:var(--bg-0);color:var(--tx-0);height:100vh;overflow:hidden;display:grid;grid-template-rows:auto 1fr;font-size:13px}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border-light);border-radius:3px}
+
+/* ═══════════════════════════════════
+   2. TOPBAR
+   Barre fixe en haut : logo, boutons, recherche, stats, langue, about
+   ═══════════════════════════════════ */
+.topbar{background:var(--bg-1);border-bottom:1px solid var(--border);padding:0 20px;height:52px;display:flex;align-items:center;gap:16px;z-index:100}
+.brand{display:flex;align-items:center;gap:10px;white-space:nowrap;cursor:pointer;flex-shrink:0}
+.tg{display:flex;align-items:center;gap:6px;padding-left:16px;border-left:1px solid var(--border)}
+.tb{height:34px;padding:0 14px;border:1px solid var(--border-light);border-radius:var(--radius-sm);background:var(--bg-3);color:var(--tx-1);font-family:var(--font);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.tb:hover{background:var(--bg-4);color:var(--tx-0);border-color:var(--tx-3)}
+.tb.primary{background:var(--em);color:#fff;border-color:var(--em);font-weight:700}.tb.primary:hover{filter:brightness(1.1)}
+.tb.toggled{background:var(--em-dim);color:var(--em);border-color:var(--em)}
+.tb-sep{width:1px;height:20px;background:var(--border);margin:0 4px}
+.tb-search{flex:1;max-width:380px;position:relative}
+.tb-search input{width:100%;height:34px;padding:0 12px 0 36px;background:var(--bg-3);border:1px solid var(--border-light);border-radius:var(--radius-sm);color:var(--tx-0);font-family:var(--font);font-size:12px;outline:none;transition:border-color .15s}
+.tb-search input:focus{border-color:var(--em)}.tb-search input::placeholder{color:var(--tx-3)}
+.tb-search .ico{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--tx-3);pointer-events:none}
+.badges{display:flex;gap:8px;margin-left:auto}
+.bdg{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700;background:var(--bg-3);color:var(--tx-2);display:flex;align-items:center;gap:5px}.bdg b{color:var(--em)}
+#fileInput{display:none}
+
+/* Bouton langue avec drapeaux SVG */
+.lang-btn{gap:8px!important;padding:0 12px!important}
+.lang-flag{width:22px;height:16px;border-radius:3px;overflow:hidden;flex-shrink:0;border:1px solid rgba(255,255,255,.1)}.lang-flag svg{width:22px;height:16px;display:block}
+.lang-label{font-size:11px;font-weight:700;letter-spacing:.3px}
+
+/* ═══════════════════════════════════
+   3. FILTER STRIP
+   Barre de filtres : méthode HTTP (pills), status code, type MIME
+   Visible uniquement après chargement d'un fichier XML
+   ═══════════════════════════════════ */
+.fstrip{background:var(--bg-1);border-bottom:1px solid var(--border);padding:6px 20px;display:none;align-items:center;gap:8px;flex-wrap:wrap}
+.fs-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--tx-3)}
+.pill{height:26px;padding:0 12px;border-radius:13px;border:1px solid var(--border-light);background:transparent;color:var(--tx-2);font-family:var(--font);font-size:11px;font-weight:600;cursor:pointer;transition:all .15s}
+.pill:hover{border-color:var(--em);color:var(--em)}.pill.on{background:var(--em);color:#fff;border-color:var(--em)}
+.fsel{height:26px;padding:0 8px;border-radius:var(--radius-sm);border:1px solid var(--border-light);background:var(--bg-3);color:var(--tx-0);font-family:var(--font);font-size:11px;outline:none;cursor:pointer}
+
+/* ═══════════════════════════════════
+   4. WORKSPACE
+   Layout principal : sidebar hosts | resizer | centre (table + detail)
+   ═══════════════════════════════════ */
+.workspace{display:flex;overflow:hidden;flex:1}
+
+/* Sidebar : liste des hosts avec filtrage et sélection multiple */
+.sidebar{width:230px;min-width:120px;max-width:500px;background:var(--bg-1);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden}
+.sidebar.shut{width:0!important;min-width:0;overflow:hidden}.sidebar.anim{transition:width .2s ease}
+.sb-head{padding:12px 12px 8px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.sb-title{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--tx-2);display:flex;align-items:center;gap:6px}
+.sb-count{background:var(--em);color:#fff;font-size:10px;font-weight:800;padding:1px 7px;border-radius:10px}
+.sb-collapse{width:24px;height:24px;border-radius:6px;border:1px solid var(--border);background:var(--bg-3);color:var(--tx-3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}.sb-collapse:hover{border-color:var(--em);color:var(--em)}
+.sb-search{margin:0 10px 6px;height:28px;padding:0 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-3);color:var(--tx-0);font-family:var(--font);font-size:11px;outline:none;width:calc(100% - 20px);flex-shrink:0}.sb-search:focus{border-color:var(--em)}.sb-search::placeholder{color:var(--tx-3)}
+.sb-btns{display:flex;gap:4px;padding:0 10px 6px;flex-shrink:0}
+.sb-btn{flex:1;height:22px;border:1px solid var(--border);border-radius:var(--radius-sm);background:transparent;color:var(--tx-3);font-family:var(--font);font-size:10px;font-weight:600;cursor:pointer;transition:all .15s}.sb-btn:hover{border-color:var(--em);color:var(--em)}
+.sb-list{flex:1;overflow-y:auto;overflow-x:hidden}
+
+/* Host items : CSS Grid pour éviter le bug d'empilement vertical
+   grid-template-columns: checkbox(16px) | proto(44px) | host(flex) | count(auto)
+   Les classes protocole sont p-http / p-https (pas .http pour éviter
+   la collision avec .httpdisplay qui a white-space:pre-wrap) */
+.sb-item{display:grid;grid-template-columns:16px 44px 1fr auto;align-items:center;gap:6px;padding:0 10px;height:30px;cursor:pointer;transition:background .1s;border-left:3px solid transparent}
+.sb-item:hover{background:var(--bg-hover)}.sb-item.on{background:var(--bg-active);border-left-color:var(--em)}
+.sb-item input[type=checkbox]{width:13px;height:13px;accent-color:var(--em);cursor:pointer;margin:0}
+
+/* Badge protocole — classes p-http / p-https pour éviter collision CSS */
+.sb-proto{display:inline-block;width:44px;height:18px;line-height:18px;text-align:center;white-space:nowrap;overflow:hidden;border-radius:3px;font-size:9px;font-weight:800;letter-spacing:.5px}
+.sb-proto.p-https{background:rgba(96,165,250,.15);color:var(--em2)}.sb-proto.p-http{background:rgba(235,95,51,.12);color:var(--em)}
+
+.sb-host{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--tx-0)}
+.sb-n{font-size:9px;font-weight:700;text-align:center;padding:1px 5px;border-radius:6px;background:var(--bg-3);color:var(--tx-3);white-space:nowrap}.sb-item.on .sb-n{background:var(--em-dim);color:var(--em)}
+
+/* Resizer vertical : drag pour redimensionner la sidebar (min 120px, max 500px) */
+.v-resize{width:5px;cursor:col-resize;background:var(--border);flex-shrink:0;position:relative;z-index:20;transition:background .15s}.v-resize:hover,.v-resize.on{background:var(--em)}.v-resize::before{content:'';position:absolute;top:0;bottom:0;left:-4px;right:-4px}
+
+/* Centre : tableau des requêtes HTTP */
+.center{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.tbl-wrap{flex:1;overflow:auto}table{width:100%;border-collapse:collapse}
+thead{position:sticky;top:0;z-index:10}thead th{background:var(--bg-2);padding:8px 10px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--tx-2);border-bottom:1px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;transition:color .15s}thead th:hover{color:var(--em)}thead th.asc::after{content:'▲';margin-left:4px;font-size:8px;color:var(--em)}thead th.desc::after{content:'▼';margin-left:4px;font-size:8px;color:var(--em)}
+tbody tr{cursor:pointer;transition:background .08s;border-bottom:1px solid var(--border)}tbody tr:hover{background:var(--bg-hover)}tbody tr.sel{background:var(--bg-active)}tbody td{padding:6px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:350px}
+
+/* Badges méthode HTTP : couleur unique par méthode */
+.mtd{display:inline-block;min-width:50px;text-align:center;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:800;letter-spacing:.3px}
+.mtd-GET{background:rgba(74,222,128,.12);color:#4ade80}.mtd-POST{background:rgba(96,165,250,.12);color:var(--em2)}.mtd-PUT{background:rgba(235,95,51,.12);color:var(--em)}.mtd-DELETE{background:rgba(248,113,113,.12);color:var(--red)}.mtd-PATCH{background:rgba(167,139,250,.12);color:var(--purple)}.mtd-OPTIONS{background:rgba(34,211,238,.12);color:var(--cyan)}.mtd-HEAD{background:rgba(251,146,60,.12);color:var(--orange)}
+
+/* Codes status HTTP : vert(2xx), orange(3xx), warning(4xx), rouge(5xx) */
+.scode{font-family:var(--mono);font-weight:700;font-size:12px}.sc-2{color:#4ade80}.sc-3{color:var(--em)}.sc-4{color:var(--orange)}.sc-5{color:var(--red)}.sc-0,.sc-1{color:var(--tx-2)}
+
+/* Resizer horizontal : drag pour redimensionner le detail panel */
+.h-resize{height:4px;background:var(--border);cursor:row-resize;flex-shrink:0;transition:background .15s}.h-resize:hover,.h-resize.on{background:var(--em)}
+
+/* Detail panel : onglets Request / Response / Headers / cURL */
+.detail{height:40vh;min-height:120px;display:flex;flex-direction:column;background:var(--bg-1);flex-shrink:0}
+.tab-bar{display:flex;align-items:center;background:var(--bg-2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);flex-shrink:0;height:38px;padding:0 8px}
+.dtab{height:38px;padding:0 16px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--tx-3);cursor:pointer;border-bottom:2px solid transparent;transition:all .12s;white-space:nowrap}.dtab:hover{color:var(--tx-1)}.dtab.on{color:var(--em);border-bottom-color:var(--em)}
+.tab-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+
+/* Toggle Raw / Pretty */
+.sw{display:flex;align-items:center;gap:6px}.sw span{font-size:11px;color:var(--tx-3);font-weight:600}
+.sw-track{position:relative;width:32px;height:16px;background:var(--bg-4);border-radius:8px;cursor:pointer;transition:background .2s}.sw-track.on{background:var(--em)}
+.sw-dot{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--tx-2);transition:all .2s}.sw-track.on .sw-dot{left:18px;background:#fff}
+.detail-body{flex:1;overflow:auto}
+
+/* Affichage du contenu HTTP (request/response) — classe httpdisplay (pas .http) */
+.httpdisplay{font-family:var(--mono);font-size:12px;line-height:1.65;padding:16px 20px;white-space:pre-wrap;word-break:break-all}
+.h-first{color:var(--em2);font-weight:700}.h-name{color:var(--purple);font-weight:600}.h-val{color:var(--tx-1)}
+.h-body{display:block;border-top:1px dashed var(--border-light);margin-top:10px;padding-top:10px}.h-raw{color:var(--em)}
+
+/* Coloration syntaxique JSON : clés, strings, nombres, booléens, null */
+.jk{color:var(--em)}.js{color:#4ade80}.jn{color:var(--em2)}.jb{color:var(--yellow);font-weight:700}.jl{color:var(--red);font-style:italic}
+
+/* Affichage cURL : toolbar d'options + commande colorisée */
+.curl-bar{display:flex;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--border);background:var(--bg-2);flex-wrap:wrap}
+.curl-bar label{font-size:11px;color:var(--tx-2);display:flex;align-items:center;gap:4px;cursor:pointer;font-weight:600}.curl-bar input[type=checkbox]{accent-color:var(--em);cursor:pointer}
+.curl-sep{width:1px;height:16px;background:var(--border-light)}
+.curl-out{font-family:var(--mono);font-size:12px;line-height:1.65;padding:16px 20px;white-space:pre-wrap;word-break:break-all}
+
+/* Coloration syntaxique cURL : commande, flags, strings, URLs, commentaires */
+.cc{color:var(--em);font-weight:700}.cf{color:var(--em2);font-weight:600}.cs{color:#4ade80}.cu{color:var(--em);font-weight:600;text-decoration:underline;text-decoration-color:rgba(235,95,51,.3)}.cm{color:var(--tx-3);font-style:italic}.cn{color:var(--tx-3)}
+
+/* ═══════════════════════════════════
+   5. LANDING
+   Page d'accueil avec zone de drag & drop
+   Masquée après chargement d'un fichier
+   ═══════════════════════════════════ */
+.landing{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;gap:20px;text-align:center}
+.landing-icon{width:80px;height:80px;border-radius:50%;background:var(--em-dim);display:flex;align-items:center;justify-content:center}.landing-icon svg{color:var(--em)}
+.landing h2{font-size:22px;font-weight:800;color:var(--tx-0);letter-spacing:-.3px}.landing p{font-size:13px;color:var(--tx-2);max-width:440px;line-height:1.65}
+.droparea{border:2px dashed var(--border-light);border-radius:16px;padding:40px 50px;cursor:pointer;transition:all .2s;display:flex;flex-direction:column;align-items:center;gap:12px}
+.droparea:hover,.droparea.over{border-color:var(--em);background:rgba(235,95,51,.03)}.droparea p{font-size:13px;color:var(--tx-2)}.droparea small{color:var(--tx-3);font-size:11px}
+.hint{background:var(--bg-3);padding:10px 18px;border-radius:var(--radius);font-size:11px;color:var(--tx-2);display:flex;align-items:center;gap:8px}
+
+/* ═══════════════════════════════════
+   6. TOAST
+   Notification éphémère en bas à droite (2.5s)
+   Utilisée pour confirmer les copies et exports
+   ═══════════════════════════════════ */
+.toast{position:fixed;bottom:20px;right:20px;background:var(--em);color:#fff;padding:10px 20px;border-radius:var(--radius);font-size:13px;font-weight:700;z-index:9999;display:flex;align-items:center;gap:8px;opacity:0;transform:translateY(12px);transition:all .3s;pointer-events:none;box-shadow:0 4px 24px rgba(0,0,0,.35)}.toast.vis{opacity:1;transform:translateY(0)}
+
+/* ═══════════════════════════════════
+   7. ABOUT MODAL
+   Modal avec infos projet, crédits, raccourcis clavier, licence CC BY-NC 4.0
+   Ouvert par clic sur le logo ou bouton About
+   Fermé par Échap, clic overlay, ou bouton Fermer
+   ═══════════════════════════════════ */
+.modal-bg{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.65);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s}.modal-bg.open{opacity:1;pointer-events:auto}
+.about-box{background:var(--bg-2);border:1px solid var(--border-light);border-radius:16px;width:440px;max-width:90vw;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.5);transform:scale(.92) translateY(16px);transition:transform .3s cubic-bezier(.34,1.56,.64,1)}.modal-bg.open .about-box{transform:scale(1) translateY(0)}
+.about-top{padding:32px 32px 20px;text-align:center;position:relative;overflow:hidden}
+.about-top::before{content:'';position:absolute;top:-40px;left:50%;transform:translateX(-50%);width:200px;height:200px;background:radial-gradient(circle,rgba(235,95,51,.08) 0%,transparent 70%);pointer-events:none}
+.about-top .ver{display:inline-block;padding:3px 10px;border-radius:12px;background:var(--em-dim);color:var(--em);font-size:11px;font-weight:700}
+.about-mid{padding:0 32px 28px}.about-desc{text-align:center;font-size:13px;color:var(--tx-2);line-height:1.65;margin-bottom:24px}
+.about-grid{display:flex;flex-direction:column;gap:10px;margin-bottom:24px}
+.about-row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--radius);background:var(--bg-3);border:1px solid var(--border)}
+.ari{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.ari.dev{background:rgba(96,165,250,.1)}.ari.idea{background:rgba(235,95,51,.1)}.ari.heart{background:rgba(248,113,113,.1)}.ari.year{background:rgba(167,139,250,.1)}
+.art{display:flex;flex-direction:column;gap:1px}.arl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--tx-3)}.arv{font-size:13px;font-weight:600;color:var(--tx-0)}
+.about-div{height:1px;background:linear-gradient(90deg,transparent,var(--border-light),transparent);margin:4px 0 20px}
+.about-foot{text-align:center}.about-foot p{font-size:11px;color:var(--tx-3);line-height:1.7}
+.about-close{display:inline-flex;align-items:center;justify-content:center;margin-top:20px;height:36px;padding:0 28px;border-radius:var(--radius);border:1px solid var(--border-light);background:var(--bg-4);color:var(--tx-1);font-family:var(--font);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s}.about-close:hover{background:var(--em-dim);color:var(--em);border-color:var(--em)}
+
+/* Liens cliquables dans le modal About (Claude → claude.ai, Foxanthrope → GitHub) */
+.about-link{color:var(--em);text-decoration:none;font-weight:600;transition:color .15s}.about-link:hover{text-decoration:underline;color:#f4845f}
+
+/* Badge licence Creative Commons dans le footer du modal */
+.license{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:6px 14px;border-radius:8px;background:var(--bg-3);border:1px solid var(--border);font-size:10px;color:var(--tx-2);font-weight:600}.license svg{flex-shrink:0}
+
+/* Raccourcis clavier affichés dans le modal About
+   ↑↓ = navigation, Ctrl+Shift+C = copie cURL, Esc = fermer */
+.kb-section{margin-top:20px}.kb-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--tx-3);margin-bottom:10px;text-align:center}
+.kb-grid{display:flex;flex-direction:column;gap:6px}
+.kb-row{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-radius:6px;background:var(--bg-3);border:1px solid var(--border)}
+.kb-keys{display:flex;gap:4px;flex-shrink:0}.kb-key{display:inline-block;padding:3px 8px;border-radius:4px;background:var(--bg-4);border:1px solid var(--border-light);color:var(--tx-0);font-family:var(--mono);font-size:10px;font-weight:700;white-space:nowrap}
+.kb-desc{font-size:11px;color:var(--tx-2);text-align:right}
+
+/* ═══════════════════════════════════
+   8. UTILITY
+   Classes utilitaires pour les resizers (curseur + désactivation sélection texte)
+   Responsive : masque badges < 1000px, sidebar < 700px
+   ═══════════════════════════════════ */
+body.rz-col{cursor:col-resize!important;user-select:none!important}body.rz-row{cursor:row-resize!important;user-select:none!important}
+@media(max-width:1000px){.badges{display:none}}@media(max-width:700px){.tg:nth-child(n+3){display:none}.sidebar{width:0!important;min-width:0;overflow:hidden}.v-resize{display:none}.about-box{width:95vw}}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ TOPBAR ═══════════ -->
+<header class="topbar">
+  <!-- Logo BurpQuest SVG (clic → ouvre About) -->
+  <div class="brand" onclick="About.open()" title="About BurpQuest"><svg width="110" height="20" viewBox="0 0 631.05 117.13" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M139.1,86.01V19h21.64c7.62,0,13.34,1.33,17.15,4s5.72,6.7,5.72,12.1c0,1.68-.2,3.31-.59,4.9-.39,1.59-1,3.05-1.82,4.38s-1.85,2.51-3.08,3.54-2.68,1.83-4.36,2.41c1.67.27,3.27.81,4.79,1.62,1.52.8,2.85,1.85,4,3.13,1.14,1.28,2.05,2.79,2.72,4.54s1,3.69,1,5.84c0,6.84-2.29,11.97-6.87,15.41-4.58,3.43-11.2,5.15-19.84,5.15h-20.46ZM170.48,37.3c0-1.26-.21-2.41-.62-3.44s-1.07-1.9-1.97-2.61-2.07-1.27-3.49-1.67c-1.42-.39-3.13-.59-5.15-.59h-7.64v17.74h7.64c2.05,0,3.79-.25,5.21-.74,1.42-.5,2.58-1.18,3.49-2.05.9-.87,1.55-1.87,1.95-3s.59-2.34.59-3.64ZM160.43,75.7c2.02,0,3.79-.26,5.31-.77,1.52-.51,2.79-1.22,3.82-2.13,1.03-.91,1.8-1.97,2.33-3.2.53-1.23.79-2.55.79-3.95,0-2.9-1.09-5.18-3.26-6.82-2.17-1.64-5.49-2.46-9.97-2.46h-7.84v19.33h8.82Z" fill="#e2e8f0"/><path d="M240.86,61.34c0,4.27-.57,8.02-1.72,11.25-1.15,3.23-2.79,5.92-4.92,8.08-2.14,2.15-4.74,3.78-7.82,4.87-3.08,1.09-6.53,1.64-10.36,1.64-4.31,0-8-.55-11.07-1.64-3.08-1.09-5.57-2.67-7.49-4.72s-3.3-4.54-4.15-7.49c-.85-2.94-1.28-6.24-1.28-9.9V19h12.61v43.68c0,2.26.2,4.26.59,6,.39,1.74,1.08,3.22,2.05,4.44.97,1.21,2.2,2.13,3.67,2.74,1.47.62,3.31.92,5.54.92,2.08,0,3.85-.26,5.28-.79,1.44-.53,2.63-1.38,3.59-2.56.96-1.18,1.67-2.69,2.15-4.54.48-1.85.72-4.08.72-6.72V19h12.61v42.35Z" fill="#e2e8f0"/><path d="M283.1,86.01l-9.43-21.53c-.89-2.05-2.13-3.6-3.72-4.64-1.59-1.04-3.46-1.56-5.61-1.56h-2.41v27.74h-12.61V19h19.53c3.69,0,7.04.32,10.05.95,3.01.63,5.57,1.68,7.69,3.15,2.12,1.47,3.75,3.38,4.9,5.74,1.14,2.36,1.72,5.25,1.72,8.66,0,2.46-.36,4.65-1.08,6.56-.72,1.91-1.73,3.56-3.03,4.95-1.3,1.38-2.84,2.5-4.64,3.36-1.79.85-3.75,1.45-5.87,1.79,1.64.34,3.14,1.27,4.51,2.79,1.37,1.52,2.73,3.72,4.1,6.59l10.71,22.46h-14.82ZM279.97,38.73c0-3.28-1.04-5.64-3.13-7.08-2.08-1.44-5.21-2.15-9.38-2.15h-5.54v18.92h5.13c1.95,0,3.72-.21,5.31-.62,1.59-.41,2.95-1.03,4.08-1.85s2-1.84,2.61-3.05c.62-1.21.92-2.61.92-4.18Z" fill="#e2e8f0"/><path d="M351.22,40.32c0,3.49-.58,6.71-1.74,9.66-1.16,2.96-2.89,5.51-5.18,7.66-2.29,2.15-5.15,3.83-8.56,5.02-3.42,1.2-7.38,1.79-11.89,1.79h-6.41v21.53h-12.71V19h19.64c4.34,0,8.18.47,11.51,1.41,3.33.94,6.13,2.32,8.41,4.13,2.27,1.81,4,4.04,5.18,6.69,1.18,2.65,1.77,5.68,1.77,9.1ZM338,41.2c0-1.78-.28-3.39-.85-4.84-.56-1.45-1.42-2.69-2.56-3.72-1.15-1.03-2.59-1.81-4.33-2.36-1.74-.55-3.81-.82-6.2-.82h-6.61v24.56h7.02c2.19,0,4.12-.3,5.79-.9,1.67-.6,3.08-1.46,4.23-2.59,1.14-1.13,2.02-2.48,2.61-4.05.6-1.57.9-3.33.9-5.28Z" fill="#e2e8f0"/><path d="M375.26,86.52c-6.87-1.26-12-4.7-15.38-10.31-3.38-5.6-5.08-13.3-5.08-23.07,0-6.05.71-11.29,2.13-15.71,1.42-4.43,3.37-8.08,5.84-10.97,2.48-2.89,5.38-5.04,8.72-6.46,3.33-1.42,6.9-2.13,10.69-2.13,8.82,0,15.45,2.91,19.89,8.72,4.44,5.81,6.66,14.2,6.66,25.17,0,5.23-.53,9.86-1.59,13.89-1.06,4.03-2.56,7.49-4.49,10.36-1.93,2.87-4.21,5.18-6.84,6.92s-5.49,2.94-8.56,3.59c.27,1.64.73,2.99,1.36,4.05.63,1.06,1.38,1.9,2.26,2.51.87.62,1.82,1.04,2.85,1.28,1.03.24,2.08.36,3.18.36,1.47,0,2.93-.31,4.38-.92,1.45-.62,2.76-1.47,3.92-2.56l5.79,8.61c-2.15,1.81-4.5,3.2-7.05,4.15-2.55.96-5.1,1.44-7.67,1.44-3.21,0-6.09-.38-8.64-1.13-2.55-.75-4.72-1.91-6.51-3.46-1.79-1.56-3.19-3.52-4.18-5.9-.99-2.38-1.56-5.19-1.69-8.43ZM395.41,52.83c0-7.93-1.04-13.84-3.13-17.74-2.08-3.9-5.52-5.84-10.3-5.84-2.43,0-4.51.5-6.26,1.51-1.74,1.01-3.18,2.5-4.31,4.46-1.13,1.97-1.96,4.38-2.49,7.23-.53,2.85-.79,6.11-.79,9.77,0,7.86,1.07,13.76,3.21,17.69,2.14,3.93,5.61,5.9,10.43,5.9,2.43,0,4.5-.5,6.23-1.51,1.73-1.01,3.14-2.49,4.23-4.44,1.09-1.95,1.9-4.35,2.41-7.2.51-2.85.77-6.13.77-9.82Z" fill="#eb5f33"/><path d="M461.28,61.34c0,4.27-.57,8.02-1.72,11.25-1.15,3.23-2.79,5.92-4.92,8.08-2.14,2.15-4.74,3.78-7.82,4.87-3.08,1.09-6.53,1.64-10.36,1.64-4.31,0-8-.55-11.07-1.64-3.08-1.09-5.57-2.67-7.49-4.72s-3.3-4.54-4.15-7.49c-.85-2.94-1.28-6.24-1.28-9.9V19h12.61v43.68c0,2.26.2,4.26.59,6,.39,1.74,1.08,3.22,2.05,4.44.97,1.21,2.2,2.13,3.67,2.74,1.47.62,3.31.92,5.54.92,2.08,0,3.85-.26,5.28-.79,1.44-.53,2.63-1.38,3.59-2.56.96-1.18,1.67-2.69,2.15-4.54.48-1.85.72-4.08.72-6.72V19h12.61v42.35Z" fill="#eb5f33"/><path d="M472.55,86.01V19h40.35v10.66h-27.53v16.66h26.25v10.41h-26.25v18.61h27.53v10.66h-40.35Z" fill="#eb5f33"/><path d="M570.51,65.75c0,3.66-.68,6.84-2.03,9.54s-3.24,4.93-5.67,6.69c-2.43,1.76-5.32,3.07-8.67,3.92-3.35.85-7.01,1.28-10.97,1.28-3.52,0-6.92-.21-10.2-.62s-6.53-1.09-9.74-2.05v-12.46c1.57.55,3.21,1.06,4.92,1.54,1.71.48,3.43.9,5.15,1.26,1.73.36,3.44.64,5.15.85,1.71.21,3.37.31,4.97.31,2.39,0,4.43-.21,6.1-.62,1.67-.41,3.04-.97,4.1-1.69,1.06-.72,1.83-1.57,2.31-2.56.48-.99.72-2.08.72-3.28,0-1.64-.47-3.02-1.41-4.13-.94-1.11-2.18-2.09-3.72-2.95-1.54-.85-3.29-1.62-5.25-2.31-1.97-.68-3.97-1.42-6-2.2-2.03-.79-4.03-1.67-6-2.67-1.97-.99-3.72-2.22-5.25-3.69-1.54-1.47-2.78-3.22-3.72-5.25-.94-2.03-1.41-4.49-1.41-7.36,0-2.63.48-5.13,1.44-7.49.96-2.36,2.46-4.42,4.51-6.18,2.05-1.76,4.68-3.16,7.89-4.2,3.21-1.04,7.09-1.56,11.64-1.56,1.33,0,2.73.06,4.18.18,1.45.12,2.89.27,4.31.46,1.42.19,2.79.41,4.1.67,1.32.26,2.52.52,3.61.79v11.54c-1.09-.41-2.29-.79-3.59-1.13-1.3-.34-2.64-.64-4.02-.9-1.38-.26-2.78-.45-4.18-.59-1.4-.14-2.74-.21-4-.21-2.22,0-4.1.18-5.64.54-1.54.36-2.8.85-3.79,1.49-.99.63-1.71,1.41-2.15,2.33-.44.92-.67,1.95-.67,3.08,0,1.4.47,2.61,1.41,3.61.94,1.01,2.19,1.91,3.74,2.72,1.55.8,3.31,1.56,5.28,2.26,1.96.7,3.98,1.45,6.05,2.26,2.07.8,4.08,1.72,6.05,2.74,1.96,1.03,3.73,2.27,5.28,3.74,1.55,1.47,2.8,3.2,3.74,5.2.94,2,1.41,4.37,1.41,7.1Z" fill="#eb5f33"/><path d="M608.65,29.51v56.5h-12.92V29.51h-18.35v-10.51h49.63v10.51h-18.36Z" fill="#eb5f33"/><path d="M59.87,2.24h52.4c.21,0,.38.17.38.38v59.49c0,29.15-23.63,52.78-52.78,52.78h0c-.21,0-.38-.17-.38-.38v-6.07c0-.1.04-.2.11-.27l38.14-37.88c.24-.24.07-.64-.27-.64h-37.61c-.21,0-.38-.17-.38-.38v-29.78c0-.21-.17-.38-.38-.38h-27.14c-.34,0-.5-.4-.27-.64l27.68-27.94c.07-.07.11-.17.11-.27V2.62c0-.21.17-.38.38-.38Z" fill="#eb5f33"/><path d="M54.39,2.24h0v6.86L16.46,45.27h37.93v30.63h30.98l-30.98,30.71v8.27H0v-58.26C0,26.59,24.35,2.24,54.39,2.24Z" fill="#e2e8f0"/></svg></div>
+
+  <!-- Bouton ouvrir fichier XML -->
+  <div class="tg"><button class="tb primary" onclick="$('fileInput').click()"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span data-i="openXml"></span></button><input type="file" id="fileInput" accept=".xml" onchange="IO.load(event)"></div>
+
+  <!-- Contrôles visibles après chargement : Hosts, JSON, cURL -->
+  <div class="tg" id="vg" style="display:none"><button class="tb toggled" id="btnSb" onclick="UI.toggleSidebar()"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg> Hosts</button><div class="tb-sep"></div><button class="tb" onclick="IO.exportJSON()"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> JSON</button><button class="tb" onclick="IO.exportCurl()"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg> cURL .sh</button></div>
+
+  <!-- Barre de recherche -->
+  <div class="tb-search"><svg class="ico" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="searchInput" type="text" data-i-placeholder="searchPlaceholder" oninput="Filter.apply()"></div>
+
+  <!-- Badges stats -->
+  <div class="badges" id="bdgs" style="display:none"><div class="bdg">Req <b id="sR">0</b></div><div class="bdg">Hosts <b id="sH">0</b></div></div>
+
+  <!-- Bouton changement de langue -->
+  <button class="tb lang-btn" id="langBtn" onclick="I18N.toggle()"><span class="lang-flag" id="lf"></span><span class="lang-label" id="ll"></span></button>
+
+  <!-- Bouton About -->
+  <button class="tb" onclick="About.open()"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg> About</button>
+</header>
+
+<!-- ═══════════ ABOUT MODAL ═══════════ -->
+<div class="modal-bg" id="modalBg" onclick="About.oc(event)"><div class="about-box"><div class="about-top">
+  <!-- Logo dans le modal -->
+  <div style="margin:0 auto 16px;width:200px"><svg viewBox="0 0 631.05 117.13" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto"><path d="M139.1,86.01V19h21.64c7.62,0,13.34,1.33,17.15,4s5.72,6.7,5.72,12.1c0,1.68-.2,3.31-.59,4.9-.39,1.59-1,3.05-1.82,4.38s-1.85,2.51-3.08,3.54-2.68,1.83-4.36,2.41c1.67.27,3.27.81,4.79,1.62,1.52.8,2.85,1.85,4,3.13,1.14,1.28,2.05,2.79,2.72,4.54s1,3.69,1,5.84c0,6.84-2.29,11.97-6.87,15.41-4.58,3.43-11.2,5.15-19.84,5.15h-20.46ZM170.48,37.3c0-1.26-.21-2.41-.62-3.44s-1.07-1.9-1.97-2.61-2.07-1.27-3.49-1.67c-1.42-.39-3.13-.59-5.15-.59h-7.64v17.74h7.64c2.05,0,3.79-.25,5.21-.74,1.42-.5,2.58-1.18,3.49-2.05.9-.87,1.55-1.87,1.95-3s.59-2.34.59-3.64ZM160.43,75.7c2.02,0,3.79-.26,5.31-.77,1.52-.51,2.79-1.22,3.82-2.13,1.03-.91,1.8-1.97,2.33-3.2.53-1.23.79-2.55.79-3.95,0-2.9-1.09-5.18-3.26-6.82-2.17-1.64-5.49-2.46-9.97-2.46h-7.84v19.33h8.82Z" fill="#e2e8f0"/><path d="M240.86,61.34c0,4.27-.57,8.02-1.72,11.25-1.15,3.23-2.79,5.92-4.92,8.08-2.14,2.15-4.74,3.78-7.82,4.87-3.08,1.09-6.53,1.64-10.36,1.64-4.31,0-8-.55-11.07-1.64-3.08-1.09-5.57-2.67-7.49-4.72s-3.3-4.54-4.15-7.49c-.85-2.94-1.28-6.24-1.28-9.9V19h12.61v43.68c0,2.26.2,4.26.59,6,.39,1.74,1.08,3.22,2.05,4.44.97,1.21,2.2,2.13,3.67,2.74,1.47.62,3.31.92,5.54.92,2.08,0,3.85-.26,5.28-.79,1.44-.53,2.63-1.38,3.59-2.56.96-1.18,1.67-2.69,2.15-4.54.48-1.85.72-4.08.72-6.72V19h12.61v42.35Z" fill="#e2e8f0"/><path d="M283.1,86.01l-9.43-21.53c-.89-2.05-2.13-3.6-3.72-4.64-1.59-1.04-3.46-1.56-5.61-1.56h-2.41v27.74h-12.61V19h19.53c3.69,0,7.04.32,10.05.95,3.01.63,5.57,1.68,7.69,3.15,2.12,1.47,3.75,3.38,4.9,5.74,1.14,2.36,1.72,5.25,1.72,8.66,0,2.46-.36,4.65-1.08,6.56-.72,1.91-1.73,3.56-3.03,4.95-1.3,1.38-2.84,2.5-4.64,3.36-1.79.85-3.75,1.45-5.87,1.79,1.64.34,3.14,1.27,4.51,2.79,1.37,1.52,2.73,3.72,4.1,6.59l10.71,22.46h-14.82ZM279.97,38.73c0-3.28-1.04-5.64-3.13-7.08-2.08-1.44-5.21-2.15-9.38-2.15h-5.54v18.92h5.13c1.95,0,3.72-.21,5.31-.62,1.59-.41,2.95-1.03,4.08-1.85s2-1.84,2.61-3.05c.62-1.21.92-2.61.92-4.18Z" fill="#e2e8f0"/><path d="M351.22,40.32c0,3.49-.58,6.71-1.74,9.66-1.16,2.96-2.89,5.51-5.18,7.66-2.29,2.15-5.15,3.83-8.56,5.02-3.42,1.2-7.38,1.79-11.89,1.79h-6.41v21.53h-12.71V19h19.64c4.34,0,8.18.47,11.51,1.41,3.33.94,6.13,2.32,8.41,4.13,2.27,1.81,4,4.04,5.18,6.69,1.18,2.65,1.77,5.68,1.77,9.1ZM338,41.2c0-1.78-.28-3.39-.85-4.84-.56-1.45-1.42-2.69-2.56-3.72-1.15-1.03-2.59-1.81-4.33-2.36-1.74-.55-3.81-.82-6.2-.82h-6.61v24.56h7.02c2.19,0,4.12-.3,5.79-.9,1.67-.6,3.08-1.46,4.23-2.59,1.14-1.13,2.02-2.48,2.61-4.05.6-1.57.9-3.33.9-5.28Z" fill="#e2e8f0"/><path d="M375.26,86.52c-6.87-1.26-12-4.7-15.38-10.31-3.38-5.6-5.08-13.3-5.08-23.07,0-6.05.71-11.29,2.13-15.71,1.42-4.43,3.37-8.08,5.84-10.97,2.48-2.89,5.38-5.04,8.72-6.46,3.33-1.42,6.9-2.13,10.69-2.13,8.82,0,15.45,2.91,19.89,8.72,4.44,5.81,6.66,14.2,6.66,25.17,0,5.23-.53,9.86-1.59,13.89-1.06,4.03-2.56,7.49-4.49,10.36-1.93,2.87-4.21,5.18-6.84,6.92s-5.49,2.94-8.56,3.59c.27,1.64.73,2.99,1.36,4.05.63,1.06,1.38,1.9,2.26,2.51.87.62,1.82,1.04,2.85,1.28,1.03.24,2.08.36,3.18.36,1.47,0,2.93-.31,4.38-.92,1.45-.62,2.76-1.47,3.92-2.56l5.79,8.61c-2.15,1.81-4.5,3.2-7.05,4.15-2.55.96-5.1,1.44-7.67,1.44-3.21,0-6.09-.38-8.64-1.13-2.55-.75-4.72-1.91-6.51-3.46-1.79-1.56-3.19-3.52-4.18-5.9-.99-2.38-1.56-5.19-1.69-8.43ZM395.41,52.83c0-7.93-1.04-13.84-3.13-17.74-2.08-3.9-5.52-5.84-10.3-5.84-2.43,0-4.51.5-6.26,1.51-1.74,1.01-3.18,2.5-4.31,4.46-1.13,1.97-1.96,4.38-2.49,7.23-.53,2.85-.79,6.11-.79,9.77,0,7.86,1.07,13.76,3.21,17.69,2.14,3.93,5.61,5.9,10.43,5.9,2.43,0,4.5-.5,6.23-1.51,1.73-1.01,3.14-2.49,4.23-4.44,1.09-1.95,1.9-4.35,2.41-7.2.51-2.85.77-6.13.77-9.82Z" fill="#eb5f33"/><path d="M461.28,61.34c0,4.27-.57,8.02-1.72,11.25-1.15,3.23-2.79,5.92-4.92,8.08-2.14,2.15-4.74,3.78-7.82,4.87-3.08,1.09-6.53,1.64-10.36,1.64-4.31,0-8-.55-11.07-1.64-3.08-1.09-5.57-2.67-7.49-4.72s-3.3-4.54-4.15-7.49c-.85-2.94-1.28-6.24-1.28-9.9V19h12.61v43.68c0,2.26.2,4.26.59,6,.39,1.74,1.08,3.22,2.05,4.44.97,1.21,2.2,2.13,3.67,2.74,1.47.62,3.31.92,5.54.92,2.08,0,3.85-.26,5.28-.79,1.44-.53,2.63-1.38,3.59-2.56.96-1.18,1.67-2.69,2.15-4.54.48-1.85.72-4.08.72-6.72V19h12.61v42.35Z" fill="#eb5f33"/><path d="M472.55,86.01V19h40.35v10.66h-27.53v16.66h26.25v10.41h-26.25v18.61h27.53v10.66h-40.35Z" fill="#eb5f33"/><path d="M570.51,65.75c0,3.66-.68,6.84-2.03,9.54s-3.24,4.93-5.67,6.69c-2.43,1.76-5.32,3.07-8.67,3.92-3.35.85-7.01,1.28-10.97,1.28-3.52,0-6.92-.21-10.2-.62s-6.53-1.09-9.74-2.05v-12.46c1.57.55,3.21,1.06,4.92,1.54,1.71.48,3.43.9,5.15,1.26,1.73.36,3.44.64,5.15.85,1.71.21,3.37.31,4.97.31,2.39,0,4.43-.21,6.1-.62,1.67-.41,3.04-.97,4.1-1.69,1.06-.72,1.83-1.57,2.31-2.56.48-.99.72-2.08.72-3.28,0-1.64-.47-3.02-1.41-4.13-.94-1.11-2.18-2.09-3.72-2.95-1.54-.85-3.29-1.62-5.25-2.31-1.97-.68-3.97-1.42-6-2.2-2.03-.79-4.03-1.67-6-2.67-1.97-.99-3.72-2.22-5.25-3.69-1.54-1.47-2.78-3.22-3.72-5.25-.94-2.03-1.41-4.49-1.41-7.36,0-2.63.48-5.13,1.44-7.49.96-2.36,2.46-4.42,4.51-6.18,2.05-1.76,4.68-3.16,7.89-4.2,3.21-1.04,7.09-1.56,11.64-1.56,1.33,0,2.73.06,4.18.18,1.45.12,2.89.27,4.31.46,1.42.19,2.79.41,4.1.67,1.32.26,2.52.52,3.61.79v11.54c-1.09-.41-2.29-.79-3.59-1.13-1.3-.34-2.64-.64-4.02-.9-1.38-.26-2.78-.45-4.18-.59-1.4-.14-2.74-.21-4-.21-2.22,0-4.1.18-5.64.54-1.54.36-2.8.85-3.79,1.49-.99.63-1.71,1.41-2.15,2.33-.44.92-.67,1.95-.67,3.08,0,1.4.47,2.61,1.41,3.61.94,1.01,2.19,1.91,3.74,2.72,1.55.8,3.31,1.56,5.28,2.26,1.96.7,3.98,1.45,6.05,2.26,2.07.8,4.08,1.72,6.05,2.74,1.96,1.03,3.73,2.27,5.28,3.74,1.55,1.47,2.8,3.2,3.74,5.2.94,2,1.41,4.37,1.41,7.1Z" fill="#eb5f33"/><path d="M608.65,29.51v56.5h-12.92V29.51h-18.35v-10.51h49.63v10.51h-18.36Z" fill="#eb5f33"/><path d="M59.87,2.24h52.4c.21,0,.38.17.38.38v59.49c0,29.15-23.63,52.78-52.78,52.78h0c-.21,0-.38-.17-.38-.38v-6.07c0-.1.04-.2.11-.27l38.14-37.88c.24-.24.07-.64-.27-.64h-37.61c-.21,0-.38-.17-.38-.38v-29.78c0-.21-.17-.38-.38-.38h-27.14c-.34,0-.5-.4-.27-.64l27.68-27.94c.07-.07.11-.17.11-.27V2.62c0-.21.17-.38.38-.38Z" fill="#eb5f33"/><path d="M54.39,2.24h0v6.86L16.46,45.27h37.93v30.63h30.98l-30.98,30.71v8.27H0v-58.26C0,26.59,24.35,2.24,54.39,2.24Z" fill="#e2e8f0"/></svg></div>
+  <span class="ver">v1.0 — Stable</span></div>
+  <div class="about-mid"><p class="about-desc" data-i="aboutDesc"></p>
+  <!-- Crédits avec liens cliquables -->
+  <div class="about-grid">
+    <div class="about-row"><div class="ari dev">🤖</div><div class="art"><span class="arl" data-i="aboutDev"></span><span class="arv"><a href="https://claude.ai" target="_blank" rel="noopener" class="about-link">Claude</a></span></div></div>
+    <div class="about-row"><div class="ari idea">💡</div><div class="art"><span class="arl" data-i="aboutIdea"></span><span class="arv"><a href="https://github.com/Foxanthrope" target="_blank" rel="noopener" class="about-link">Foxanthrope</a></span></div></div>
+    <div class="about-row"><div class="ari heart">❤️</div><div class="art"><span class="arl" data-i="aboutPhilo"></span><span class="arv" data-i="aboutPhiloVal"></span></div></div>
+    <div class="about-row"><div class="ari year">📅</div><div class="art"><span class="arl" data-i="aboutYear"></span><span class="arv">2026</span></div></div>
+  </div>
+  <!-- Raccourcis clavier -->
+  <div class="kb-section"><div class="kb-title" data-i="kbTitle"></div><div class="kb-grid"><div class="kb-row"><div class="kb-keys"><span class="kb-key">↑</span><span class="kb-key">↓</span></div><span class="kb-desc" data-i="kbNav"></span></div><div class="kb-row"><div class="kb-keys"><span class="kb-key">Ctrl</span><span class="kb-key">Shift</span><span class="kb-key">C</span></div><span class="kb-desc" data-i="kbCurl"></span></div><div class="kb-row"><div class="kb-keys"><span class="kb-key">Esc</span></div><span class="kb-desc" data-i="kbEsc"></span></div></div></div>
+  <div class="about-div" style="margin-top:20px"></div>
+  <!-- Footer avec licence CC BY-NC 4.0 -->
+  <div class="about-foot"><p data-i="aboutFooter"></p>
+    <div class="license"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M15 9.354a4 4 0 1 0 0 5.292"/></svg><a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener" class="about-link" style="color:var(--tx-2)">CC BY-NC 4.0</a><span data-i="licenseText"></span></div>
+    <button class="about-close" onclick="About.close()" data-i="close"></button>
+  </div></div>
+</div></div>
+
+<!-- ═══════════ FILTER STRIP ═══════════ -->
+<div class="fstrip" id="fstrip"><span class="fs-label" data-i="method"></span><button class="pill on" data-g="m" data-v="ALL" onclick="Filter.pill(this)" data-i="all"></button><button class="pill" data-g="m" data-v="GET" onclick="Filter.pill(this)">GET</button><button class="pill" data-g="m" data-v="POST" onclick="Filter.pill(this)">POST</button><button class="pill" data-g="m" data-v="PUT" onclick="Filter.pill(this)">PUT</button><button class="pill" data-g="m" data-v="DELETE" onclick="Filter.pill(this)">DELETE</button><button class="pill" data-g="m" data-v="OPTIONS" onclick="Filter.pill(this)">OPTS</button><span class="fs-label" style="margin-left:12px">Status</span><select class="fsel" id="fSt" onchange="Filter.apply()"><option value="ALL" data-i="all"></option><option value="2">2xx ✓</option><option value="3">3xx ↗</option><option value="4">4xx ⚠</option><option value="5">5xx ✗</option></select><span class="fs-label" style="margin-left:12px">MIME</span><select class="fsel" id="fMi" onchange="Filter.apply()"><option value="ALL" data-i="all"></option></select></div>
+
+<!-- ═══════════ WORKSPACE ═══════════ -->
+<div class="workspace">
+  <!-- Sidebar hosts -->
+  <aside class="sidebar" id="sidebar"><div class="sb-head"><div class="sb-title"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10A15.3 15.3 0 0 1 12 2z"/></svg> Hosts <span class="sb-count" id="sbC">0</span></div><button class="sb-collapse" onclick="UI.toggleSidebar()" data-i-title="collapse"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button></div><input class="sb-search" id="sbS" type="text" data-i-placeholder="filterHosts" oninput="Hosts.render()"><div class="sb-btns"><button class="sb-btn" onclick="Hosts.all(true)" data-i="selectAll"></button><button class="sb-btn" onclick="Hosts.all(false)" data-i="selectNone"></button><button class="sb-btn" onclick="Hosts.invert()">⇄ Inv.</button></div><div class="sb-list" id="sbL"></div></aside>
+
+  <!-- Resizer vertical sidebar ↔ table -->
+  <div class="v-resize" id="vR"></div>
+
+  <!-- Zone principale -->
+  <main class="center">
+    <!-- Page d'accueil (landing) -->
+    <div class="landing" id="landing"><div class="landing-icon"><svg width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10A15.3 15.3 0 0 1 12 2z"/><line x1="2" y1="12" x2="22" y2="12"/></svg></div><h2>BurpQuest — HTTP History Viewer</h2><p data-i="landingDesc"></p><div class="droparea" id="dropArea" onclick="$('fileInput').click()"><svg width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" style="color:var(--em);opacity:.6"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><p data-i="dropText"></p><small data-i="dropSub"></small></div><div class="hint" data-i="hint"></div></div>
+
+    <!-- Vue données (après chargement XML) -->
+    <div id="dv" style="display:none;flex:1;flex-direction:column;overflow:hidden">
+      <!-- Tableau des requêtes -->
+      <div class="tbl-wrap"><table><thead><tr id="tH"><th data-c="index" style="width:42px" onclick="Sort.by('index')">#</th><th data-c="method" style="width:68px" onclick="Sort.by('method')">Method</th><th data-c="host" onclick="Sort.by('host')">Host</th><th data-c="path" onclick="Sort.by('path')">Path</th><th data-c="status" style="width:56px" onclick="Sort.by('status')">Status</th><th data-c="length" style="width:74px" onclick="Sort.by('length')">Size</th><th data-c="mimetype" style="width:80px" onclick="Sort.by('mimetype')">MIME</th><th data-c="time" style="width:140px" onclick="Sort.by('time')">Time</th></tr></thead><tbody id="tB"></tbody></table></div>
+
+      <!-- Resizer horizontal table ↔ detail -->
+      <div class="h-resize" id="hR"></div>
+
+      <!-- Panneau de détail -->
+      <section class="detail" id="dP"><div class="tab-bar"><div class="dtab on" data-t="request" onclick="Detail.tab(this)"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg> Request</div><div class="dtab" data-t="response" onclick="Detail.tab(this)"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg> Response</div><div class="dtab" data-t="headers" onclick="Detail.tab(this)"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg> Headers</div><div class="dtab" data-t="curl" onclick="Detail.tab(this)"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg> cURL</div><div class="tab-right"><div class="sw" id="pW"><span>Raw</span><div class="sw-track" id="swT" onclick="Detail.togglePretty()"><div class="sw-dot"></div></div><span>Pretty</span></div></div></div><div class="detail-body" id="dB"><div class="httpdisplay" style="color:var(--tx-3);text-align:center;padding-top:50px" data-i="selectRequest"></div></div></section>
+    </div>
+  </main>
+</div>
+
+<!-- Toast notification -->
+<div class="toast" id="toast"><span id="toastMsg"></span></div>
+
+<script>
+/* ═══════════════════════════════════
+   i18n — Internationalisation
+   Détecte la langue système (navigator.language)
+   FR si français, EN sinon
+   Toggle avec drapeaux SVG (affiche le drapeau de la langue cible)
+   Applique les traductions via attributs data-i, data-i-placeholder, data-i-title
+   ═══════════════════════════════════ */
+const I18N={_flags:{fr:`<svg viewBox="0 0 30 20"><rect width="10" height="20" fill="#002395"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ED2939"/></svg>`,en:`<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#012169"/><path d="M0 0L30 20M30 0L0 20" stroke="#fff" stroke-width="4"/><path d="M0 0L30 20M30 0L0 20" stroke="#C8102E" stroke-width="2"/><path d="M15 0V20M0 10H30" stroke="#fff" stroke-width="6"/><path d="M15 0V20M0 10H30" stroke="#C8102E" stroke-width="3.5"/></svg>`},_d:{fr:{openXml:'Ouvrir XML',searchPlaceholder:'Rechercher (URL, host, body, header…)',method:'Méthode',all:'Toutes',selectAll:'✓ Tous',selectNone:'✗ Aucun',filterHosts:'Filtrer hosts…',collapse:'Réduire',landingDesc:'Ouvrez un fichier XML exporté depuis Burp Suite pour naviguer, filtrer et exporter vos requêtes HTTP.',dropText:'Glissez-déposez un fichier .xml',dropSub:'ou cliquez pour parcourir',hint:'💡 Burp → Proxy → HTTP history → Ctrl+A → clic droit → Save items',selectRequest:'Sélectionnez une requête',aboutDesc:'Visualisateur HTTP pour Burp Suite Community Edition.\nOuvrez, filtrez, analysez et exportez vos requêtes en un clic.',aboutDev:'Développé par',aboutIdea:'Idée originale',aboutPhilo:'Philosophie',aboutPhiloVal:'Développé avec le cœur',aboutYear:'Année de création',aboutFooter:'100% offline · Un seul fichier HTML · Zéro dépendance\nConçu pour la communauté Burp Suite',close:'Fermer',noItems:'Aucun élément trouvé dans le XML.',noExport:'Rien à exporter.',noHost:'Aucun host',empty:'[Vide]',none:'[Aucun]',curlOk:'cURL copié !',curl1:'cURL copié (1 ligne)',expJ:'requêtes → JSON',expS:'requêtes → .sh',copy:'Copier',line1:'1 ligne',kbTitle:'Raccourcis clavier',kbNav:'Naviguer entre les requêtes',kbCurl:'Copier la requête en cURL',kbEsc:'Fermer les fenêtres',licenseText:'— Usage non-commercial uniquement'},en:{openXml:'Open XML',searchPlaceholder:'Search (URL, host, body, header…)',method:'Method',all:'All',selectAll:'✓ All',selectNone:'✗ None',filterHosts:'Filter hosts…',collapse:'Collapse',landingDesc:'Open an XML file exported from Burp Suite to browse, filter and export your HTTP requests.',dropText:'Drag & drop a .xml file',dropSub:'or click to browse',hint:'💡 Burp → Proxy → HTTP history → Ctrl+A → right-click → Save items',selectRequest:'Select a request',aboutDesc:'HTTP viewer for Burp Suite Community Edition.\nOpen, filter, analyze and export your requests in one click.',aboutDev:'Developed by',aboutIdea:'Original idea',aboutPhilo:'Philosophy',aboutPhiloVal:'Built with heart',aboutYear:'Year of creation',aboutFooter:'100% offline · Single HTML file · Zero dependencies\nBuilt for the Burp Suite community',close:'Close',noItems:'No items found in the XML.',noExport:'Nothing to export.',noHost:'No host',empty:'[Empty]',none:'[None]',curlOk:'cURL copied!',curl1:'cURL copied (1 line)',expJ:'requests → JSON',expS:'requests → .sh',copy:'Copy',line1:'1 line',kbTitle:'Keyboard shortcuts',kbNav:'Navigate between requests',kbCurl:'Copy request as cURL',kbEsc:'Close windows',licenseText:'— Non-commercial use only'}},lang:'en',init(){this.lang=(navigator.language||'en').toLowerCase().startsWith('fr')?'fr':'en';this._apply()},t(k){return this._d[this.lang][k]||this._d.en[k]||k},toggle(){this.lang=this.lang==='fr'?'en':'fr';const sm=$('fMi')?$('fMi').value:'ALL',ss=$('fSt')?$('fSt').value:'ALL';this._apply();if(S.all.length){Hosts.render();Filter.buildMime();$('fMi').value=sm;$('fSt').value=ss;Filter.apply();Detail.render()}toast(this.lang==='fr'?'Langue : Français':'Language: English')},_apply(){document.documentElement.lang=this.lang;document.querySelectorAll('[data-i]').forEach(el=>{const v=this.t(el.getAttribute('data-i'));if(v)el.textContent=v});document.querySelectorAll('[data-i-placeholder]').forEach(el=>{const v=this.t(el.getAttribute('data-i-placeholder'));if(v)el.placeholder=v});document.querySelectorAll('[data-i-title]').forEach(el=>{const v=this.t(el.getAttribute('data-i-title'));if(v)el.title=v});const tgt=this.lang==='fr'?'en':'fr';$('lf').innerHTML=this._flags[tgt];$('ll').textContent=tgt.toUpperCase();$('langBtn').title=this.lang==='fr'?'Switch to English':'Passer en Français'}};
+
+/* ═══════════════════════════════════
+   Helpers — Fonctions utilitaires
+   $ : raccourci getElementById
+   esc : échappement HTML (XSS safe)
+   fmt : formatage taille octets (B/K/M)
+   b64d : décodage Base64 → UTF-8
+   shE : échappement single quotes pour bash (cURL)
+   ═══════════════════════════════════ */
+const $=id=>document.getElementById(id);function esc(s){if(!s)return'';return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}function fmt(b){if(!b)return'—';if(b<1024)return b+' B';if(b<1048576)return(b/1024).toFixed(1)+' K';return(b/1048576).toFixed(1)+' M'}function b64d(s){try{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new TextDecoder('utf-8',{fatal:false}).decode(u)}catch{return'[B64 err]'}}function shE(s){return s.replace(/'/g,"'\\''");}
+
+/* ═══════════════════════════════════
+   State — État global centralisé
+   all : toutes les requêtes parsées
+   filtered : requêtes après filtres
+   si : index sélectionné (-1 = aucun)
+   sort : colonne + direction de tri
+   hosts : map { hostname → {count, protocol, selected} }
+   co : options cURL (compressed, location, insecure, verbose)
+   ═══════════════════════════════════ */
+const S={all:[],filtered:[],si:-1,tab:'request',pretty:true,sort:{col:'index',asc:true},mf:'ALL',hosts:{},sbOpen:true,sbW:230,co:{compressed:true,location:true,insecure:false,verbose:false}};
+
+/* ═══════════════════════════════════
+   About — Gestion du modal À propos
+   ═══════════════════════════════════ */
+const About={open(){$('modalBg').classList.add('open')},close(){$('modalBg').classList.remove('open')},oc(e){if(e.target===$('modalBg'))this.close()}};document.addEventListener('keydown',e=>{if(e.key==='Escape')About.close()});
+
+/* ═══════════════════════════════════
+   IO — Entrées/Sorties
+   load : gestionnaire <input type=file>
+   _r : lecture FileReader
+   _p : parsing XML Burp Suite (décode base64 si nécessaire)
+   exportJSON : exporte les requêtes filtrées en JSON
+   exportCurl : génère un script bash avec toutes les requêtes en cURL
+   ═══════════════════════════════════ */
+const IO={load(e){if(e.target.files.length)this._r(e.target.files[0])},_r(f){const r=new FileReader();r.onload=e=>this._p(e.target.result);r.readAsText(f)},_p(xml){const d=new DOMParser().parseFromString(xml,'text/xml'),ns=d.querySelectorAll('item');S.all=[];let i=0;ns.forEach(n=>{i++;const g=t=>{const e=n.querySelector(t);return e?e.textContent:''};const rE=n.querySelector('request'),sE=n.querySelector('response');let rq='',rs='';if(rE)rq=rE.getAttribute('base64')==='true'?b64d(rE.textContent.trim()):rE.textContent;if(sE)rs=sE.getAttribute('base64')==='true'?b64d(sE.textContent.trim()):sE.textContent;S.all.push({index:i,time:g('time'),url:g('url'),host:g('host'),port:g('port'),protocol:g('protocol'),method:g('method'),path:g('path'),extension:g('extension'),status:parseInt(g('status'))||0,responseLength:parseInt(g('responselength'))||0,mimetype:g('mimetype'),comment:g('comment'),request:rq,response:rs})});if(!S.all.length){alert(I18N.t('noItems'));return}Hosts.build();Filter.buildMime();Filter.apply();UI.show()},exportJSON(){const d=S.filtered.map(({request,response,...r})=>({...r,request_preview:request.substring(0,500),response_preview:response.substring(0,500)}));this._dl('burpquest_export.json',JSON.stringify(d,null,2),'application/json');toast(`${d.length} ${I18N.t('expJ')}`)},exportCurl(){if(!S.filtered.length){alert(I18N.t('noExport'));return}const L=['#!/bin/bash',`# BurpQuest — ${S.filtered.length} requests`,`# ${new Date().toISOString()}`,''];S.filtered.forEach(it=>{L.push(`# ─── #${it.index} ${it.method} ${it.host}${it.path} ───`);L.push(Curl.build(it));L.push('','')});this._dl('burpquest_curl.sh',L.join('\n'),'text/plain');toast(`${S.filtered.length} ${I18N.t('expS')}`)},_dl(n,c,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:t}));a.download=n;a.click()}};
+
+/* ═══════════════════════════════════
+   Hosts — Sidebar de filtrage par host
+   build : construit la map hosts depuis les données
+   render : génère le HTML de la liste (trié par nb de requêtes)
+   toggle/all/invert : gestion de la sélection
+   ═══════════════════════════════════ */
+const Hosts={build(){S.hosts={};S.all.forEach(it=>{const k=it.host;if(!k)return;if(!S.hosts[k])S.hosts[k]={c:0,p:it.protocol||'http',on:true};S.hosts[k].c++;if(it.protocol==='https')S.hosts[k].p='https'});$('sbC').textContent=Object.keys(S.hosts).length;this.render()},render(){const q=$('sbS').value.toLowerCase();const sorted=Object.keys(S.hosts).sort((a,b)=>S.hosts[b].c-S.hosts[a].c);let h='';sorted.forEach(host=>{if(q&&!host.toLowerCase().includes(q))return;const d=S.hosts[host];h+=`<div class="sb-item ${d.on?'on':''}" onclick="Hosts.toggle('${esc(host)}')" title="${esc(host)}"><input type="checkbox" ${d.on?'checked':''} tabindex="-1"><span class="sb-proto p-${d.p}">${d.p.toUpperCase()}</span><span class="sb-host">${esc(host)}</span><span class="sb-n">${d.c}</span></div>`});$('sbL').innerHTML=h||`<div style="padding:16px;color:var(--tx-3);text-align:center;font-size:11px">${I18N.t('noHost')}</div>`},toggle(h){S.hosts[h].on=!S.hosts[h].on;this.render();Filter.apply()},all(v){Object.keys(S.hosts).forEach(h=>S.hosts[h].on=v);this.render();Filter.apply()},invert(){Object.keys(S.hosts).forEach(h=>S.hosts[h].on=!S.hosts[h].on);this.render();Filter.apply()}};
+
+/* ═══════════════════════════════════
+   Filter — Filtrage multi-critères
+   pill : gestion des boutons méthode HTTP
+   buildMime : remplit le <select> MIME depuis les données
+   apply : applique tous les filtres actifs et re-rend le tableau
+   ═══════════════════════════════════ */
+const Filter={pill(b){document.querySelectorAll(`.pill[data-g="${b.dataset.g}"]`).forEach(x=>x.classList.remove('on'));b.classList.add('on');if(b.dataset.g==='m')S.mf=b.dataset.v;this.apply()},buildMime(){const m=new Set(S.all.map(i=>i.mimetype).filter(Boolean));const s=$('fMi');s.innerHTML=`<option value="ALL">${I18N.t('all')}</option>`;[...m].sort().forEach(v=>s.innerHTML+=`<option value="${esc(v)}">${esc(v)}</option>`)},apply(){const q=$('searchInput').value.toLowerCase(),sf=$('fSt').value,mf=$('fMi').value;const on=new Set(Object.keys(S.hosts).filter(h=>S.hosts[h].on)),allOn=on.size===Object.keys(S.hosts).length;S.filtered=S.all.filter(it=>{if(S.mf!=='ALL'&&it.method!==S.mf)return false;if(sf!=='ALL'&&String(Math.floor(it.status/100))!==sf)return false;if(mf!=='ALL'&&it.mimetype!==mf)return false;if(!allOn&&!on.has(it.host))return false;if(q&&!`${it.method} ${it.host} ${it.url} ${it.path} ${it.status} ${it.mimetype} ${it.comment}`.toLowerCase().includes(q))return false;return true});Sort.exec();Table.render();UI.stats()}};
+
+/* ═══════════════════════════════════
+   Sort — Tri bidirectionnel sur colonnes
+   by : clic sur en-tête → bascule asc/desc
+   exec : tri effectif sur State.filtered
+   ═══════════════════════════════════ */
+const Sort={by(c){const s=S.sort;if(s.col===c)s.asc=!s.asc;else{s.col=c;s.asc=true}this.exec();Table.render()},exec(){const{col,asc}=S.sort;S.filtered.sort((a,b)=>{let va,vb;switch(col){case'index':va=a.index;vb=b.index;break;case'method':va=a.method;vb=b.method;break;case'host':va=a.host;vb=b.host;break;case'path':va=a.path;vb=b.path;break;case'status':va=a.status;vb=b.status;break;case'length':va=a.responseLength;vb=b.responseLength;break;case'mimetype':va=a.mimetype;vb=b.mimetype;break;case'time':va=a.time;vb=b.time;break;default:va=a.index;vb=b.index}if(typeof va==='string'){const c=va.localeCompare(vb);return asc?c:-c}return asc?va-vb:vb-va})}};
+
+/* ═══════════════════════════════════
+   Table — Rendu du tableau HTTP history
+   render : construit le DOM via DocumentFragment (performant)
+   select : sélectionne une ligne et met à jour le detail panel
+   ═══════════════════════════════════ */
+const Table={render(){const tb=$('tB'),f=document.createDocumentFragment();S.filtered.forEach((it,i)=>{const tr=document.createElement('tr');if(i===S.si)tr.classList.add('sel');tr.dataset.i=i;tr.onclick=()=>this.select(i);tr.innerHTML=`<td style="color:var(--tx-3)">${it.index}</td><td><span class="mtd mtd-${it.method}">${it.method}</span></td><td style="color:var(--cyan)" title="${esc(it.host)}">${esc(it.host)}</td><td title="${esc(it.path)}">${esc(it.path)}</td><td><span class="scode sc-${Math.floor(it.status/100)}">${it.status||'—'}</span></td><td style="color:var(--tx-2)">${fmt(it.responseLength)}</td><td style="color:var(--tx-3)">${esc(it.mimetype)}</td><td style="color:var(--tx-3);font-size:10px">${esc(it.time)}</td>`;f.appendChild(tr)});tb.innerHTML='';tb.appendChild(f);document.querySelectorAll('#tH th').forEach(th=>{th.classList.remove('asc','desc');if(th.dataset.c===S.sort.col)th.classList.add(S.sort.asc?'asc':'desc')})},select(i){S.si=i;document.querySelectorAll('#tB tr').forEach(tr=>tr.classList.toggle('sel',parseInt(tr.dataset.i)===i));Detail.render()}};
+
+/* ═══════════════════════════════════
+   Detail — Panneau de détail (bas de l'écran)
+   tab : bascule entre Request / Response / Headers / cURL
+   togglePretty : bascule Raw ↔ Pretty (coloration syntaxique)
+   render : affiche le contenu selon l'onglet actif
+   _hd/_hx : extraction et coloration des headers
+   _cu : onglet cURL avec toolbar d'options + commande colorisée
+   ═══════════════════════════════════ */
+const Detail={tab(el){document.querySelectorAll('.dtab').forEach(t=>t.classList.remove('on'));el.classList.add('on');S.tab=el.dataset.t;$('pW').style.display=S.tab==='curl'?'none':'flex';this.render()},togglePretty(){S.pretty=!S.pretty;$('swT').classList.toggle('on',S.pretty);this.render()},render(){const b=$('dB');if(S.si<0||S.si>=S.filtered.length){b.innerHTML=`<div class="httpdisplay" style="color:var(--tx-3);text-align:center;padding-top:50px">${I18N.t('selectRequest')}</div>`;return}const it=S.filtered[S.si];switch(S.tab){case'request':b.innerHTML=`<div class="httpdisplay">${S.pretty?Pretty.http(it.request):esc(it.request)}</div>`;break;case'response':b.innerHTML=`<div class="httpdisplay">${S.pretty?Pretty.http(it.response):esc(it.response)}</div>`;break;case'headers':b.innerHTML=`<div class="httpdisplay">${this._hd(it)}</div>`;break;case'curl':this._cu(it,b);break}},_hd(it){return'<span class="h-first">── Request Headers ──</span>\n\n'+this._hx(it.request)+'\n<span class="h-first">── Response Headers ──</span>\n\n'+this._hx(it.response)},_hx(raw){if(!raw)return`<span style="color:var(--tx-3)">${I18N.t('empty')}</span>\n`;const ls=raw.split(/\r?\n/);let o='';for(let i=1;i<ls.length;i++){if(!ls[i].trim())break;const c=ls[i].indexOf(':');if(c>0)o+=`<span class="h-name">${esc(ls[i].substring(0,c+1))}</span><span class="h-val">${esc(ls[i].substring(c+1))}</span>\n`}return o||`<span style="color:var(--tx-3)">${I18N.t('none')}</span>\n`},_cu(it,b){const o=S.co,m=Curl.build(it),s=Curl.buildOne(it);b.innerHTML=`<div class="curl-bar"><button class="tb primary" onclick="Curl.copy('m')" style="font-size:11px;height:28px;padding:0 12px"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> ${I18N.t('copy')}</button><button class="tb" onclick="Curl.copy('s')" style="font-size:11px;height:28px;padding:0 12px">${I18N.t('line1')}</button><div class="curl-sep"></div><label><input type="checkbox" ${o.compressed?'checked':''} onchange="S.co.compressed=this.checked;Detail.render()"> --compressed</label><label><input type="checkbox" ${o.location?'checked':''} onchange="S.co.location=this.checked;Detail.render()"> -L follow</label><label><input type="checkbox" ${o.insecure?'checked':''} onchange="S.co.insecure=this.checked;Detail.render()"> -k insecure</label><label><input type="checkbox" ${o.verbose?'checked':''} onchange="S.co.verbose=this.checked;Detail.render()"> -v verbose</label></div><div class="curl-out">${Curl.hl(m)}</div>`;b._m=m;b._s=s}};
+
+/* ═══════════════════════════════════
+   Pretty — Coloration syntaxique
+   http : colorise un bloc HTTP (première ligne, headers, body)
+   json : colorise du JSON formaté (clés, strings, nombres, booléens, null)
+   ═══════════════════════════════════ */
+const Pretty={http(raw){if(!raw)return`<span style="color:var(--tx-3)">${I18N.t('empty')}</span>`;let sp=raw.indexOf('\r\n\r\n');if(sp===-1)sp=raw.indexOf('\n\n');let hd,bd;if(sp!==-1){hd=raw.substring(0,sp);bd=raw.substring(sp).replace(/^(\r?\n){1,2}/,'')}else{hd=raw;bd=''}const ls=hd.split(/\r?\n/);let o='';ls.forEach((l,i)=>{if(i===0)o+=`<span class="h-first">${esc(l)}</span>\n`;else{const c=l.indexOf(':');if(c>0)o+=`<span class="h-name">${esc(l.substring(0,c+1))}</span><span class="h-val">${esc(l.substring(c+1))}</span>\n`;else o+=esc(l)+'\n'}});if(bd){o+='<span class="h-body">';const t=bd.trim();if(t[0]==='{'||t[0]==='['){try{o+=this.json(JSON.stringify(JSON.parse(t),null,2))}catch{o+=`<span class="h-raw">${esc(bd)}</span>`}}else o+=`<span class="h-raw">${esc(bd)}</span>`;o+='</span>'}return o},json(s){let h=esc(s);h=h.replace(/(&quot;)((?:[^&]|&(?!quot;))*)(&quot;)\s*:/g,'<span class="jk">$1$2$3</span>:');h=h.replace(/:(\s*)(&quot;)((?:[^&]|&(?!quot;))*)(&quot;)/g,':<span class="js">$1$2$3$4</span>');h=h.replace(/:\s*(-?\d+\.?\d*([eE][+-]?\d+)?)\b/g,': <span class="jn">$1</span>');h=h.replace(/:\s*(true|false)\b/g,': <span class="jb">$1</span>');h=h.replace(/:\s*(null)\b/g,': <span class="jl">$1</span>');return h}};
+
+/* ═══════════════════════════════════
+   Curl — Génération de commandes cURL
+   _p : parse une requête brute → {method, path, headers[], body}
+   _u : reconstruit l'URL complète (protocol://host:port/path)
+   build : génère la commande multi-lignes avec options
+   buildOne : version une seule ligne (pour copie rapide)
+   hl : coloration syntaxique de la commande (curl, flags, URL, strings)
+   copy : copie dans le presse-papier avec fallback execCommand
+   ═══════════════════════════════════ */
+const Curl={_p(raw){if(!raw)return null;let sp=raw.indexOf('\r\n\r\n');if(sp===-1)sp=raw.indexOf('\n\n');let hd,bd='';if(sp!==-1){hd=raw.substring(0,sp);bd=raw.substring(sp).replace(/^(\r?\n){1,2}/,'')}else hd=raw;const ls=hd.split(/\r?\n/),f=(ls[0]||'').split(' ');const mt=f[0]||'GET',pt=f[1]||'/';const hs=[];let hh='';for(let i=1;i<ls.length;i++){if(!ls[i].trim())break;const c=ls[i].indexOf(':');if(c>0){const n=ls[i].substring(0,c).trim(),v=ls[i].substring(c+1).trim();hs.push({n,v});if(n.toLowerCase()==='host')hh=v}}return{mt,pt,hs,bd:bd.trim(),hh}},_u(it,p){const pr=it.protocol||'https',h=p.hh||it.host;let u=`${pr}://${h}`;if(it.port&&!((pr==='http'&&it.port==='80')||(pr==='https'&&it.port==='443')))u+=`:${it.port}`;return u+p.pt},build(it){const p=this._p(it.request);if(!p)return'# Empty';const u=this._u(it,p),o=S.co,sk=new Set(['host','content-length','connection']),L=['curl'];if(p.mt!=='GET'||p.bd)L.push(`  -X ${p.mt}`);L.push(`  '${shE(u)}'`);p.hs.forEach(h=>{if(!sk.has(h.n.toLowerCase()))L.push(`  -H '${shE(h.n+': '+h.v)}'`)});if(p.bd){const ct=p.hs.find(h=>h.n.toLowerCase()==='content-type');const fl=(ct&&ct.v.includes('multipart'))?'--data-binary':'-d';const bv=p.bd.length>4000?p.bd.substring(0,4000)+'...':p.bd;L.push(`  ${fl} '${shE(bv)}'`)}if(o.compressed)L.push('  --compressed');if(o.location)L.push('  -L');if(o.insecure)L.push('  -k');if(o.verbose)L.push('  -v');return L.join(' \\\n')},buildOne(it){const p=this._p(it.request);if(!p)return'# Empty';const u=this._u(it,p),o=S.co,sk=new Set(['host','content-length','connection']);let c='curl';if(p.mt!=='GET'||p.bd)c+=` -X ${p.mt}`;c+=` '${shE(u)}'`;p.hs.forEach(h=>{if(!sk.has(h.n.toLowerCase()))c+=` -H '${shE(h.n+': '+h.v)}'`});if(p.bd)c+=` -d '${shE(p.bd)}'`;if(o.compressed)c+=' --compressed';if(o.location)c+=' -L';if(o.insecure)c+=' -k';if(o.verbose)c+=' -v';return c},hl(cmd){let h=esc(cmd);h=h.replace(/^(curl)/gm,'<span class="cc">$1</span>');h=h.replace(/( \\)$/gm,'<span class="cn">$1</span>');h=h.replace(/(\s)(-X|-H|-d|-k|-v|-L|--compressed|--data-binary|--data)(?=\s|$)/g,'$1<span class="cf">$2</span>');h=h.replace(/(&#39;)((?:(?!&#39;).)*)(&#39;)/g,(m,q,c)=>{if(c.match(/^https?:\/\//))return`<span class="cu">'${c}'</span>`;return`<span class="cs">'${c}'</span>`});h=h.replace(/^(#.*)$/gm,'<span class="cm">$1</span>');return h},copy(mode){const b=$('dB'),t=mode==='s'?b._s:b._m;if(!t)return;navigator.clipboard.writeText(t).then(()=>toast(mode==='s'?I18N.t('curl1'):I18N.t('curlOk'))).catch(()=>{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);toast(I18N.t('curlOk'))})}};
+
+/* ═══════════════════════════════════
+   UI — Gestion de l'interface
+   toggleSidebar : ouvre/ferme la sidebar avec animation
+   show : passe de la landing page à la vue données
+   stats : met à jour les badges Req et Hosts
+   ═══════════════════════════════════ */
+const UI={toggleSidebar(){const sb=$('sidebar');S.sbOpen=!S.sbOpen;sb.classList.add('anim');setTimeout(()=>sb.classList.remove('anim'),250);if(!S.sbOpen){S.sbW=sb.offsetWidth;sb.classList.add('shut')}else{sb.classList.remove('shut');sb.style.width=S.sbW+'px'}$('btnSb').classList.toggle('toggled',S.sbOpen)},show(){$('landing').style.display='none';$('dv').style.display='flex';$('fstrip').style.display='flex';$('vg').style.display='flex';$('bdgs').style.display='flex';$('swT').classList.add('on')},stats(){$('sR').textContent=`${S.filtered.length}/${S.all.length}`;$('sH').textContent=new Set(S.filtered.map(i=>i.host)).size}};
+
+/* ═══════════════════════════════════
+   Events — Drag & drop, clavier, resizers
+
+   Drag & drop : fichier XML sur la zone ou le body
+   Clavier : ↑↓ navigation, Ctrl+Shift+C copie cURL, Esc ferme modal
+   Resizer vertical : drag la bordure sidebar ↔ table (min 120px, max 500px)
+   Resizer horizontal : drag la bordure table ↔ detail panel
+   Double-clic sur resizer vertical : reset à 230px
+   ═══════════════════════════════════ */
+
+/* Drag & drop fichier */
+const dr=$('dropArea');document.body.addEventListener('dragover',e=>{e.preventDefault();dr&&dr.classList.add('over')});document.body.addEventListener('dragleave',()=>dr&&dr.classList.remove('over'));document.body.addEventListener('drop',e=>{e.preventDefault();dr&&dr.classList.remove('over');if(e.dataTransfer.files.length)IO._r(e.dataTransfer.files[0])});
+
+/* Navigation clavier */
+document.addEventListener('keydown',e=>{if(!S.filtered.length||e.target.tagName==='INPUT')return;if(e.key==='ArrowDown'){e.preventDefault();Table.select(Math.min(S.si+1,S.filtered.length-1));sc()}if(e.key==='ArrowUp'){e.preventDefault();Table.select(Math.max(S.si-1,0));sc()}if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key==='C'){e.preventDefault();if(S.si>=0)navigator.clipboard.writeText(Curl.buildOne(S.filtered[S.si])).then(()=>toast(I18N.t('curlOk')))}});function sc(){const r=document.querySelector(`#tB tr[data-i="${S.si}"]`);if(r)r.scrollIntoView({block:'nearest'})}
+
+/* Resizer vertical (sidebar ↔ table) */
+(function(){const r=$('vR'),sb=$('sidebar');let sx,sw;r.addEventListener('mousedown',e=>{if(!S.sbOpen)return;sx=e.clientX;sw=sb.offsetWidth;r.classList.add('on');document.body.classList.add('rz-col');document.addEventListener('mousemove',d);document.addEventListener('mouseup',u);e.preventDefault()});function d(e){sb.style.width=Math.max(120,Math.min(Math.min(500,innerWidth*.45),sw+(e.clientX-sx)))+'px'}function u(){r.classList.remove('on');document.body.classList.remove('rz-col');document.removeEventListener('mousemove',d);document.removeEventListener('mouseup',u);S.sbW=sb.offsetWidth}r.addEventListener('dblclick',()=>{sb.classList.add('anim');sb.style.width='230px';S.sbW=230;setTimeout(()=>sb.classList.remove('anim'),250)})})();
+
+/* Resizer horizontal (table ↔ detail panel) */
+(function(){const r=$('hR'),p=$('dP');let sy,sh;r.addEventListener('mousedown',e=>{sy=e.clientY;sh=p.offsetHeight;r.classList.add('on');document.body.classList.add('rz-row');document.addEventListener('mousemove',d);document.addEventListener('mouseup',u);e.preventDefault()});function d(e){p.style.height=Math.max(80,Math.min(innerHeight-180,sh+(sy-e.clientY)))+'px'}function u(){r.classList.remove('on');document.body.classList.remove('rz-row');document.removeEventListener('mousemove',d);document.removeEventListener('mouseup',u)}})();
+
+/* ═══════════════════════════════════
+   Toast — Notification temporaire (2.5 secondes)
+   ═══════════════════════════════════ */
+function toast(m){const t=$('toast');$('toastMsg').textContent=m;t.classList.add('vis');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('vis'),2500)}
+
+/* ═══════════════════════════════════
+   Init — Point d'entrée
+   Détecte la langue et applique les traductions au chargement
+   ═══════════════════════════════════ */
+I18N.init();
+</script>
+</body>
+</html>

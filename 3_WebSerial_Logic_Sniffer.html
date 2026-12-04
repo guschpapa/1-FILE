@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>WebSerial Logic &amp; Protocol Sniffer — Осциллограф и UART-сниффер</title>
+  <link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;WebSerial Logic Sniffer&quot;,&quot;short_name&quot;:&quot;Logic Sniffer&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#0f172a&quot;,&quot;theme_color&quot;:&quot;#f59e0b&quot;}" />
+  <style>
+    :root { --bg:#0b0f19; --surface:#111827; --surface2:#1e293b; --border:#334155; --text:#f8fafc; --muted:#94a3b8; --accent:#f59e0b; --mono:ui-monospace,Consolas,monospace; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    header { display:flex; justify-content:space-between; align-items:center; padding:12px 20px; background:var(--surface); border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap; }
+    .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(245,158,11,.15); color:var(--accent); border:1px solid rgba(245,158,11,.4); }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    button, select { background:var(--surface2); color:var(--text); border:1px solid var(--border); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; }
+    button.primary { background:var(--accent); color:#0b0f19; border-color:var(--accent); font-weight:700; }
+    main { flex:1; padding:16px 20px; display:grid; gap:14px; max-width:1440px; width:100%; margin:0 auto; }
+    canvas { width:100%; height:320px; background:#05080f; border:1px solid var(--border); border-radius:10px; display:block; }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+    .panel-head { padding:10px 14px; background:var(--surface2); border-bottom:1px solid var(--border); font-weight:600; font-size:13px; display:flex; justify-content:space-between; }
+    .term { font-family:var(--mono); font-size:12px; padding:12px; height:200px; overflow:auto; white-space:pre-wrap; color:#34d399; background:#05080f; }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:10px;font-weight:700;">
+      <span>🔌 WebSerial Logic &amp; Protocol Sniffer</span>
+      <span class="badge">STATIC HOST / LOCALHOST</span>
+    </div>
+    <div class="actions">
+      <select id="baud"><option>115200</option><option>9600</option><option>57600</option><option>921600</option></select>
+      <button id="btn-serial" class="primary">🔌 Подключить WebSerial</button>
+      <button id="btn-audio">🎙️ WebAudio Осциллограф</button>
+      <button id="btn-demo">⚡ Демо-сигнал</button>
+      <button id="btn-png">📸 Снимок PNG</button>
+      <button id="btn-fs">⛶ Полный экран</button>
+    </div>
+  </header>
+  <main>
+    <canvas id="scope" width="1200" height="320"></canvas>
+    <div class="panel">
+      <div class="panel-head"><span>Декодированный UART / HEX-поток</span><button id="btn-clear" style="padding:2px 8px;font-size:11px;">Очистить</button></div>
+      <div id="term" class="term">Готов к работе. Нажмите «Подключить WebSerial» (ESP32/Arduino), «WebAudio Осциллограф» или «Демо-сигнал»...</div>
+    </div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    const canvas = $('scope'), ctx = canvas.getContext('2d');
+    let samples = new Float32Array(512), running = false;
+
+    function drawScope() {
+      ctx.fillStyle = '#05080f';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+      for (let y = 0; y < canvas.height; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.beginPath();
+      for (let i = 0; i < samples.length; i++) {
+        const x = (i / (samples.length - 1)) * canvas.width;
+        const y = (0.5 - samples[i] * 0.4) * canvas.height;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      if (running) requestAnimationFrame(drawScope);
+    }
+
+    function logHex(bytes) {
+      const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join(' ');
+      const txt = new TextDecoder().decode(bytes).replace(/[^\x20-\x7E]/g, '.');
+      $('term').textContent += `\n[RX ${bytes.length}B] ${hex}  |  ${txt}`;
+      $('term').scrollTop = $('term').scrollHeight;
+    }
+
+    $('btn-serial').onclick = async () => {
+      if (!('serial' in navigator)) return alert('WebSerial требует Chrome/Edge и HTTPS или localhost.');
+      const port = await navigator.serial.requestPort();
+      await port.open({ baudRate: Number($('baud').value) });
+      const reader = port.readable.getReader();
+      running = true; drawScope();
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        for (let i = 0; i < value.length; i++) samples[i % samples.length] = (value[i] - 128) / 128;
+        logHex(value);
+      }
+    };
+
+    $('btn-audio').onclick = async () => {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ac = new AudioContext();
+      const analyser = ac.createAnalyser(); analyser.fftSize = 1024;
+      ac.createMediaStreamSource(stream).connect(analyser);
+      const buf = new Float32Array(analyser.fftSize);
+      running = true;
+      (function loop() {
+        analyser.getFloatTimeDomainData(buf);
+        samples = buf.slice(0, 512);
+        drawScope();
+        if (running) requestAnimationFrame(loop);
+      })();
+    };
+
+    $('btn-demo').onclick = () => {
+      running = true;
+      let t = 0;
+      (function sim() {
+        for (let i = 0; i < samples.length; i++) samples[i] = Math.sin(i * 0.12 + t) * 0.6 + (Math.sin(i * 0.5 + t * 2) > 0 ? 0.3 : -0.3);
+        t += 0.15;
+        drawScope();
+        if (running) setTimeout(() => requestAnimationFrame(sim), 30);
+      })();
+      logHex(new Uint8Array([0xAA, 0x55, 0x45, 0x53, 0x50, 0x33, 0x32, 0x0A]));
+    };
+
+    $('btn-clear').onclick = () => $('term').textContent = '';
+    $('btn-png').onclick = () => { const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = 'scope.png'; a.click(); };
+    $('btn-fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    drawScope();
+  </script>
+</body>
+</html>

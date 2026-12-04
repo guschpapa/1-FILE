@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>B24 REST Log & Quota Parser // Bitrix24</title>
+<style>
+:root{--bg:#0d1117;--surf:#161b22;--bdr:#30363d;--txt:#e6edf3;--mut:#8b949e;--acc:#2fc6f6;--ok:#3fb950;--warn:#d29922;--err:#f85149;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.5}
+.wrap{max-width:1160px;margin:0 auto;padding:18px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--bdr);padding-bottom:12px;margin-bottom:16px}
+h1{margin:0;font-size:18px;color:var(--acc);font-family:ui-monospace,Consolas,monospace}
+.sub{color:var(--mut);font-size:12px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:var(--surf);border:1px solid var(--bdr);padding:14px;border-radius:6px}
+.card h2{margin:0 0 10px;font-size:14px;color:var(--acc);text-transform:uppercase;letter-spacing:.4px}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 4px}
+input,select,textarea{width:100%;background:var(--bg);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;padding:7px 9px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+textarea{min-height:120px;resize:vertical}
+button{background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;padding:6px 11px;font-size:12px;cursor:pointer;font-family:ui-monospace,Consolas,monospace}
+button:hover{border-color:var(--acc);color:var(--acc)}
+button.primary{background:rgba(47,198,246,.15);border-color:var(--acc);color:var(--acc);font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+pre{background:var(--bg);border:1px solid var(--bdr);padding:10px;border-radius:4px;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:12px;margin:8px 0 0;white-space:pre-wrap;word-break:break-word}
+.badge{display:inline-block;padding:2px 7px;border-radius:3px;font-size:11px;font-family:ui-monospace,Consolas,monospace;border:1px solid var(--bdr)}
+.ok{color:var(--ok);border-color:var(--ok)}
+.warn{color:var(--warn);border-color:var(--warn)}
+.err{color:var(--err);border-color:var(--err)}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+th,td{border:1px solid var(--bdr);padding:6px 8px;text-align:left}
+th{background:rgba(255,255,255,.03);color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>B24 REST Log & Quota Parser</h1>
+      <div class="sub">Анализатор JSON-ответов и лимитов Битрикс24 (time.operating, QUERY_LIMIT_EXCEEDED, next)</div>
+    </div>
+    <div class="btns" style="margin:0">
+      <button type="button" class="primary" onclick="loadDemo()">Загрузить демо-данные</button>
+    </div>
+  </header>
+  <div class="row">
+  <div class="card">
+    <h2>Вставьте JSON-ответы Битрикс24 (по 1 или массивом)</h2>
+    <textarea id="log-in" oninput="parseLog()"></textarea>
+  </div>
+  <div class="card">
+    <h2>Диагностика квот и задержек</h2>
+    <div id="log-stat"></div>
+    <pre id="log-out"></pre>
+  </div>
+</div>
+</div>
+<script>
+function copyText(id){
+  var el=document.getElementById(id);
+  var txt=el.value!==undefined?el.value:el.textContent;
+  navigator.clipboard.writeText(txt).then(function(){alert('Скопировано в буфер обмена');});
+}
+function dlFile(name,content,mime){
+  var b=new Blob([content],{type:mime||'text/plain;charset=utf-8'});
+  var u=URL.createObjectURL(b);var a=document.createElement('a');
+  a.href=u;a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(u);},200);
+}
+
+function parseLog(){
+  var raw=document.getElementById('log-in').value.trim();
+  if(!raw)return;
+  var items=[];
+  try{
+    var p=JSON.parse(raw);
+    items=Array.isArray(p)?p:[p];
+  }catch(e){
+    document.getElementById('log-stat').innerHTML='<span class="badge err">Ошибка JSON</span>';return;
+  }
+  var totalDur=0,maxOp=0,errs=0,nexts=[];
+  items.forEach(function(it){
+    if(it.error)errs++;
+    if(it.next!==undefined)nexts.push(it.next);
+    if(it.time){
+      totalDur+=(it.time.duration||0);
+      if((it.time.operating||0)>maxOp)maxOp=it.time.operating;
+    }
+  });
+  document.getElementById('log-stat').innerHTML=
+    '<span class="badge">Ответов: '+items.length+'</span> '+
+    '<span class="badge '+(errs?'err':'ok')+'">Ошибок: '+errs+'</span> '+
+    '<span class="badge '+(maxOp>400?'warn':'ok')+'">Max operating: '+maxOp.toFixed(2)+'s</span>';
+  document.getElementById('log-out').textContent='Суммарный duration: '+totalDur.toFixed(3)+'s\nPagination next: '+(nexts.join(', ')||'нет')+'\nРекомендация: '+(maxOp>400?'Приближение к лимиту 480s/10min — добавьте паузу или batch!':'Квота в норме.');
+}
+function loadDemo(){
+  document.getElementById('log-in').value=JSON.stringify([
+    {result:[{ID:"1"}],next:50,total:120,time:{start:1732510000,duration:0.42,operating:12.5}},
+    {error:"QUERY_LIMIT_EXCEEDED",error_description:"Too many requests",time:{start:1732510001,duration:0.05,operating:462.1}}
+  ],null,2);
+  parseLog();
+}
+loadDemo();
+
+</script>
+</body>
+</html>

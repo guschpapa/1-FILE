@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>Free-Tier Survival &amp; Egress Simulator — Лимиты бесплатных хостингов</title>
+  <link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;Free-Tier Survival Simulator&quot;,&quot;short_name&quot;:&quot;FreeTier Sim&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#0b1120&quot;,&quot;theme_color&quot;:&quot;#f59e0b&quot;}" />
+  <style>
+    :root { --bg:#0b1120; --surface:#111827; --surface2:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#f59e0b; --ok:#22c55e; --err:#ef4444; --mono:ui-monospace,Consolas,monospace; }
+    [data-theme="light"] { --bg:#f8fafc; --surface:#fff; --surface2:#f1f5f9; --border:#cbd5e1; --text:#0f172a; --muted:#475569; --accent:#d97706; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    header { display:flex; justify-content:space-between; align-items:center; padding:12px 20px; background:var(--surface); border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap; }
+    .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(245,158,11,.15); color:var(--accent); border:1px solid rgba(245,158,11,.4); }
+    button { background:var(--surface2); color:var(--text); border:1px solid var(--border); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; }
+    button.primary { background:var(--accent); color:#0b1120; border-color:var(--accent); font-weight:700; }
+    main { flex:1; padding:16px 20px; max-width:1360px; width:100%; margin:0 auto; display:grid; gap:14px; }
+    .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; background:var(--surface); padding:14px; border-radius:10px; border:1px solid var(--border); }
+    label { display:grid; gap:6px; font-size:12px; color:var(--muted); }
+    input[type="range"] { width:100%; accent-color:var(--accent); }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+    .panel-head { padding:10px 14px; background:var(--surface2); border-bottom:1px solid var(--border); font-weight:600; font-size:13px; display:flex; justify-content:space-between; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { padding:10px 12px; border-bottom:1px solid var(--border); text-align:left; }
+    .pill { padding:2px 8px; border-radius:6px; font-size:11px; font-family:var(--mono); }
+    .pill.ok { background:rgba(34,197,94,.15); color:var(--ok); }
+    .pill.warn { background:rgba(245,158,11,.15); color:var(--accent); }
+    .pill.err { background:rgba(239,68,68,.15); color:var(--err); }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:10px;font-weight:700;">
+      <span>💸 Free-Tier Survival &amp; Egress Simulator</span>
+      <span class="badge">FILE:// READY</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="btn-demo" class="primary">⚡ Нагрузка Show HN (50K/день)</button>
+      <button id="btn-md">📄 Экспорт Markdown</button>
+      <button id="btn-theme">🌓 Тема</button>
+      <button id="btn-fs">⛶ Полный экран</button>
+    </div>
+  </header>
+  <main>
+    <div class="controls">
+      <label>Визитов в день: <strong id="l-vis" style="color:var(--text)">5,000</strong>
+        <input id="vis" type="range" min="100" max="100000" step="500" value="5000" />
+      </label>
+      <label>Вес страницы/бандла (KB): <strong id="l-kb" style="color:var(--text)">350 KB</strong>
+        <input id="kb" type="range" min="20" max="5000" step="50" value="350" />
+      </label>
+      <label>API-запросов на визит: <strong id="l-api" style="color:var(--text)">3</strong>
+        <input id="api" type="range" min="0" max="20" value="3" />
+      </label>
+      <label>Коммерческий проект?
+        <select id="comm" style="padding:6px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;">
+          <option value="no">Нет (Pet / Open Source)</option>
+          <option value="yes">Да (SaaS / Монетизация)</option>
+        </select>
+      </label>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span>Прогноз выживания Free-Tier за 30 дней</span><span id="summary" class="muted"></span></div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Платформа</th><th>Месячный лимит</th><th>Ваш расход (30д)</th><th>День отказа</th><th>Ловушки тарифа</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    const platforms = [
+      { name: 'Cloudflare Pages (Static)', reqDay: Infinity, gbMonth: Infinity, commOk: true, trap: 'Безлимитный трафик для статики; лимит 500 сборок/мес' },
+      { name: 'Cloudflare Workers', reqDay: 100000, gbMonth: Infinity, commOk: true, trap: '100K req/день, CPU time 10ms на запрос' },
+      { name: 'GitHub Pages', reqDay: Infinity, gbMonth: 100, commOk: false, trap: 'Мягкий лимит 100 GB/мес, запрет коммерческих SaaS' },
+      { name: 'Vercel Hobby', reqDay: 33000, gbMonth: 100, commOk: false, trap: 'Строгий запрет коммерческого использования (Non-Commercial)' },
+      { name: 'Netlify Free', reqDay: 30000, gbMonth: 100, commOk: true, trap: 'Единый пул кредитов/трафика 100 GB; резкое отключение' },
+      { name: 'Render Free Web', reqDay: 50000, gbMonth: 100, commOk: true, trap: 'Сон после 15 мин простоя (Cold Start ~30–50 сек)' }
+    ];
+    let lastRows = [];
+
+    function sim() {
+      const vis = Number($('vis').value);
+      const kb = Number($('kb').value);
+      const api = Number($('api').value);
+      const isComm = $('comm').value === 'yes';
+
+      $('l-vis').textContent = vis.toLocaleString('ru-RU');
+      $('l-kb').textContent = kb + ' KB';
+      $('l-api').textContent = api;
+
+      const reqDay = vis * (1 + api);
+      const gbMonth = (vis * 30 * kb) / (1024 * 1024);
+      $('summary').textContent = `Трафик: ${gbMonth.toFixed(1)} GB/мес | Запросов: ${reqDay.toLocaleString('ru-RU')}/день`;
+
+      lastRows = platforms.map(p => {
+        let dayFail = '30+ (OK)';
+        let lvl = 'ok';
+        if (isComm && !p.commOk) { dayFail = 'БАН (ToS)'; lvl = 'err'; }
+        else if (reqDay > p.reqDay) { dayFail = 'День 1 (RPS)'; lvl = 'err'; }
+        else if (gbMonth > p.gbMonth) { dayFail = `День ${Math.max(1, Math.floor((p.gbMonth / gbMonth) * 30))}`; lvl = 'warn'; }
+        return { ...p, dayFail, lvl, usage: `${gbMonth.toFixed(1)} GB / ${(reqDay/1000).toFixed(1)}K req/d` };
+      });
+
+      $('rows').innerHTML = lastRows.map(r => `
+        <tr>
+          <td><strong>${r.name}</strong></td>
+          <td style="font-family:var(--mono)">${r.gbMonth === Infinity ? '∞ GB' : r.gbMonth + ' GB'} / ${r.reqDay === Infinity ? '∞' : (r.reqDay/1000)+'K/d'}</td>
+          <td style="font-family:var(--mono)">${r.usage}</td>
+          <td><span class="pill ${r.lvl}">${r.dayFail}</span></td>
+          <td style="color:var(--muted);font-size:12px;">${r.trap}</td>
+        </tr>
+      `).join('');
+    }
+
+    ['vis', 'kb', 'api', 'comm'].forEach(id => $(id).oninput = sim);
+    $('btn-demo').onclick = () => { $('vis').value = 50000; $('kb').value = 600; $('api').value = 4; $('comm').value = 'yes'; sim(); };
+    $('btn-md').onclick = () => {
+      const md = ['# Free-Tier Survival Report', '', '| Platform | Usage | Fail Day | Trap |', '|---|---|---|---|']
+        .concat(lastRows.map(r => `| ${r.name} | ${r.usage} | ${r.dayFail} | ${r.trap} |`)).join('\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([md], { type: 'text/markdown' })); a.download = 'free-tier-sim.md'; a.click();
+    };
+    $('btn-theme').onclick = () => document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+    $('btn-fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    sim();
+  </script>
+</body>
+</html>

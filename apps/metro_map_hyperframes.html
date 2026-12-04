@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Metro Map Motion — HyperFrames + GSAP Prototype</title>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap');
+
+    :root {
+      --bg-canvas: #0b0e14;
+      --map-base: #f4f5f7;
+      --map-grid: #e5e8ee;
+      --map-park: #d8f0df;
+      --map-park-stroke: #b5dfc2;
+      --map-water: #dcebfb;
+      --map-block: #eceff4;
+      --text-primary: #111827;
+      --text-secondary: #4b5563;
+      --line-blue: #2563eb;
+      --line-orange: #f97316;
+      --line-emerald: #10b981;
+      --card-bg: rgba(255, 255, 255, 0.96);
+      --card-border: rgba(17, 24, 39, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-canvas);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-primary);
+      user-select: none;
+    }
+
+    /* Viewport wrapper scales the 1920x1080 HyperFrames stage cleanly */
+    #viewport {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* HyperFrames Composition Root (1920x1080, 22s) */
+    #root {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      background: var(--map-base);
+      overflow: hidden;
+      flex-shrink: 0;
+      transform-origin: center center;
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Camera rig: pan + zoom */
+    #camera {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    /* Parallax background layer (grid, parks, blocks, water) */
+    #map-bg {
+      position: absolute;
+      inset: -300px;
+      width: 2520px;
+      height: 1680px;
+      background-color: var(--map-base);
+      background-image:
+        linear-gradient(to right, var(--map-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--map-grid) 1px, transparent 1px);
+      background-size: 80px 80px;
+    }
+
+    /* Metro SVG Layer */
+    #metro-svg {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: visible;
+    }
+
+    .metro-line-glow {
+      fill: none;
+      stroke-width: 18;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.22;
+      filter: blur(8px);
+    }
+
+    .metro-line {
+      fill: none;
+      stroke-width: 8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .station-ring {
+      fill: #ffffff;
+      stroke-width: 5;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    .station-pulse {
+      fill: none;
+      stroke-width: 3;
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    .station-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 15px;
+      font-weight: 600;
+      fill: #1f2937;
+      letter-spacing: -0.02em;
+    }
+
+    .district-label {
+      font-family: 'Inter', sans-serif;
+      font-size: 28px;
+      font-weight: 800;
+      fill: rgba(17, 24, 39, 0.08);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    /* Floating Tool Cards Layer (Foreground Parallax) */
+    #cards-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .tool-card {
+      position: absolute;
+      width: 330px;
+      padding: 18px 20px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      box-shadow:
+        0 20px 40px -12px rgba(15, 23, 42, 0.16),
+        0 4px 12px -2px rgba(15, 23, 42, 0.06);
+      backdrop-filter: blur(12px);
+      transform-origin: bottom center;
+      opacity: 0;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .card-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #ffffff;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .card-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .card-desc {
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    .card-meta {
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(17, 24, 39, 0.06);
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #6b7280;
+    }
+
+    /* Opening Title Overlay */
+    #intro-overlay {
+      position: absolute;
+      top: 64px;
+      left: 72px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .pill-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: #111827;
+      color: #ffffff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      margin-bottom: 14px;
+    }
+
+    .pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+    }
+
+    .intro-h1 {
+      font-size: 56px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      color: #111827;
+    }
+
+    .intro-sub {
+      margin-top: 10px;
+      font-size: 20px;
+      font-weight: 500;
+      color: #4b5563;
+    }
+
+    /* Final Summary Screen */
+    #outro-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(244, 245, 247, 0.88);
+      backdrop-filter: blur(14px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 80px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .outro-title {
+      font-size: 72px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      color: #111827;
+      text-align: center;
+    }
+
+    .outro-sub {
+      margin-top: 12px;
+      font-size: 24px;
+      color: #4b5563;
+      text-align: center;
+      margin-bottom: 52px;
+    }
+
+    .outro-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 28px;
+      width: 100%;
+      max-width: 1400px;
+    }
+
+    .outro-col {
+      background: #ffffff;
+      border: 1px solid rgba(17, 24, 39, 0.08);
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 20px 45px -15px rgba(15, 23, 42, 0.1);
+    }
+
+    .outro-col-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid rgba(17, 24, 39, 0.07);
+    }
+
+    .line-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+    }
+
+    .outro-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .outro-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 16px;
+      font-weight: 600;
+      color: #1f2937;
+    }
+
+    .outro-item span {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 500;
+      color: #6b7280;
+    }
+
+    /* Interactive Preview HUD (Auto-hidden inside HyperFrames render) */
+    #preview-hud {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      backdrop-filter: blur(12px);
+      color: #f9fafb;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      max-width: calc(100vw - 24px);
+    }
+
+    #preview-hud.hud-hidden {
+      opacity: 0.18;
+      transition: opacity 0.2s ease;
+    }
+
+    #preview-hud.hud-hidden:hover {
+      opacity: 1;
+    }
+
+    .hud-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f9fafb;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+      white-space: nowrap;
+    }
+
+    .hud-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.97);
+    }
+
+    .hud-btn.primary {
+      background: #2563eb;
+      border-color: #3b82f6;
+    }
+
+    .hud-btn.primary:hover {
+      background: #1d4ed8;
+    }
+
+    .hud-btn.active {
+      background: #10b981;
+      border-color: #34d399;
+      color: #06281e;
+    }
+
+    .hud-scrubber-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 180px;
+      flex: 1;
+    }
+
+    #scrubber {
+      width: 140px;
+      accent-color: #3b82f6;
+      cursor: pointer;
+    }
+
+    #time-readout {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: #d1d5db;
+      min-width: 102px;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    .hud-divider {
+      width: 1px;
+      height: 20px;
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    @media (max-width: 720px) {
+      #preview-hud {
+        bottom: 10px;
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .hud-divider {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="viewport">
+    <!-- HyperFrames Composition Root: 1920x1080, 22 seconds -->
+    <div id="root" data-composition-id="metro-map" data-width="1920" data-height="1080" data-duration="22">
+
+      <!-- Camera Rig -->
+      <div id="camera">
+        <!-- Map Background + Urban Geography -->
+        <div id="map-bg">
+          <svg width="2520" height="1680" viewBox="0 0 2520 1680" style="position:absolute;inset:0;">
+            <!-- River / Water Channel -->
+            <path d="M -100 1280 C 380 1240, 620 1050, 1080 1090 C 1480 1125, 1850 960, 2580 1020 L 2580 1240 C 1920 1180, 1520 1330, 1080 1290 C 620 1250, 380 1440, -100 1480 Z" fill="#dcebfb" />
+            <!-- Urban Parks -->
+            <rect x="380" y="340" width="380" height="250" rx="34" fill="#d8f0df" stroke="#b5dfc2" stroke-width="3" />
+            <rect x="1320" y="370" width="420" height="260" rx="38" fill="#d8f0df" stroke="#b5dfc2" stroke-width="3" />
+            <rect x="1480" y="910" width="340" height="230" rx="30" fill="#d8f0df" stroke="#b5dfc2" stroke-width="3" />
+            <!-- City Blocks -->
+            <rect x="860" y="390" width="160" height="110" rx="12" fill="#e6eaf1" />
+            <rect x="1060" y="390" width="190" height="110" rx="12" fill="#e6eaf1" />
+            <rect x="860" y="540" width="390" height="120" rx="12" fill="#e6eaf1" />
+            <rect x="440" y="720" width="290" height="150" rx="14" fill="#e6eaf1" />
+            <rect x="1220" y="760" width="220" height="140" rx="14" fill="#e6eaf1" />
+          </svg>
+        </div>
+
+        <!-- District Watermarks -->
+        <svg id="metro-svg" viewBox="0 0 1920 1080">
+          <text x="160" y="210" class="district-label">AGENTIC CORE</text>
+          <text x="820" y="240" class="district-label">MOTION DISTRICT</text>
+          <text x="1290" y="880" class="district-label">RENDER &amp; 3D BAY</text>
+
+          <!-- Metro Line Glows (Bloom) -->
+          <path id="glow-blue" class="metro-line-glow" stroke="#2563eb" d="M 140 340 L 420 340 L 580 480 L 920 480" />
+          <path id="glow-orange" class="metro-line-glow" stroke="#f97316" d="M 800 130 L 880 280 L 920 480 L 1220 480 L 1460 280 L 1760 280" />
+          <path id="glow-emerald" class="metro-line-glow" stroke="#10b981" d="M 920 480 L 1060 680 L 1380 680 L 1540 830 L 1780 830" />
+
+          <!-- Metro Main Lines -->
+          <path id="line-blue" class="metro-line" stroke="#2563eb" d="M 140 340 L 420 340 L 580 480 L 920 480" />
+          <path id="line-orange" class="metro-line" stroke="#f97316" d="M 800 130 L 880 280 L 920 480 L 1220 480 L 1460 280 L 1760 280" />
+          <path id="line-emerald" class="metro-line" stroke="#10b981" d="M 920 480 L 1060 680 L 1380 680 L 1540 830 L 1780 830" />
+
+          <!-- Stations + Pulse Rings -->
+          <!-- Blue Line Stations -->
+          <g id="st-antigravity" transform="translate(280, 340)">
+            <circle class="station-pulse" r="14" stroke="#2563eb" />
+            <circle class="station-ring" r="11" stroke="#2563eb" />
+            <text class="station-label" x="-48" y="34">Antigravity IDE</text>
+          </g>
+          <g id="st-gemini" transform="translate(580, 480)">
+            <circle class="station-pulse" r="14" stroke="#2563eb" />
+            <circle class="station-ring" r="11" stroke="#2563eb" />
+            <text class="station-label" x="-42" y="34">Gemini 4 Neon</text>
+          </g>
+
+          <!-- Central Transfer Hub -->
+          <g id="st-hub" transform="translate(920, 480)">
+            <circle class="station-pulse" r="20" stroke="#111827" />
+            <circle class="station-ring" r="15" stroke="#111827" />
+            <text class="station-label" x="-45" y="38">TRANSFER HUB</text>
+          </g>
+
+          <!-- Orange Line Stations -->
+          <g id="st-hyperframes" transform="translate(1220, 480)">
+            <circle class="station-pulse" r="14" stroke="#f97316" />
+            <circle class="station-ring" r="11" stroke="#f97316" />
+            <text class="station-label" x="-44" y="34">HyperFrames</text>
+          </g>
+          <g id="st-remotion" transform="translate(1460, 280)">
+            <circle class="station-pulse" r="14" stroke="#f97316" />
+            <circle class="station-ring" r="11" stroke="#f97316" />
+            <text class="station-label" x="-52" y="34">Remotion Skills</text>
+          </g>
+          <g id="st-gsap" transform="translate(1700, 280)">
+            <circle class="station-pulse" r="14" stroke="#f97316" />
+            <circle class="station-ring" r="11" stroke="#f97316" />
+            <text class="station-label" x="-38" y="34">GSAP Core</text>
+          </g>
+
+          <!-- Emerald Line Stations -->
+          <g id="st-ffmpeg" transform="translate(1060, 680)">
+            <circle class="station-pulse" r="14" stroke="#10b981" />
+            <circle class="station-ring" r="11" stroke="#10b981" />
+            <text class="station-label" x="-30" y="34">FFmpeg</text>
+          </g>
+          <g id="st-three" transform="translate(1380, 680)">
+            <circle class="station-pulse" r="14" stroke="#10b981" />
+            <circle class="station-ring" r="11" stroke="#10b981" />
+            <text class="station-label" x="-32" y="34">Three.js</text>
+          </g>
+          <g id="st-blender" transform="translate(1660, 830)">
+            <circle class="station-pulse" r="14" stroke="#10b981" />
+            <circle class="station-ring" r="11" stroke="#10b981" />
+            <text class="station-label" x="-44" y="34">Blender MCP</text>
+          </g>
+        </svg>
+
+        <!-- Floating Tool Cards -->
+        <div id="cards-layer">
+          <!-- Card 1: Antigravity IDE -->
+          <div id="card-antigravity" class="tool-card" style="left: 115px; top: 105px;">
+            <div class="card-header">
+              <div class="card-icon" style="background:#2563eb;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+              </div>
+              <div class="card-title-wrap">
+                <span class="card-badge" style="color:#2563eb;">Line A · Agentic IDE</span>
+                <div class="card-title">Google Antigravity</div>
+              </div>
+            </div>
+            <div class="card-desc">Мультиагентная среда с браузерным контролем, терминалом и Skills для оркестрации кода.</div>
+            <div class="card-meta"><span>STAGE 01</span><span>antigravity.google</span></div>
+          </div>
+
+          <!-- Card 2: Gemini 4 Neon -->
+          <div id="card-gemini" class="tool-card" style="left: 420px; top: 530px;">
+            <div class="card-header">
+              <div class="card-icon" style="background:#2563eb;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/></svg>
+              </div>
+              <div class="card-title-wrap">
+                <span class="card-badge" style="color:#2563eb;">Line A · Reasoning Model</span>
+                <div class="card-title">Gemini 4 Neon</div>
+              </div>
+            </div>
+            <div class="card-desc">Быстрое генеративное ядро для координат SVG, GSAP-таймингов и сборки сцен без коллизий.</div>
+            <div class="card-meta"><span>STAGE 02</span><span>agent-core</span></div>
+          </div>
+
+          <!-- Card 3: HyperFrames -->
+          <div id="card-hyperframes" class="tool-card" style="left: 1055px; top: 530px;">
+            <div class="card-header">
+              <div class="card-icon" style="background:#f97316;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor"/></svg>
+              </div>
+              <div class="card-title-wrap">
+                <span class="card-badge" style="color:#f97316;">Line B · HTML-to-MP4</span>
+                <div class="card-title">HyperFrames</div>
+              </div>
+            </div>
+            <div class="card-desc">Open-source рендерер: чистый HTML + paused GSAP timeline с детерминированным захватом кадров.</div>
+            <div class="card-meta"><span>STAGE 03</span><span>Apache-2.0</span></div>
+          </div>
+
+          <!-- Card 4: Remotion Skills -->
+          <div id="card-remotion" class="tool-card" style="left: 1295px; top: 55px;">
+            <div class="card-header">
+              <div class="card-icon" style="background:#f97316;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M9.5 8.5L16 12L9.5 15.5V8.5Z" fill="currentColor"/></svg>
+              </div>
+              <div class="card-title-wrap">
+                <span class="card-badge" style="color:#f97316;">Line B · React Motion</span>
+                <div class="card-title">Remotion Skills</div>
+              </div>
+            </div>
+            <div class="card-desc">Пакет навыков для React-композиций: компонентные сцены, карты и Lambda-рендер.</div>
+            <div class="card-meta"><span>STAGE 04</span><span>remotion.dev</span></div>
+          </div>
+
+          <!-- Card 5: GSAP Core -->
+          <div id="card-gsap" class="tool-card" style="left: 1555px; top: 345px;">
+            <div class="card-header">
+              <div class="card-icon" style="background:#f97316;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 17l6-6 4 4 8-8"/><polyline points="17 7 21 7 21 11"/></svg>
+              </div>
+              <div class="card-title-wrap">
+                <span class="card-badge" style="color:#f97316;">Line B · Easing Engine</span>
+                <div class="card-title">GSAP Timeline</div>
+              </div>
+            </div>
+            <div class="card-desc">Точное управление камерой, кривыми Безье и каскадным появлением карточек.</div>
+            <div class="card-meta"><span>STAGE 05</span><span>window.__timelines</span></div>
+          </div>
+
+          <!-- Card 6: FFmpeg -->
+          <div id="card-ffmpeg" class="tool-card" style="left: 720px; top: 745px;">
+            <div class="card-header">
+              <div class="card-icon" style="background:#10b981;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7l10 10M17 7l-10 10"/></svg>
+              </div>
+              <div class="card-title-wrap">
+                <span class="card-badge" style="color:#10b981;">Line C · Video Encoder</span>
+                <div class="card-title">FFmpeg Pipeline</div>
+              </div>
+            </div>
+            <div class="card-desc">Финальная сборка кадров из headless Chrome в 1080p/1440p MP4 со звуковой дорожкой.</div>
+            <div class="card-meta"><span>STAGE 06</span><span>x264 / 60fps</span></div>
+          </div>
+
+          <!-- Card 7: Three.js -->
+          <div id="card-three" class="tool-card" style="left: 1215px; top: 440px;">
+            <div class="card-header">
+              <div class="card-icon" style="background:#10b981;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><line x1="12" y1="12" x2="20" y2="7.5"/><line x1="12" y1="12" x2="12" y2="21"/><line x1="12" y1="12" x2="4" y2="7.5"/></svg>
+              </div>
+              <div class="card-title-wrap">
+                <span class="card-badge" style="color:#10b981;">Line C · WebGL Layer</span>
+                <div class="card-title">Three.js</div>
+              </div>
+            </div>
+            <div class="card-desc">Опциональный WebGL-слой для изометрии и 3D-объектов поверх базовой карты.</div>
+            <div class="card-meta"><span>STAGE 07</span><span>WebGL 2.0</span></div>
+          </div>
+
+          <!-- Card 8: Blender MCP -->
+          <div id="card-blender" class="tool-card" style="left: 1510px; top: 585px;">
+            <div class="card-header">
+              <div class="card-icon" style="background:#10b981;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
+              </div>
+              <div class="card-title-wrap">
+                <span class="card-badge" style="color:#10b981;">Line C · Heavy 3D</span>
+                <div class="card-title">Blender MCP</div>
+              </div>
+            </div>
+            <div class="card-desc">Подключение 3D-рендеров и сложных моделей через Model Context Protocol.</div>
+            <div class="card-meta"><span>STAGE 08</span><span>MCP Server</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Intro Header -->
+      <div id="intro-overlay">
+        <div class="pill-tag"><span class="pill-dot"></span> HYPERFRAMES + GSAP PROTOTYPE</div>
+        <h1 class="intro-h1">Code-Driven Motion Map</h1>
+        <p class="intro-sub">Пайплайн сборки видео-инфографики в Google Antigravity</p>
+      </div>
+
+      <!-- Final Summary Screen -->
+      <div id="outro-overlay">
+        <h2 class="outro-title">8 Tools. One Map.</h2>
+        <p class="outro-sub">Готовый стек для детерминированного рендера через HyperFrames CLI</p>
+        <div class="outro-grid">
+          <div class="outro-col">
+            <div class="outro-col-head">
+              <span class="line-swatch" style="background:#2563eb;"></span>
+              Agentic Core
+            </div>
+            <ul class="outro-list">
+              <li class="outro-item">Google Antigravity <span>IDE &amp; Agents</span></li>
+              <li class="outro-item">Gemini 4 Neon <span>Layout &amp; Code</span></li>
+            </ul>
+          </div>
+          <div class="outro-col">
+            <div class="outro-col-head">
+              <span class="line-swatch" style="background:#f97316;"></span>
+              Motion Engines
+            </div>
+            <ul class="outro-list">
+              <li class="outro-item">HyperFrames <span>HTML-to-MP4</span></li>
+              <li class="outro-item">Remotion Skills <span>React Motion</span></li>
+              <li class="outro-item">GSAP Timeline <span>Camera &amp; Easing</span></li>
+            </ul>
+          </div>
+          <div class="outro-col">
+            <div class="outro-col-head">
+              <span class="line-swatch" style="background:#10b981;"></span>
+              Render &amp; 3D
+            </div>
+            <ul class="outro-list">
+              <li class="outro-item">FFmpeg Pipeline <span>1080p / 1440p</span></li>
+              <li class="outro-item">Three.js <span>WebGL Scenes</span></li>
+              <li class="outro-item">Blender MCP <span>3D Assets</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Interactive Preview Controls (auto-hidden during HyperFrames headless render) -->
+  <div id="preview-hud">
+    <button id="btn-play" class="hud-btn primary">Play</button>
+    <button id="btn-restart" class="hud-btn">Restart</button>
+    <div class="hud-scrubber-wrap">
+      <input id="scrubber" type="range" min="0" max="1000" value="0" />
+      <span id="time-readout">0.00s / 22.0s</span>
+    </div>
+    <div class="hud-divider"></div>
+    <button class="hud-btn scene-jump" data-time="0">Intro</button>
+    <button class="hud-btn scene-jump" data-time="3.2">Core</button>
+    <button class="hud-btn scene-jump" data-time="8.2">Motion</button>
+    <button class="hud-btn scene-jump" data-time="13.2">Render</button>
+    <button class="hud-btn scene-jump" data-time="18.5">Outro</button>
+    <div class="hud-divider"></div>
+    <button id="btn-speed" class="hud-btn">1x</button>
+    <button id="btn-hud-toggle" class="hud-btn">Clean View</button>
+  </div>
+
+  <script>
+    (function () {
+      const DURATION = 22;
+      if (typeof gsap === 'undefined') { return; }
+
+      // Hide preview HUD automatically when running inside HyperFrames renderer
+      const hud = document.getElementById('preview-hud');
+      if (window.__hyperframes && hud) {
+        hud.style.display = 'none';
+      }
+
+      // Scale 1920x1080 stage to fit any browser / preview pane cleanly
+      function fitStage() {
+        const root = document.getElementById('root');
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const scale = Math.min(vw / 1920, vh / 1080);
+        root.style.transform = 'scale(' + scale + ')';
+      }
+      window.addEventListener('resize', fitStage);
+      fitStage();
+
+      // Prepare SVG stroke-dasharray for deterministic line drawing
+      const lineIds = ['line-blue', 'glow-blue', 'line-orange', 'glow-orange', 'line-emerald', 'glow-emerald'];
+      lineIds.forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el && typeof el.getTotalLength === 'function') {
+          const len = el.getTotalLength();
+          gsap.set(el, { strokeDasharray: len, strokeDashoffset: len });
+        }
+      });
+
+      // Set initial states deterministically
+      gsap.set('#camera', { x: 0, y: 0, scale: 1 });
+      gsap.set('#map-bg', { x: 0, y: 0 });
+      gsap.set('.station-ring', { scale: 0, opacity: 0 });
+      gsap.set('.station-label', { opacity: 0, y: 8 });
+      gsap.set('.tool-card', { opacity: 0, y: 24, scale: 0.92 });
+      gsap.set('#intro-overlay', { opacity: 0, y: 18 });
+      gsap.set('#outro-overlay', { opacity: 0 });
+      gsap.set('.outro-col', { opacity: 0, y: 24 });
+
+      // Single paused finite timeline required by HyperFrames contract
+      const tl = gsap.timeline({
+        paused: true,
+        defaults: { ease: 'power3.inOut' }
+      });
+
+      // 0.0s - 2.5s: Intro + Draw Metro Lines
+      tl.to('#intro-overlay', { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' }, 0.1)
+        .to(['#line-blue', '#glow-blue'], { strokeDashoffset: 0, duration: 1.5, ease: 'power2.inOut' }, 0.3)
+        .to(['#line-orange', '#glow-orange'], { strokeDashoffset: 0, duration: 1.8, ease: 'power2.inOut' }, 0.5)
+        .to(['#line-emerald', '#glow-emerald'], { strokeDashoffset: 0, duration: 1.7, ease: 'power2.inOut' }, 0.7)
+        .to('#st-hub .station-ring', { scale: 1, opacity: 1, duration: 0.5, ease: 'back.out(2)' }, 1.4)
+        .to('#st-hub .station-label', { opacity: 1, y: 0, duration: 0.4 }, 1.5);
+
+      // 2.5s - 6.8s: Focus Line A (Agentic Core)
+      tl.to('#intro-overlay', { opacity: 0, y: -14, duration: 0.6 }, 2.3)
+        .to('#camera', { x: 40, y: -80, scale: 1.42, duration: 1.4 }, 2.4)
+        .to('#map-bg', { x: -24, y: 16, duration: 1.4 }, 2.4)
+        .to('#st-antigravity .station-ring', { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2)' }, 2.9)
+        .to('#st-antigravity .station-label', { opacity: 1, y: 0, duration: 0.35 }, 3.0)
+        .to('#st-antigravity .station-pulse', { scale: 2.1, opacity: 0.5, duration: 0.5, ease: 'power2.out' }, 3.0)
+        .to('#st-antigravity .station-pulse', { opacity: 0, duration: 0.4 }, 3.5)
+        .to('#card-antigravity', { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: 'back.out(1.5)' }, 3.1)
+
+        .to('#camera', { x: -210, y: -230, scale: 1.46, duration: 1.3 }, 4.6)
+        .to('#map-bg', { x: 35, y: 40, duration: 1.3 }, 4.6)
+        .to('#st-gemini .station-ring', { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2)' }, 5.0)
+        .to('#st-gemini .station-label', { opacity: 1, y: 0, duration: 0.35 }, 5.1)
+        .to('#card-gemini', { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: 'back.out(1.5)' }, 5.2);
+
+      // 6.8s - 12.2s: Focus Line B (Motion Engines)
+      tl.to('#camera', { x: -980, y: -190, scale: 1.45, duration: 1.5 }, 6.7)
+        .to('#map-bg', { x: 95, y: 32, duration: 1.5 }, 6.7)
+        .to('#st-hyperframes .station-ring', { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2)' }, 7.3)
+        .to('#st-hyperframes .station-label', { opacity: 1, y: 0, duration: 0.35 }, 7.4)
+        .to('#st-hyperframes .station-pulse', { scale: 2.2, opacity: 0.55, duration: 0.5 }, 7.4)
+        .to('#st-hyperframes .station-pulse', { opacity: 0, duration: 0.4 }, 7.9)
+        .to('#card-hyperframes', { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: 'back.out(1.5)' }, 7.5)
+
+        .to('#camera', { x: -1240, y: 35, scale: 1.38, duration: 1.3 }, 8.9)
+        .to('#map-bg', { x: 130, y: -12, duration: 1.3 }, 8.9)
+        .to('#st-remotion .station-ring', { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2)' }, 9.4)
+        .to('#st-remotion .station-label', { opacity: 1, y: 0, duration: 0.35 }, 9.5)
+        .to('#card-remotion', { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: 'back.out(1.5)' }, 9.6)
+
+        .to('#camera', { x: -1460, y: -60, scale: 1.36, duration: 1.1 }, 10.7)
+        .to('#st-gsap .station-ring', { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2)' }, 11.1)
+        .to('#st-gsap .station-label', { opacity: 1, y: 0, duration: 0.35 }, 11.2)
+        .to('#card-gsap', { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: 'back.out(1.5)' }, 11.3);
+
+      // 12.2s - 17.5s: Focus Line C (Render & 3D)
+      tl.to('#camera', { x: -640, y: -520, scale: 1.42, duration: 1.4 }, 12.2)
+        .to('#map-bg', { x: 65, y: 85, duration: 1.4 }, 12.2)
+        .to('#st-ffmpeg .station-ring', { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2)' }, 12.8)
+        .to('#st-ffmpeg .station-label', { opacity: 1, y: 0, duration: 0.35 }, 12.9)
+        .to('#card-ffmpeg', { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: 'back.out(1.5)' }, 13.0)
+
+        .to('#camera', { x: -1160, y: -420, scale: 1.4, duration: 1.2 }, 14.2)
+        .to('#st-three .station-ring', { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2)' }, 14.6)
+        .to('#st-three .station-label', { opacity: 1, y: 0, duration: 0.35 }, 14.7)
+        .to('#card-three', { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: 'back.out(1.5)' }, 14.8)
+
+        .to('#camera', { x: -1360, y: -540, scale: 1.38, duration: 1.1 }, 15.8)
+        .to('#st-blender .station-ring', { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(2)' }, 16.2)
+        .to('#st-blender .station-label', { opacity: 1, y: 0, duration: 0.35 }, 16.3)
+        .to('#card-blender', { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: 'back.out(1.5)' }, 16.4);
+
+      // 17.5s - 22.0s: Zoom Out + Final Summary Grid
+      tl.to('#camera', { x: 0, y: 0, scale: 1, duration: 1.4, ease: 'power3.inOut' }, 17.4)
+        .to('#map-bg', { x: 0, y: 0, duration: 1.4, ease: 'power3.inOut' }, 17.4)
+        .to('#outro-overlay', { opacity: 1, duration: 0.8, ease: 'power2.out' }, 18.4)
+        .to('.outro-col', { opacity: 1, y: 0, duration: 0.6, stagger: 0.14, ease: 'power3.out' }, 18.7);
+
+      // Pad exact 22s total length
+      tl.to({}, { duration: 0.1 }, 21.9);
+
+      // Register timeline for HyperFrames deterministic seeking
+      window.__timelines = window.__timelines || {};
+      window.__timelines['metro-map'] = tl;
+
+      // Preview UI wiring (browser / Canvas interactive playback)
+      const btnPlay = document.getElementById('btn-play');
+      const btnRestart = document.getElementById('btn-restart');
+      const scrubber = document.getElementById('scrubber');
+      const timeReadout = document.getElementById('time-readout');
+      const btnSpeed = document.getElementById('btn-speed');
+      const btnHudToggle = document.getElementById('btn-hud-toggle');
+      const sceneButtons = document.querySelectorAll('.scene-jump');
+
+      const speeds = [1, 1.5, 2, 0.5];
+      let speedIdx = 0;
+
+      function syncUI() {
+        const t = tl.time();
+        scrubber.value = Math.round((t / DURATION) * 1000);
+        timeReadout.textContent = t.toFixed(2) + 's / ' + DURATION.toFixed(1) + 's';
+        btnPlay.textContent = tl.paused() ? 'Play' : 'Pause';
+      }
+
+      tl.eventCallback('onUpdate', syncUI);
+      tl.eventCallback('onComplete', function () {
+        tl.pause();
+        syncUI();
+      });
+
+      btnPlay.addEventListener('click', function () {
+        if (tl.time() >= DURATION - 0.05) {
+          tl.restart();
+        } else if (tl.paused()) {
+          tl.play();
+        } else {
+          tl.pause();
+        }
+        syncUI();
+      });
+
+      btnRestart.addEventListener('click', function () {
+        tl.restart();
+        syncUI();
+      });
+
+      scrubber.addEventListener('input', function () {
+        tl.pause();
+        const targetTime = (Number(scrubber.value) / 1000) * DURATION;
+        tl.seek(targetTime, false);
+        syncUI();
+      });
+
+      sceneButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const target = Number(btn.getAttribute('data-time'));
+          tl.seek(target, false);
+          if (tl.paused()) {
+            tl.play();
+          }
+          syncUI();
+        });
+      });
+
+      btnSpeed.addEventListener('click', function () {
+        speedIdx = (speedIdx + 1) % speeds.length;
+        const nextSpeed = speeds[speedIdx];
+        tl.timeScale(nextSpeed);
+        btnSpeed.textContent = nextSpeed + 'x';
+      });
+
+      btnHudToggle.addEventListener('click', function () {
+        hud.classList.toggle('hud-hidden');
+        btnHudToggle.textContent = hud.classList.contains('hud-hidden') ? 'Show HUD' : 'Clean View';
+      });
+
+      window.addEventListener('keydown', function (e) {
+        if (e.code === 'Space') {
+          e.preventDefault();
+          btnPlay.click();
+        } else if (e.code === 'ArrowRight') {
+          tl.pause();
+          tl.seek(Math.min(DURATION, tl.time() + 0.5), false);
+          syncUI();
+        } else if (e.code === 'ArrowLeft') {
+          tl.pause();
+          tl.seek(Math.max(0, tl.time() - 0.5), false);
+          syncUI();
+        }
+      });
+
+      // Auto-play on initial open in interactive preview if not running inside HyperFrames
+      if (!window.__hyperframes) {
+        tl.play();
+      }
+    })();
+  </script>
+</body>
+</html>

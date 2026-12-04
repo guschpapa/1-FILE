@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>SFWA-Auditor &amp; Packer — Аудит и упаковка Single-File HTML</title>
+  <link id="pwa-manifest" rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;SFWA-Auditor &amp; Packer&quot;,&quot;short_name&quot;:&quot;SFWA Auditor&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#0f172a&quot;,&quot;theme_color&quot;:&quot;#38bdf8&quot;}" />
+  <style>
+    :root {
+      --bg: #0b1120; --surface: #111827; --surface2: #1e293b; --border: #334155;
+      --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e;
+      --warn: #f59e0b; --err: #ef4444; --radius: 10px;
+      --font: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc; --surface: #ffffff; --surface2: #f1f5f9; --border: #cbd5e1;
+      --text: #0f172a; --muted: #475569; --accent: #0284c7;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(56,189,248,.15); color: var(--accent); border: 1px solid rgba(56,189,248,.35); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button, .btn { background: var(--surface2); color: var(--text); border: 1px solid var(--border); padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; transition: .15s; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); color: #0b1120; border-color: var(--accent); font-weight: 600; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    main { flex: 1; padding: 20px; max-width: 1400px; width: 100%; margin: 0 auto; display: grid; gap: 16px; }
+    .dropzone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 28px; text-align: center; background: var(--surface); transition: .2s; cursor: pointer; }
+    .dropzone.drag { border-color: var(--accent); background: rgba(56,189,248,.08); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+    .kpi { font-size: 26px; font-weight: 700; margin-top: 4px; font-family: var(--mono); }
+    .kpi.ok { color: var(--ok); } .kpi.warn { color: var(--warn); } .kpi.err { color: var(--err); }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .panel-head { padding: 10px 14px; background: var(--surface2); border-bottom: 1px solid var(--border); font-weight: 600; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border); word-break: break-all; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .pill { font-size: 11px; padding: 2px 7px; border-radius: 6px; font-family: var(--mono); }
+    .pill.ok { background: rgba(34,197,94,.15); color: var(--ok); }
+    .pill.warn { background: rgba(245,158,11,.15); color: var(--warn); }
+    .pill.err { background: rgba(239,68,68,.15); color: var(--err); }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: flex-start; justify-content: center; padding-top: 10vh; z-index: 999; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: min(560px, 92vw); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+    .modal input { width: 100%; padding: 14px 16px; background: var(--surface2); border: 0; border-bottom: 1px solid var(--border); color: var(--text); font-size: 15px; outline: none; }
+    .cmd-list { max-height: 300px; overflow-y: auto; }
+    .cmd-item { padding: 10px 16px; cursor: pointer; display: flex; justify-content: space-between; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,.04); }
+    .cmd-item:hover { background: rgba(56,189,248,.12); }
+    .muted { color: var(--muted); font-size: 12px; }
+    .log { font-family: var(--mono); font-size: 12px; padding: 12px; max-height: 180px; overflow: auto; white-space: pre-wrap; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>🛡️ SFWA-Auditor &amp; Packer</span>
+      <span class="badge">FILE:// READY</span>
+    </div>
+    <div class="actions">
+      <button id="btn-demo" class="primary">⚡ Загрузить демо</button>
+      <button id="btn-open">📂 Открыть .html</button>
+      <button id="btn-pack" disabled>📦 Запечь CDN и скачать</button>
+      <button id="btn-report" disabled>📄 Отчёт JSON</button>
+      <button id="btn-cmd" title="Ctrl+K">⌘K Палитра</button>
+      <button id="btn-theme">🌓 Тема</button>
+      <button id="btn-fs" title="F11">⛶ Полный экран</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="dropzone" class="dropzone">
+      <div style="font-size: 16px; font-weight: 600; margin-bottom: 6px;">Перетащите любой .html файл сюда или нажмите для выбора</div>
+      <div class="muted">Анализ выполняется локально в Blob Web Worker: поиск внешних CDN, трекеров, eval(), innerHTML и упаковка в 100% офлайновый файл</div>
+      <input id="file-input" type="file" accept=".html,.htm" hidden />
+    </div>
+
+    <div class="grid">
+      <div class="card"><div class="muted">Статус автономности</div><div id="kpi-status" class="kpi">—</div></div>
+      <div class="card"><div class="muted">Внешних зависимостей (CDN)</div><div id="kpi-ext" class="kpi">0</div></div>
+      <div class="card"><div class="muted">Рисков безопасности</div><div id="kpi-sec" class="kpi">0</div></div>
+      <div class="card"><div class="muted">Размер файла</div><div id="kpi-size" class="kpi">0 KB</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><span>Найденные зависимости и проверки безопасности</span><span id="file-name" class="muted">Файл не выбран</span></div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Тип</th><th>Источник / Паттерн</th><th>Статус</th><th>Детали</th></tr></thead>
+          <tbody id="findings-body"><tr><td colspan="4" class="muted" style="text-align:center;padding:20px;">Загрузите .html файл или нажмите «Загрузить демо»</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><span>Журнал упаковщика (Packer Log)</span></div>
+      <div id="pack-log" class="log">Ожидание файла...</div>
+    </div>
+  </main>
+
+  <div id="cmd-modal" class="modal-backdrop">
+    <div class="modal">
+      <input id="cmd-input" type="text" placeholder="Введите команду (демо, открыть, запечь, тема, экран)..." />
+      <div id="cmd-list" class="cmd-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const workerCode = `
+      self.onmessage = (e) => {
+        const { html, name } = e.data;
+        const findings = [];
+        const extRegex = /<(?:script|link|img)[^>]+(?:src|href)=["'](https?:\\/\\/[^"']+)["'][^>]*>/gi;
+        let m;
+        while ((m = extRegex.exec(html)) !== null) {
+          const tag = m[0].toLowerCase().startsWith('<script') ? 'CDN Script' : m[0].toLowerCase().startsWith('<link') ? 'CDN Style/Font' : 'External Image';
+          findings.push({ type: tag, target: m[1], level: 'warn', detail: 'Требует интернет; можно инлайнить при упаковке' });
+        }
+        const secChecks = [
+          { re: /\\beval\\s*\\(/g, name: 'eval()', level: 'err', detail: 'Динамическое выполнение кода' },
+          { re: /\\bnew\\s+Function\\s*\\(/g, name: 'new Function()', level: 'err', detail: 'Динамическая компиляция кода' },
+          { re: /\\.innerHTML\\s*=/g, name: 'innerHTML =', level: 'warn', detail: 'Потенциальный XSS при неэкранированном вводе' },
+          { re: /document\\.write\\s*\\(/g, name: 'document.write()', level: 'warn', detail: 'Устаревший небезопасный метод' },
+          { re: /fetch\\s*\\(\\s*["']https?:\\/\\//g, name: 'fetch(http...)', level: 'warn', detail: 'Сетевой запрос наружу' }
+        ];
+        for (const c of secChecks) {
+          const matches = html.match(c.re);
+          if (matches) {
+            findings.push({ type: 'Security', target: c.name, level: c.level, detail: c.detail + ' (' + matches.length + 'x)' });
+          }
+        }
+        const extCount = findings.filter(f => f.type !== 'Security').length;
+        const secCount = findings.filter(f => f.type === 'Security').length;
+        self.postMessage({ name, size: html.length, findings, extCount, secCount });
+      };
+    `;
+    const worker = new Worker(URL.createObjectURL(new Blob([workerCode], { type: 'application/javascript' })));
+
+    let currentHtml = '';
+    let currentName = 'tool.html';
+    let lastReport = null;
+
+    const $ = (id) => document.getElementById(id);
+    const log = (msg) => { $('pack-log').textContent += '\\n' + msg; $('pack-log').scrollTop = $('pack-log').scrollHeight; };
+
+    worker.onmessage = (e) => {
+      const r = e.data;
+      lastReport = r;
+      $('file-name').textContent = r.name;
+      $('kpi-size').textContent = (r.size / 1024).toFixed(1) + ' KB';
+      $('kpi-ext').textContent = r.extCount;
+      $('kpi-ext').className = 'kpi ' + (r.extCount === 0 ? 'ok' : 'warn');
+      $('kpi-sec').textContent = r.secCount;
+      $('kpi-sec').className = 'kpi ' + (r.secCount === 0 ? 'ok' : 'err');
+      $('kpi-status').textContent = r.extCount === 0 ? '100% OFFLINE' : 'HYBRID (CDN)';
+      $('kpi-status').className = 'kpi ' + (r.extCount === 0 ? 'ok' : 'warn');
+
+      const tbody = $('findings-body');
+      tbody.innerHTML = r.findings.length
+        ? r.findings.map(f => `<tr><td>${f.type}</td><td style="font-family:var(--mono)">${f.target}</td><td><span class="pill ${f.level}">${f.level.toUpperCase()}</span></td><td>${f.detail}</td></tr>`).join('')
+        : '<tr><td colspan="4" class="muted" style="text-align:center;padding:20px;">✅ Внешних зависимостей и опасных паттернов не обнаружено!</td></tr>';
+
+      $('btn-pack').disabled = false;
+      $('btn-report').disabled = false;
+      log(`[Аудит] ${r.name}: ${r.extCount} внешних ресурсов, ${r.secCount} предупреждений.`);
+    };
+
+    function analyze(html, name) {
+      currentHtml = html;
+      currentName = name;
+      $('pack-log').textContent = `[Старт] Анализ ${name}...`;
+      worker.postMessage({ html, name });
+    }
+
+    $('btn-demo').onclick = () => {
+      const demo = `<!DOCTYPE html><html><head><title>Demo</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/water.css@2/out/water.css"></head><body><h1>Demo</h1><script src="https://cdn.jsdelivr.net/npm/dayjs@1/dayjs.min.js"><\/script><script>const x = eval("1+1"); document.body.innerHTML += dayjs().format();<\/script></body></html>`;
+      analyze(demo, 'demo-hybrid-tool.html');
+    };
+
+    $('dropzone').onclick = () => $('file-input').click();
+    $('btn-open').onclick = () => $('file-input').click();
+    $('file-input').onchange = (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      f.text().then(t => analyze(t, f.name));
+    };
+
+    ['dragenter', 'dragover'].forEach(ev => $('dropzone').addEventListener(ev, (e) => { e.preventDefault(); $('dropzone').classList.add('drag'); }));
+    ['dragleave', 'drop'].forEach(ev => $('dropzone').addEventListener(ev, (e) => { e.preventDefault(); $('dropzone').classList.remove('drag'); }));
+    $('dropzone').addEventListener('drop', (e) => {
+      const f = e.dataTransfer.files[0];
+      if (f) f.text().then(t => analyze(t, f.name));
+    });
+
+    $('btn-pack').onclick = async () => {
+      if (!currentHtml) return;
+      let packed = currentHtml;
+      const scriptRe = /<script[^>]+src=["'](https?:\/\/[^"']+)["'][^>]*><\/script>/gi;
+      const linkRe = /<link[^>]+href=["'](https?:\/\/[^"']+)["'][^>]*>/gi;
+      const replacements = [];
+
+      for (const m of currentHtml.matchAll(scriptRe)) replacements.push({ full: m[0], url: m[1], type: 'js' });
+      for (const m of currentHtml.matchAll(linkRe)) {
+        if (/stylesheet/i.test(m[0])) replacements.push({ full: m[0], url: m[1], type: 'css' });
+      }
+
+      for (const item of replacements) {
+        try {
+          log(`[Fetch] Загрузка ${item.url}...`);
+          const res = await fetch(item.url);
+          if (!res.ok) throw new Error(res.status);
+          const code = await res.text();
+          const inlineTag = item.type === 'js' ? `<script>\n/* Inlined from ${item.url} */\n${code}\n<\/script>` : `<style>\n/* Inlined from ${item.url} */\n${code}\n</style>`;
+          packed = packed.replace(item.full, inlineTag);
+          log(`[OK] Запечено: ${item.url}`);
+        } catch (err) {
+          log(`[WARN] Не удалось загрузить ${item.url} (${err.message}) — оставлено как есть.`);
+        }
+      }
+
+      const blob = new Blob([packed], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = currentName.replace(/\.html?$/i, '') + '.offline.html';
+      a.click();
+    };
+
+    $('btn-report').onclick = () => {
+      if (!lastReport) return;
+      const blob = new Blob([JSON.stringify(lastReport, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = currentName + '.audit.json';
+      a.click();
+    };
+
+    $('btn-theme').onclick = () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('sfwa_theme', next);
+    };
+    if (localStorage.getItem('sfwa_theme')) document.documentElement.setAttribute('data-theme', localStorage.getItem('sfwa_theme'));
+
+    $('btn-fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+
+    const commands = [
+      { label: '⚡ Загрузить демо-файл', run: () => $('btn-demo').click() },
+      { label: '📂 Открыть .html файл', run: () => $('btn-open').click() },
+      { label: '📦 Запечь CDN и скачать', run: () => $('btn-pack').click() },
+      { label: '🌓 Переключить тему', run: () => $('btn-theme').click() },
+      { label: '⛶ Полный экран (PWA)', run: () => $('btn-fs').click() }
+    ];
+    function openCmd() { $('cmd-modal').classList.add('open'); $('cmd-input').value = ''; renderCmd(''); $('cmd-input').focus(); }
+    function renderCmd(q) {
+      $('cmd-list').innerHTML = commands.filter(c => c.label.toLowerCase().includes(q.toLowerCase())).map((c, i) => `<div class="cmd-item" data-i="${i}"><span>${c.label}</span></div>`).join('');
+      $('cmd-list').querySelectorAll('.cmd-item').forEach(el => el.onclick = () => { commands.filter(c => c.label.toLowerCase().includes(q.toLowerCase()))[el.dataset.i].run(); $('cmd-modal').classList.remove('open'); });
+    }
+    $('btn-cmd').onclick = openCmd;
+    $('cmd-input').oninput = (e) => renderCmd(e.target.value);
+    $('cmd-modal').onclick = (e) => { if (e.target === $('cmd-modal')) $('cmd-modal').classList.remove('open'); };
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); }
+      if (e.key === 'Escape') $('cmd-modal').classList.remove('open');
+    });
+  </script>
+</body>
+</html>

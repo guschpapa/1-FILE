@@ -1,0 +1,2317 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zero-RAM Model Header X-Ray — GGUF / Safetensors / ONNX WebGPU Fit Analyzer</title>
+<style>
+  :root {
+    --bg-root: #0a0d12;
+    --bg-panel: #111620;
+    --bg-panel-2: #161d2b;
+    --bg-hover: #1c2536;
+    --border: #232d42;
+    --border-bright: #334362;
+    --text-main: #e6edf7;
+    --text-muted: #8b9bb4;
+    --text-dim: #5c6c85;
+    --accent: #38bdf8;
+    --accent-dim: rgba(56, 189, 248, 0.14);
+    --ok: #22c55e;
+    --ok-dim: rgba(34, 197, 94, 0.14);
+    --warn: #f59e0b;
+    --warn-dim: rgba(245, 158, 11, 0.15);
+    --err: #ef4444;
+    --err-dim: rgba(239, 68, 68, 0.16);
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    --radius: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-root);
+    color: var(--text-main);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app-shell {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 18px 20px 48px;
+  }
+
+  /* Header */
+  header.topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 18px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-weight: 800;
+    font-size: 15px;
+    color: #fff;
+    letter-spacing: -0.5px;
+    box-shadow: 0 0 20px rgba(14, 165, 233, 0.28);
+  }
+
+  .brand h1 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .brand .subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-bright);
+    background: var(--bg-panel-2);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .badge.ok { color: #4ade80; border-color: rgba(34,197,94,0.4); background: var(--ok-dim); }
+  .badge.warn { color: #fbbf24; border-color: rgba(245,158,11,0.4); background: var(--warn-dim); }
+  .badge.err { color: #f87171; border-color: rgba(239,68,68,0.4); background: var(--err-dim); }
+  .badge.accent { color: #7dd3fc; border-color: rgba(56,189,248,0.4); background: var(--accent-dim); }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Buttons & Inputs */
+  button, select, input[type="text"] {
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--text-main);
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border-bright);
+    border-radius: 6px;
+    padding: 7px 12px;
+    transition: background 0.15s, border-color 0.15s, transform 0.08s;
+  }
+
+  button {
+    cursor: pointer;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  button:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: var(--accent);
+  }
+
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  button.primary {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #fff;
+  }
+
+  button.primary:hover:not(:disabled) {
+    background: #0369a1;
+  }
+
+  button.demo-btn {
+    background: rgba(56, 189, 248, 0.1);
+    border-color: rgba(56, 189, 248, 0.42);
+    color: #bae6fd;
+  }
+
+  button.demo-btn:hover {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: #38bdf8;
+    color: #fff;
+  }
+
+  select:focus, input:focus, button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  /* Dropzone */
+  .drop-section {
+    background: var(--bg-panel);
+    border: 1.5px dashed var(--border-bright);
+    border-radius: var(--radius);
+    padding: 22px;
+    text-align: center;
+    transition: border-color 0.15s, background 0.15s;
+    margin-bottom: 18px;
+  }
+
+  .drop-section.dragover {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.08);
+  }
+
+  .drop-section.compact {
+    padding: 12px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: left;
+  }
+
+  .drop-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .drop-desc {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    margin-bottom: 14px;
+  }
+
+  .drop-section.compact .drop-desc { margin-bottom: 0; }
+
+  .demo-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .drop-section.compact .demo-row { justify-content: flex-end; }
+
+  .error-banner {
+    display: none;
+    background: var(--err-dim);
+    border: 1px solid rgba(239, 68, 68, 0.5);
+    color: #fecaca;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    margin-bottom: 16px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+  }
+  .error-banner.visible { display: block; }
+
+  /* Dashboard Layout */
+  #dashboard { display: none; }
+  #dashboard.visible { display: block; }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .kpi-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 13px 15px;
+  }
+
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .kpi-value {
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  .kpi-sub {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-top: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  .panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .panel-title {
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 16px;
+  }
+
+  @media (max-width: 980px) {
+    .two-col { grid-template-columns: 1fr; }
+  }
+
+  /* Controls Grid */
+  .controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: flex-end;
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+
+  .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 150px;
+  }
+
+  .ctrl-group label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .ctrl-group label span {
+    font-family: var(--mono);
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  input[type="range"] {
+    accent-color: var(--accent);
+    cursor: pointer;
+    height: 28px;
+  }
+
+  /* Memory Bar */
+  .mem-bar-wrap {
+    margin: 12px 0;
+  }
+
+  .mem-bar-track {
+    height: 24px;
+    background: #0d121b;
+    border: 1px solid var(--border-bright);
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+    position: relative;
+  }
+
+  .mem-seg {
+    height: 100%;
+    transition: width 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: #061018;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .mem-seg.weights { background: #38bdf8; }
+  .mem-seg.kv { background: #a78bfa; }
+  .mem-seg.overhead { background: #f59e0b; }
+
+  .mem-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 5px;
+    vertical-align: -1px;
+  }
+
+  /* Limits & Alerts */
+  .check-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .check-item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-panel-2);
+    font-size: 12.5px;
+  }
+
+  .check-item.ok { border-color: rgba(34,197,94,0.35); background: rgba(34,197,94,0.06); }
+  .check-item.warn { border-color: rgba(245,158,11,0.4); background: rgba(245,158,11,0.07); }
+  .check-item.err { border-color: rgba(239,68,68,0.45); background: rgba(239,68,68,0.08); }
+
+  .check-item .mono-val {
+    font-family: var(--mono);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* Quant Breakdown */
+  .quant-bar {
+    height: 16px;
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+    background: #0d121b;
+    border: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+
+  .quant-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .quant-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border);
+    padding: 4px 9px;
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+  }
+
+  /* Heatmap Canvas */
+  .heatmap-wrap {
+    position: relative;
+    width: 100%;
+    overflow-x: auto;
+    background: #0b0f17;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+  }
+
+  canvas#heatmapCanvas {
+    display: block;
+    cursor: crosshair;
+  }
+
+  .heatmap-tooltip {
+    position: fixed;
+    pointer-events: none;
+    z-index: 999;
+    background: rgba(10, 13, 18, 0.96);
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-main);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    display: none;
+    max-width: 340px;
+    line-height: 1.45;
+  }
+
+  /* Metadata KV grid */
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+  }
+
+  .meta-item {
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    overflow: hidden;
+  }
+
+  .meta-key {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .meta-val {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--text-main);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+
+  /* Tensor Table */
+  .table-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .table-toolbar input[type="text"] {
+    flex: 1;
+    min-width: 200px;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  thead th {
+    background: var(--bg-panel-2);
+    color: var(--text-muted);
+    text-align: left;
+    padding: 9px 10px;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border-bright);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  thead th:hover { color: var(--text-main); }
+
+  tbody td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  tbody tr:hover { background: var(--bg-hover); }
+  tbody tr.row-err { background: rgba(239, 68, 68, 0.08); }
+  tbody tr.row-err:hover { background: rgba(239, 68, 68, 0.14); }
+
+  .td-name {
+    max-width: 360px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #dbeafe;
+  }
+
+  .pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #0f172a;
+    border: 1px solid var(--accent);
+    color: #e0f2fe;
+    padding: 10px 16px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  .ops-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .op-pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+
+  .op-pill.warn {
+    color: #fbbf24;
+    border-color: rgba(245, 158, 11, 0.45);
+    background: var(--warn-dim);
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">XR</div>
+      <div>
+        <h1>
+          Zero-RAM Model Header X-Ray
+          <span class="badge accent">FILE:// READY</span>
+          <span id="webgpuStatusBadge" class="badge">WebGPU: проверка...</span>
+        </h1>
+        <div class="subtitle">Мгновенный бинарный рентген GGUF v2/v3, Safetensors и ONNX (Opset 26 / 2-bit) через File.slice() без загрузки весов в RAM</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btnCopyMd" disabled title="Скопировать Markdown-отчёт для GitHub/Reddit">Копировать Markdown</button>
+      <button id="btnExportJson" disabled title="Скачать JSON-анализ">Экспорт JSON</button>
+    </div>
+  </header>
+
+  <div id="errorBanner" class="error-banner"></div>
+
+  <section id="dropZone" class="drop-section">
+    <div>
+      <div class="drop-title">Перетащите <code>.gguf</code>, <code>.safetensors</code> или <code>.onnx</code> файл (любого размера — хоть 70 ГБ)</div>
+      <div class="drop-desc">Читаются только заголовки и метаданные (0.001–0.5% файла). Веса не загружаются в память и никуда не отправляются.</div>
+    </div>
+    <div class="demo-row">
+      <input type="file" id="fileInput" accept=".gguf,.safetensors,.onnx" style="display:none">
+      <button id="btnPickFile" class="primary">Выбрать файл с диска</button>
+      <button class="demo-btn" data-demo="gguf">Демо: Llama-3.1-8B (GGUF Q4_K/Q6_K)</button>
+      <button class="demo-btn" data-demo="safetensors">Демо: Qwen2.5-7B (Safetensors BF16)</button>
+      <button class="demo-btn" data-demo="onnx">Демо: Phi-4-Mini (ONNX Opset 26 2-bit)</button>
+    </div>
+  </section>
+
+  <main id="dashboard">
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label"><span>Формат и архитектура</span><span id="kpiFormatBadge" class="badge accent">—</span></div>
+        <div class="kpi-value" id="kpiArch">—</div>
+        <div class="kpi-sub" id="kpiFileName">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>Zero-RAM чтение</span><span class="badge ok" id="kpiTimeBadge">0 ms</span></div>
+        <div class="kpi-value" id="kpiReadRatio">—</div>
+        <div class="kpi-sub" id="kpiReadBytes">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>Параметры и битность</span><span id="kpiTensorsCount" class="badge">0 тензоров</span></div>
+        <div class="kpi-value" id="kpiParams">—</div>
+        <div class="kpi-sub" id="kpiBpw">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label"><span>Вердикт WebGPU Fit</span><span id="kpiVerdictBadge" class="badge">—</span></div>
+        <div class="kpi-value" id="kpiTotalVram">—</div>
+        <div class="kpi-sub" id="kpiBottleneckSummary">—</div>
+      </div>
+    </div>
+
+    <!-- WebGPU Fit & Quant Breakdown -->
+    <div class="two-col">
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">WebGPU &amp; KV-Cache Fit Analyzer</div>
+          <span id="activeLimitsLabel" class="badge">maxBinding: —</span>
+        </div>
+
+        <div class="controls-bar">
+          <div class="ctrl-group" style="flex:1.3;">
+            <label for="gpuPreset">Профиль устройства / WebGPU</label>
+            <select id="gpuPreset">
+              <option value="live" id="optLiveGpu" disabled>Live Browser WebGPU (определяется...)</option>
+              <option value="webgpu_spec">WebGPU Spec Minimum (128 MB binding / 256 MB buf / 2 GB)</option>
+              <option value="desktop_browser" selected>Desktop Chrome/Edge Default (1 GB binding / 2 GB buf / 8 GB)</option>
+              <option value="m3_16">Apple Silicon M3/M4 16 GB (1 GB binding / 4 GB buf / 11 GB GPU)</option>
+              <option value="m3_max_64">Apple M3 Max 64 GB (2 GB binding / 4 GB buf / 48 GB GPU)</option>
+              <option value="rtx_4060">NVIDIA RTX 4060 8 GB (1 GB binding / 2 GB buf / 7.2 GB usable)</option>
+              <option value="rtx_4090">NVIDIA RTX 4090 24 GB (2 GB binding / 4 GB buf / 22.5 GB usable)</option>
+              <option value="mobile_8">Mobile WebGPU 8 GB RAM (128 MB binding / 256 MB buf / 3.2 GB)</option>
+            </select>
+          </div>
+          <div class="ctrl-group" style="flex:1;">
+            <label for="ctxSlider">Контекст (KV-Cache) <span id="ctxVal">8,192</span></label>
+            <input type="range" id="ctxSlider" min="0" max="6" step="1" value="2">
+          </div>
+          <div class="ctrl-group" style="min-width:120px;">
+            <label for="kvQuant">Тип KV-кэша</label>
+            <select id="kvQuant">
+              <option value="16" selected>FP16 (2 B/el)</option>
+              <option value="8">Q8_0 (1 B/el)</option>
+              <option value="4">Q4_0 (0.5 B/el)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mem-bar-wrap">
+          <div class="mem-bar-track" id="memBarTrack">
+            <div class="mem-seg weights" id="segWeights" style="width:0%"></div>
+            <div class="mem-seg kv" id="segKv" style="width:0%"></div>
+            <div class="mem-seg overhead" id="segOverhead" style="width:0%"></div>
+          </div>
+          <div class="mem-legend">
+            <span><i class="dot" style="background:#38bdf8"></i>Веса: <strong id="legWeights">—</strong></span>
+            <span><i class="dot" style="background:#a78bfa"></i>KV-кэш: <strong id="legKv">—</strong></span>
+            <span><i class="dot" style="background:#f59e0b"></i>Активации/Runtime: <strong id="legOverhead">—</strong></span>
+            <span>Бюджет GPU: <strong id="legBudget">—</strong></span>
+          </div>
+        </div>
+
+        <div class="check-list" id="webgpuChecks"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Распределение квантизации и метаданные</div>
+          <span class="badge" id="quantKindsCount">0 типов</span>
+        </div>
+
+        <div class="quant-bar" id="quantBar"></div>
+        <div class="quant-chips" id="quantChips"></div>
+
+        <div style="margin-top:16px; border-top:1px solid var(--border); padding-top:12px;">
+          <div class="panel-title" style="font-size:12.5px; color:var(--text-muted); margin-bottom:8px;">Ключевые метаданные заголовка</div>
+          <div class="meta-grid" id="metaGrid"></div>
+        </div>
+
+        <div id="onnxOpsBlock" style="display:none; margin-top:14px; border-top:1px solid var(--border); padding-top:12px;">
+          <div class="panel-title" style="font-size:12.5px; color:var(--text-muted);">ONNX Граф операторов и WebGPU совместимость</div>
+          <div class="ops-pills" id="onnxOpsPills"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Layer Heatmap -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Тепловая карта слоёв и квантизации (Layer Quantization &amp; Size X-Ray)</div>
+        <span class="badge">Наведите курсор на ячейку для инспекции тензора</span>
+      </div>
+      <div class="heatmap-wrap">
+        <canvas id="heatmapCanvas" width="1200" height="220"></canvas>
+      </div>
+    </section>
+
+    <!-- Tensor Table -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Анатомия тензоров</div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <label style="font-size:12px; color:var(--text-muted); display:flex; align-items:center; gap:6px; cursor:pointer;">
+            <input type="checkbox" id="chkOnlyBottlenecks"> Только WebGPU bottlenecks
+          </label>
+        </div>
+      </div>
+
+      <div class="table-toolbar">
+        <input type="text" id="searchInput" placeholder="Поиск тензора по имени, слою или типу (например: blk.0, lm_head, Q6_K, INT2)...">
+        <select id="typeFilter">
+          <option value="">Все типы квантизации</option>
+        </select>
+        <select id="sortSelect">
+          <option value="bytes_desc">Сортировка: размер (убыв.)</option>
+          <option value="bytes_asc">Сортировка: размер (возр.)</option>
+          <option value="name_asc">Сортировка: имя (А-Я)</option>
+          <option value="bpw_asc">Сортировка: битность (возр.)</option>
+          <option value="bpw_desc">Сортировка: битность (убыв.)</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Имя тензора</th>
+              <th>Слой / Роль</th>
+              <th>Тип</th>
+              <th>Бит/вес</th>
+              <th>Форма (Shape)</th>
+              <th>Размер</th>
+              <th>WebGPU Binding</th>
+            </tr>
+          </thead>
+          <tbody id="tensorTbody"></tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <span id="pageInfo">Показано 0 из 0</span>
+        <div style="display:flex; gap:6px;">
+          <button id="btnPrevPage">← Назад</button>
+          <button id="btnNextPage">Вперёд →</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="heatmapTooltip" class="heatmap-tooltip"></div>
+<div id="toast" class="toast"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  // =========================================================================
+  // 1. CONSTANTS & QUANTIZATION TABLES
+  // =========================================================================
+  const CTX_STEPS = [2048, 4096, 8192, 16384, 32768, 65536, 131072];
+
+  const GPU_PRESETS = {
+    webgpu_spec:     { name: 'WebGPU Spec Minimum',       maxBinding: 128 * 1048576,  maxBuffer: 256 * 1048576,  vram: 2.0 * 1073741824 },
+    desktop_browser: { name: 'Desktop Chrome/Edge Default',maxBinding: 1024 * 1048576, maxBuffer: 2048 * 1048576, vram: 8.0 * 1073741824 },
+    m3_16:           { name: 'Apple M3/M4 16 GB',         maxBinding: 1024 * 1048576, maxBuffer: 4096 * 1048576, vram: 11.0 * 1073741824 },
+    m3_max_64:       { name: 'Apple M3 Max 64 GB',        maxBinding: 2048 * 1048576, maxBuffer: 4096 * 1048576, vram: 48.0 * 1073741824 },
+    rtx_4060:        { name: 'NVIDIA RTX 4060 8 GB',      maxBinding: 1024 * 1048576, maxBuffer: 2048 * 1048576, vram: 7.2 * 1073741824 },
+    rtx_4090:        { name: 'NVIDIA RTX 4090 24 GB',     maxBinding: 2048 * 1048576, maxBuffer: 4096 * 1048576, vram: 22.5 * 1073741824 },
+    mobile_8:        { name: 'Mobile WebGPU 8 GB',        maxBinding: 128 * 1048576,  maxBuffer: 256 * 1048576,  vram: 3.2 * 1073741824 }
+  };
+
+  // GGML type table: id -> [name, blockSize, typeSizeBytes]
+  const GGML_TYPES = {
+    0:  ['F32',     1,   4],
+    1:  ['F16',     1,   2],
+    2:  ['Q4_0',    32,  18],
+    3:  ['Q4_1',    32,  20],
+    6:  ['Q5_0',    32,  22],
+    7:  ['Q5_1',    32,  24],
+    8:  ['Q8_0',    32,  34],
+    9:  ['Q8_1',    32,  36],
+    10: ['Q2_K',    256, 84],
+    11: ['Q3_K',    256, 110],
+    12: ['Q4_K',    256, 144],
+    13: ['Q5_K',    256, 176],
+    14: ['Q6_K',    256, 210],
+    15: ['Q8_K',    256, 292],
+    16: ['IQ2_XXS', 256, 66],
+    17: ['IQ2_XS',  256, 74],
+    18: ['IQ3_XXS', 256, 98],
+    19: ['IQ1_S',   256, 50],
+    20: ['IQ4_NL',  32,  18],
+    21: ['IQ3_S',   256, 110],
+    22: ['IQ2_S',   256, 82],
+    23: ['IQ4_XS',  256, 136],
+    24: ['I8',      1,   1],
+    25: ['I16',     1,   2],
+    26: ['I32',     1,   4],
+    27: ['I64',     1,   8],
+    28: ['F64',     1,   8],
+    29: ['IQ1_M',   256, 56],
+    30: ['BF16',    1,   2],
+    34: ['TQ1_0',   256, 54],
+    35: ['TQ2_0',   256, 66],
+    39: ['MXFP4',   32,  17]
+  };
+
+  // Safetensors dtype -> bits per weight
+  const SAFETENSORS_BPW = {
+    'F64': 64, 'I64': 64, 'U64': 64,
+    'F32': 32, 'I32': 32, 'U32': 32,
+    'F16': 16, 'BF16': 16, 'I16': 16, 'U16': 16,
+    'F8_E4M3': 8, 'F8_E5M2': 8, 'I8': 8, 'U8': 8, 'BOOL': 8,
+    'I4': 4, 'U4': 4, 'I2': 2, 'U2': 2
+  };
+
+  // ONNX TensorProto.DataType -> [name, bits]
+  const ONNX_DTYPES = {
+    1:  ['FLOAT32', 32],
+    2:  ['UINT8', 8],
+    3:  ['INT8', 8],
+    4:  ['UINT16', 16],
+    5:  ['INT16', 16],
+    6:  ['INT32', 32],
+    7:  ['INT64', 64],
+    8:  ['STRING', 8],
+    9:  ['BOOL', 8],
+    10: ['FLOAT16', 16],
+    11: ['DOUBLE', 64],
+    12: ['UINT32', 32],
+    13: ['UINT64', 64],
+    16: ['BFLOAT16', 16],
+    17: ['FP8_E4M3FN', 8],
+    18: ['FP8_E4M3FNUZ', 8],
+    19: ['FP8_E5M2', 8],
+    20: ['FP8_E5M2FNUZ', 8],
+    21: ['UINT4', 4],
+    22: ['INT4', 4],
+    23: ['FP4_E2M1', 4],
+    25: ['UINT2', 2],
+    26: ['INT2', 2]
+  };
+
+  // ONNX ops that commonly require CPU fallback or special WebGPU EP kernels
+  const ONNX_WEBGPU_WARN_OPS = new Set([
+    'CumProd', 'BitCast', 'Loop', 'If', 'Scan', 'NonMaxSuppression',
+    'DynamicQuantizeLinear', 'DeformConv', 'StringNormalizer', 'TreeEnsemble'
+  ]);
+
+  function getQuantColor(bpw) {
+    if (bpw <= 2.8) return '#2dd4bf'; // 1-2 bit teal
+    if (bpw <= 4.8) return '#22c55e'; // 3-4 bit green
+    if (bpw <= 6.8) return '#f59e0b'; // 5-6 bit amber
+    if (bpw <= 9.5) return '#fb923c'; // 8 bit orange
+    if (bpw <= 16.5) return '#38bdf8'; // 16 bit sky
+    return '#a78bfa'; // 32-64 bit violet
+  }
+
+  // =========================================================================
+  // 2. FORMATTING UTILITIES
+  // =========================================================================
+  function fmtBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let i = 0, v = bytes;
+    while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+    return (i === 0 ? v.toFixed(0) : v.toFixed(v >= 100 ? 1 : 2)) + ' ' + units[i];
+  }
+
+  function fmtParams(n) {
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+    return String(n);
+  }
+
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('errorBanner');
+    if (!msg) {
+      el.classList.remove('visible');
+      el.textContent = '';
+    } else {
+      el.textContent = 'Ошибка анализа: ' + msg;
+      el.classList.add('visible');
+    }
+  }
+
+  // =========================================================================
+  // 3. ZERO-RAM BINARY READERS (File.slice / ArrayBuffer)
+  // =========================================================================
+  class SliceSource {
+    constructor(fileOrBuffer, virtualSize, name) {
+      this.isFile = (typeof File !== 'undefined' && fileOrBuffer instanceof Blob);
+      this.src = fileOrBuffer;
+      this.size = virtualSize || (this.isFile ? fileOrBuffer.size : fileOrBuffer.byteLength);
+      this.actualSize = this.isFile ? fileOrBuffer.size : fileOrBuffer.byteLength;
+      this.name = name || (this.isFile ? fileOrBuffer.name : 'model.bin');
+      this.bytesRead = 0;
+    }
+
+    async readSlice(start, length) {
+      const end = Math.min(start + length, this.actualSize);
+      if (start >= end) return new Uint8Array(0);
+      this.bytesRead += (end - start);
+      if (this.isFile) {
+        const buf = await this.src.slice(start, end).arrayBuffer();
+        return new Uint8Array(buf);
+      } else {
+        return new Uint8Array(this.src, start, end - start);
+      }
+    }
+  }
+
+  // Buffered sequential reader with O(1) skip (never reads skipped weight payloads!)
+  class AsyncStreamReader {
+    constructor(source, chunkSize = 262144) {
+      this.source = source;
+      this.chunkSize = chunkSize;
+      this.pos = 0;
+      this.buf = new Uint8Array(0);
+      this.bufStart = 0;
+      this.dv = new DataView(this.buf.buffer);
+      this.decoder = new TextDecoder('utf-8');
+    }
+
+    async ensure(n) {
+      const rel = this.pos - this.bufStart;
+      if (rel >= 0 && rel + n <= this.buf.byteLength) return true;
+      const toRead = Math.max(this.chunkSize, n);
+      this.bufStart = this.pos;
+      this.buf = await this.source.readSlice(this.pos, toRead);
+      this.dv = new DataView(this.buf.buffer, this.buf.byteOffset, this.buf.byteLength);
+      return this.buf.byteLength >= n;
+    }
+
+    skip(n) {
+      this.pos += n;
+    }
+
+    async u8() {
+      if (!(await this.ensure(1))) throw new Error('Неожиданный конец файла (u8)');
+      const v = this.buf[this.pos - this.bufStart];
+      this.pos += 1;
+      return v;
+    }
+
+    async u16() {
+      if (!(await this.ensure(2))) throw new Error('Неожиданный конец файла (u16)');
+      const v = this.dv.getUint16(this.pos - this.bufStart, true);
+      this.pos += 2;
+      return v;
+    }
+
+    async u32() {
+      if (!(await this.ensure(4))) throw new Error('Неожиданный конец файла (u32)');
+      const v = this.dv.getUint32(this.pos - this.bufStart, true);
+      this.pos += 4;
+      return v;
+    }
+
+    async i32() {
+      if (!(await this.ensure(4))) throw new Error('Неожиданный конец файла (i32)');
+      const v = this.dv.getInt32(this.pos - this.bufStart, true);
+      this.pos += 4;
+      return v;
+    }
+
+    async f32() {
+      if (!(await this.ensure(4))) throw new Error('Неожиданный конец файла (f32)');
+      const v = this.dv.getFloat32(this.pos - this.bufStart, true);
+      this.pos += 4;
+      return v;
+    }
+
+    async u64() {
+      if (!(await this.ensure(8))) throw new Error('Неожиданный конец файла (u64)');
+      const off = this.pos - this.bufStart;
+      const lo = this.dv.getUint32(off, true);
+      const hi = this.dv.getUint32(off + 4, true);
+      this.pos += 8;
+      return hi * 4294967296 + lo;
+    }
+
+    async f64() {
+      if (!(await this.ensure(8))) throw new Error('Неожиданный конец файла (f64)');
+      const v = this.dv.getFloat64(this.pos - this.bufStart, true);
+      this.pos += 8;
+      return v;
+    }
+
+    async str(len) {
+      if (len > 16 * 1024 * 1024) throw new Error('Слишком длинная строка в заголовке: ' + len);
+      if (!(await this.ensure(len))) throw new Error('Неожиданный конец файла (str)');
+      const off = this.pos - this.bufStart;
+      const sub = this.buf.subarray(off, off + len);
+      this.pos += len;
+      return this.decoder.decode(sub);
+    }
+
+    // Protobuf Varint (returns JS number up to 53-bit safe integer)
+    async varint() {
+      let result = 0;
+      let shift = 0;
+      for (let i = 0; i < 10; i++) {
+        const b = await this.u8();
+        if (shift < 28) {
+          result |= (b & 0x7f) << shift;
+        } else {
+          result += (b & 0x7f) * Math.pow(2, shift);
+        }
+        if ((b & 0x80) === 0) return result >>> 0 === result ? result : result;
+        shift += 7;
+      }
+      throw new Error('Повреждённый Protobuf varint');
+    }
+  }
+
+  // =========================================================================
+  // 4. FORMAT PARSERS (GGUF v2/v3, SAFETENSORS, ONNX PROTOBUF)
+  // =========================================================================
+
+  // --- 4A. SAFETENSORS PARSER ---
+  async function parseSafetensors(source) {
+    const lenBytes = await source.readSlice(0, 8);
+    if (lenBytes.byteLength < 8) throw new Error('Файл слишком мал для Safetensors');
+    const dv = new DataView(lenBytes.buffer, lenBytes.byteOffset, 8);
+    const lo = dv.getUint32(0, true);
+    const hi = dv.getUint32(4, true);
+    const headerLen = hi * 4294967296 + lo;
+
+    if (headerLen <= 2 || headerLen > 128 * 1024 * 1024) {
+      throw new Error('Некорректная длина заголовка Safetensors: ' + headerLen + ' байт');
+    }
+
+    const headerBytes = await source.readSlice(8, headerLen);
+    const jsonText = new TextDecoder('utf-8').decode(headerBytes);
+    const obj = JSON.parse(jsonText);
+
+    const metadata = {};
+    if (obj.__metadata__ && typeof obj.__metadata__ === 'object') {
+      for (const [k, v] of Object.entries(obj.__metadata__)) {
+        metadata[k] = String(v);
+      }
+    }
+
+    const tensors = [];
+    for (const [name, info] of Object.entries(obj)) {
+      if (name === '__metadata__' || !info || !Array.isArray(info.shape)) continue;
+      const dtype = String(info.dtype || 'F16').toUpperCase();
+      const bpw = SAFETENSORS_BPW[dtype] || 16;
+      const shape = info.shape.map(Number);
+      const elements = shape.reduce((a, b) => a * b, 1);
+      const bytes = Array.isArray(info.data_offsets)
+        ? Math.max(0, Number(info.data_offsets[1]) - Number(info.data_offsets[0]))
+        : Math.ceil(elements * bpw / 8);
+
+      tensors.push({ name, dtype, bpw, shape, elements, bytes });
+    }
+
+    return buildModelSummary('Safetensors', 'v1', source, metadata, tensors, null);
+  }
+
+  // --- 4B. GGUF v2/v3 PARSER ---
+  async function parseGGUF(source) {
+    const r = new AsyncStreamReader(source, 524288);
+    const magic = await r.str(4);
+    if (magic !== 'GGUF') throw new Error('Неверный GGUF magic: ' + magic);
+
+    const version = await r.u32();
+    if (version < 2 || version > 3) throw new Error('Неподдерживаемая версия GGUF: v' + version);
+
+    const tensorCount = await r.u64();
+    const kvCount = await r.u64();
+    if (tensorCount > 500000 || kvCount > 200000) {
+      throw new Error('Подозрительно большое число записей в GGUF заголовке');
+    }
+
+    const SCALAR_SIZES = { 0:1, 1:1, 2:2, 3:2, 4:4, 5:4, 6:4, 7:1, 10:8, 11:8, 12:8 };
+
+    async function readGgufValue(vtype, keyName) {
+      switch (vtype) {
+        case 0: return await r.u8();
+        case 1: { const v = await r.u8(); return v > 127 ? v - 256 : v; }
+        case 2: return await r.u16();
+        case 3: { const v = await r.u16(); return v > 32767 ? v - 65536 : v; }
+        case 4: return await r.u32();
+        case 5: return await r.i32();
+        case 6: return Number((await r.f32()).toFixed(4));
+        case 7: return (await r.u8()) !== 0;
+        case 8: {
+          const len = await r.u64();
+          if (len > 4096) { r.skip(len); return `<string ${len} B>`; }
+          return await r.str(len);
+        }
+        case 9: {
+          const elemType = await r.u32();
+          const count = await r.u64();
+          if (SCALAR_SIZES[elemType]) {
+            r.skip(count * SCALAR_SIZES[elemType]);
+            return `[Array(${count})]`;
+          }
+          if (elemType === 8) {
+            // Fast skip large tokenizer arrays without decoding 128k strings
+            for (let i = 0; i < count; i++) {
+              const sLen = await r.u64();
+              r.skip(sLen);
+            }
+            return `[Strings(${count})]`;
+          }
+          for (let i = 0; i < count; i++) {
+            await readGgufValue(elemType, '');
+          }
+          return `[Array(${count})]`;
+        }
+        case 10: return await r.u64();
+        case 11: return await r.u64();
+        case 12: return Number((await r.f64()).toFixed(4));
+        default: throw new Error('Неизвестный GGUF value_type: ' + vtype + ' (ключ: ' + keyName + ')');
+      }
+    }
+
+    const metadata = {};
+    for (let i = 0; i < kvCount; i++) {
+      const kLen = await r.u64();
+      const key = await r.str(kLen);
+      const vtype = await r.u32();
+      const val = await readGgufValue(vtype, key);
+      if (key.length < 100 && !String(val).startsWith('<string')) {
+        metadata[key] = val;
+      } else if (key === 'tokenizer.ggml.tokens') {
+        metadata[key] = val;
+      }
+    }
+
+    const tensors = [];
+    for (let i = 0; i < tensorCount; i++) {
+      const nLen = await r.u64();
+      const name = await r.str(nLen);
+      const nDims = await r.u32();
+      const shape = [];
+      let elements = 1;
+      for (let d = 0; d < nDims; d++) {
+        const dim = await r.u64();
+        shape.push(dim);
+        elements *= dim;
+      }
+      const typeId = await r.u32();
+      await r.u64(); // tensor data offset
+
+      const spec = GGML_TYPES[typeId] || ['TYPE_' + typeId, 1, 2];
+      const dtype = spec[0];
+      const blockSize = spec[1];
+      const typeBytes = spec[2];
+      const bytes = Math.ceil(elements / blockSize) * typeBytes;
+      const bpw = (typeBytes * 8) / blockSize;
+
+      tensors.push({ name, dtype, bpw, shape, elements, bytes });
+    }
+
+    return buildModelSummary('GGUF', 'v' + version, source, metadata, tensors, null);
+  }
+
+  // --- 4C. ONNX PROTOBUF ZERO-RAM PARSER ---
+  async function parseONNX(source) {
+    const r = new AsyncStreamReader(source, 262144);
+    const endPos = source.actualSize;
+    const metadata = {};
+    const tensors = [];
+    const opsCount = {};
+    const opsets = [];
+
+    async function skipField(wireType) {
+      if (wireType === 0) { await r.varint(); }
+      else if (wireType === 1) { r.skip(8); }
+      else if (wireType === 2) { const len = await r.varint(); r.skip(len); }
+      else if (wireType === 5) { r.skip(4); }
+      else throw new Error('Неизвестный Protobuf wireType: ' + wireType);
+    }
+
+    async function parseOpset(limit) {
+      let domain = 'ai.onnx', ver = 0;
+      while (r.pos < limit) {
+        const tag = await r.varint();
+        const field = tag >>> 3, wire = tag & 7;
+        if (field === 1 && wire === 2) domain = await r.str(await r.varint());
+        else if (field === 2 && wire === 0) ver = await r.varint();
+        else await skipField(wire);
+      }
+      opsets.push((domain || 'ai.onnx') + ':' + ver);
+      if (!domain || domain === 'ai.onnx') metadata['onnx.opset'] = ver;
+    }
+
+    async function parseNode(limit) {
+      while (r.pos < limit) {
+        const tag = await r.varint();
+        const field = tag >>> 3, wire = tag & 7;
+        if (field === 4 && wire === 2) {
+          const op = await r.str(await r.varint());
+          opsCount[op] = (opsCount[op] || 0) + 1;
+        } else {
+          await skipField(wire);
+        }
+      }
+    }
+
+    async function parseTensorProto(limit) {
+      const shape = [];
+      let dataType = 1;
+      let name = '';
+      let rawBytesLen = 0;
+
+      while (r.pos < limit) {
+        const tag = await r.varint();
+        const field = tag >>> 3, wire = tag & 7;
+        if (field === 1 && wire === 0) {
+          shape.push(await r.varint());
+        } else if (field === 1 && wire === 2) {
+          const pEnd = r.pos + (await r.varint());
+          while (r.pos < pEnd) shape.push(await r.varint());
+        } else if (field === 2 && wire === 0) {
+          dataType = await r.varint();
+        } else if (field === 8 && wire === 2) {
+          name = await r.str(await r.varint());
+        } else if (field === 9 && wire === 2) {
+          // ZERO-RAM SKIP: jump right over raw_data without reading weights!
+          rawBytesLen = await r.varint();
+          r.skip(rawBytesLen);
+        } else {
+          await skipField(wire);
+        }
+      }
+
+      const spec = ONNX_DTYPES[dataType] || ['DTYPE_' + dataType, 16];
+      const dtype = spec[0];
+      const bpw = spec[1];
+      const elements = shape.length ? shape.reduce((a, b) => a * b, 1) : 1;
+      const bytes = rawBytesLen > 0 ? rawBytesLen : Math.ceil(elements * bpw / 8);
+
+      if (name || elements > 1) {
+        tensors.push({ name: name || ('initializer_' + tensors.length), dtype, bpw, shape, elements, bytes });
+      }
+    }
+
+    async function parseGraph(limit) {
+      while (r.pos < limit) {
+        const tag = await r.varint();
+        const field = tag >>> 3, wire = tag & 7;
+        if (field === 1 && wire === 2) {
+          const len = await r.varint();
+          await parseNode(r.pos + len);
+        } else if (field === 2 && wire === 2) {
+          metadata['graph.name'] = await r.str(await r.varint());
+        } else if (field === 5 && wire === 2) {
+          const len = await r.varint();
+          await parseTensorProto(r.pos + len);
+        } else {
+          await skipField(wire);
+        }
+      }
+    }
+
+    while (r.pos < endPos) {
+      const tag = await r.varint();
+      const field = tag >>> 3, wire = tag & 7;
+      if (field === 1 && wire === 0) metadata['onnx.ir_version'] = await r.varint();
+      else if (field === 2 && wire === 2) metadata['onnx.producer'] = await r.str(await r.varint());
+      else if (field === 3 && wire === 2) metadata['onnx.producer_version'] = await r.str(await r.varint());
+      else if (field === 5 && wire === 0) metadata['onnx.model_version'] = await r.varint();
+      else if (field === 7 && wire === 2) {
+        const len = await r.varint();
+        await parseGraph(r.pos + len);
+      } else if (field === 8 && wire === 2) {
+        const len = await r.varint();
+        await parseOpset(r.pos + len);
+      } else {
+        await skipField(wire);
+      }
+    }
+
+    if (opsets.length) metadata['onnx.opsets'] = opsets.join(', ');
+    if (tensors.length === 0 && Object.keys(opsCount).length === 0) {
+      throw new Error('Файл не распознан как валидный ONNX ModelProto');
+    }
+
+    return buildModelSummary('ONNX', metadata['onnx.opset'] ? ('Opset ' + metadata['onnx.opset']) : 'Protobuf', source, metadata, tensors, opsCount);
+  }
+
+  // =========================================================================
+  // 5. ARCHITECTURE INFERENCE & MODEL SUMMARY BUILDER
+  // =========================================================================
+  function classifyTensor(name) {
+    const lower = name.toLowerCase();
+    let layer = -1;
+    const m = lower.match(/(?:blk|layers?|h|blocks?)\.(\d+)\./);
+    if (m) layer = parseInt(m[1], 10);
+
+    let role = 'other';
+    if (/embed|wte|token_embd/.test(lower)) role = 'embed';
+    else if (/lm_head|output\.weight|cls/.test(lower) && layer === -1) role = 'head';
+    else if (/attn|q_proj|k_proj|v_proj|o_proj|wq|wk|wv|wo|qkv/.test(lower)) role = 'attn';
+    else if (/ffn|mlp|gate_proj|up_proj|down_proj|fc1|fc2|w1|w2|w3/.test(lower)) role = 'ffn';
+    else if (/norm|ln_|layernorm/.test(lower)) role = 'norm';
+
+    return { layer, role };
+  }
+
+  function buildModelSummary(format, version, source, metadata, tensors, onnxOps) {
+    let totalParams = 0;
+    let totalWeightBytes = 0;
+    let maxLayer = -1;
+    const quantMap = {};
+
+    for (const t of tensors) {
+      const info = classifyTensor(t.name);
+      t.layer = info.layer;
+      t.role = info.role;
+      if (t.layer > maxLayer) maxLayer = t.layer;
+      totalParams += t.elements;
+      totalWeightBytes += t.bytes;
+
+      if (!quantMap[t.dtype]) {
+        quantMap[t.dtype] = { dtype: t.dtype, bpw: t.bpw, count: 0, bytes: 0, elements: 0 };
+      }
+      quantMap[t.dtype].count++;
+      quantMap[t.dtype].bytes += t.bytes;
+      quantMap[t.dtype].elements += t.elements;
+    }
+
+    const avgBpw = totalParams > 0 ? (totalWeightBytes * 8) / totalParams : 0;
+
+    // Infer LLM architectural params for KV-Cache calculation
+    const arch = metadata['general.architecture']
+      || metadata['architecture']
+      || (metadata['graph.name'] ? metadata['graph.name'] : 'transformer');
+
+    const numLayers = Number(
+      metadata[arch + '.block_count'] || metadata['num_hidden_layers'] || (maxLayer >= 0 ? maxLayer + 1 : 32)
+    );
+    const hiddenSize = Number(
+      metadata[arch + '.embedding_length'] || metadata['hidden_size'] || inferHiddenSize(tensors) || 4096
+    );
+    const numHeads = Number(
+      metadata[arch + '.attention.head_count'] || metadata['num_attention_heads'] || Math.max(1, Math.round(hiddenSize / 128))
+    );
+    const numKvHeads = Number(
+      metadata[arch + '.attention.head_count_kv'] || metadata['num_key_value_heads'] || Math.min(numHeads, 8)
+    );
+    const headDim = Math.round(hiddenSize / Math.max(1, numHeads));
+    const maxCtx = Number(
+      metadata[arch + '.context_length'] || metadata['max_position_embeddings'] || 32768
+    );
+
+    const quantBreakdown = Object.values(quantMap).sort((a, b) => b.bytes - a.bytes);
+
+    return {
+      format,
+      version,
+      fileName: source.name,
+      fileSize: Math.max(source.size, totalWeightBytes),
+      bytesRead: source.bytesRead,
+      arch: String(arch),
+      modelName: metadata['general.name'] || source.name,
+      totalParams,
+      totalWeightBytes,
+      avgBpw,
+      numLayers,
+      hiddenSize,
+      numHeads,
+      numKvHeads,
+      headDim,
+      maxCtx,
+      metadata,
+      tensors,
+      quantBreakdown,
+      onnxOps
+    };
+  }
+
+  function inferHiddenSize(tensors) {
+    for (const t of tensors) {
+      if (t.role === 'norm' && t.shape.length === 1 && t.shape[0] >= 512) return t.shape[0];
+    }
+    for (const t of tensors) {
+      if (t.role === 'embed' && t.shape.length === 2) return Math.min(t.shape[0], t.shape[1]);
+    }
+    return 3072;
+  }
+
+  // =========================================================================
+  // 6. REAL BINARY DEMO GENERATORS (Proves Real Parsers End-to-End!)
+  // =========================================================================
+  function buildDemoGGUF() {
+    // Constructs a 100% spec-compliant GGUF v3 binary header for Llama-3.1-8B-Instruct (Mixed Q4_K / Q6_K)
+    const chunks = [];
+    const enc = new TextEncoder();
+    function pushU32(v) { const b = new ArrayBuffer(4); new DataView(b).setUint32(0, v, true); chunks.push(new Uint8Array(b)); }
+    function pushU64(v) {
+      const b = new ArrayBuffer(8); const dv = new DataView(b);
+      dv.setUint32(0, v >>> 0, true); dv.setUint32(4, Math.floor(v / 4294967296) >>> 0, true);
+      chunks.push(new Uint8Array(b));
+    }
+    function pushStr(s) { const bytes = enc.encode(s); pushU64(bytes.length); chunks.push(bytes); }
+    function pushKvStr(k, v) { pushStr(k); pushU32(8); pushStr(v); }
+    function pushKvU32(k, v) { pushStr(k); pushU32(4); pushU32(v); }
+
+    const layers = 32;
+    const tensorDefs = [];
+    // Token Embeddings (Q4_K) & Output LM Head (Q6_K -> large single tensor!)
+    tensorDefs.push(['token_embd.weight', [4096, 128256], 12]); // Q4_K ~295 MB
+    for (let i = 0; i < layers; i++) {
+      tensorDefs.push([`blk.${i}.attn_norm.weight`, [4096], 0]); // F32
+      tensorDefs.push([`blk.${i}.attn_q.weight`, [4096, 4096], 12]); // Q4_K
+      tensorDefs.push([`blk.${i}.attn_k.weight`, [4096, 1024], 12]); // Q4_K
+      tensorDefs.push([`blk.${i}.attn_v.weight`, [4096, 1024], (i % 4 === 0 ? 14 : 12)]); // Mixed Q6_K / Q4_K
+      tensorDefs.push([`blk.${i}.attn_output.weight`, [4096, 4096], 12]);
+      tensorDefs.push([`blk.${i}.ffn_norm.weight`, [4096], 0]); // F32
+      tensorDefs.push([`blk.${i}.ffn_gate.weight`, [4096, 14336], 12]);
+      tensorDefs.push([`blk.${i}.ffn_up.weight`, [4096, 14336], 12]);
+      tensorDefs.push([`blk.${i}.ffn_down.weight`, [14336, 4096], (i < 4 || i >= 28 ? 14 : 12)]); // Q6_K edge layers
+    }
+    tensorDefs.push(['output_norm.weight', [4096], 0]);
+    tensorDefs.push(['output.weight', [4096, 128256], 14]); // Q6_K ~431 MB
+
+    const kvs = [
+      ['general.architecture', 'str', 'llama'],
+      ['general.name', 'str', 'Llama-3.1-8B-Instruct-Q4_K_M'],
+      ['general.quantization_version', 'u32', 2],
+      ['llama.block_count', 'u32', 32],
+      ['llama.embedding_length', 'u32', 4096],
+      ['llama.feed_forward_length', 'u32', 14336],
+      ['llama.attention.head_count', 'u32', 32],
+      ['llama.attention.head_count_kv', 'u32', 8],
+      ['llama.context_length', 'u32', 131072],
+      ['llama.vocab_size', 'u32', 128256]
+    ];
+
+    chunks.push(enc.encode('GGUF'));
+    pushU32(3); // version 3
+    pushU64(tensorDefs.length);
+    pushU64(kvs.length);
+
+    for (const [k, t, v] of kvs) {
+      if (t === 'str') pushKvStr(k, v);
+      else pushKvU32(k, v);
+    }
+
+    let offset = 0;
+    for (const [name, dims, typeId] of tensorDefs) {
+      pushStr(name);
+      pushU32(dims.length);
+      let els = 1;
+      for (const d of dims) { pushU64(d); els *= d; }
+      pushU32(typeId);
+      pushU64(offset);
+      const spec = GGML_TYPES[typeId];
+      offset += Math.ceil(els / spec[1]) * spec[2];
+    }
+
+    const totalHeader = chunks.reduce((a, c) => a + c.byteLength, 0);
+    const out = new Uint8Array(totalHeader);
+    let p = 0;
+    for (const c of chunks) { out.set(c, p); p += c.byteLength; }
+    return new SliceSource(out.buffer, totalHeader + offset, 'Llama-3.1-8B-Instruct-Q4_K_M.gguf');
+  }
+
+  function buildDemoSafetensors() {
+    // Spec-compliant binary Safetensors header (uint64 len + JSON) for Qwen2.5-7B-Instruct BF16
+    const header = {
+      __metadata__: {
+        format: 'pt',
+        architecture: 'qwen2',
+        hidden_size: '3584',
+        num_hidden_layers: '28',
+        num_attention_heads: '28',
+        num_key_value_heads: '4',
+        max_position_embeddings: '131072'
+      }
+    };
+    let offset = 0;
+    function addTensor(name, dtype, shape) {
+      const bpw = SAFETENSORS_BPW[dtype];
+      const els = shape.reduce((a, b) => a * b, 1);
+      const sz = Math.ceil(els * bpw / 8);
+      header[name] = { dtype, shape, data_offsets: [offset, offset + sz] };
+      offset += sz;
+    }
+
+    addTensor('model.embed_tokens.weight', 'BF16', [152064, 3584]); // ~1.09 GB! Exceeds 1 GB binding!
+    for (let i = 0; i < 28; i++) {
+      addTensor(`model.layers.${i}.input_layernorm.weight`, 'BF16', [3584]);
+      addTensor(`model.layers.${i}.self_attn.q_proj.weight`, 'BF16', [3584, 3584]);
+      addTensor(`model.layers.${i}.self_attn.k_proj.weight`, 'BF16', [512, 3584]);
+      addTensor(`model.layers.${i}.self_attn.v_proj.weight`, 'BF16', [512, 3584]);
+      addTensor(`model.layers.${i}.self_attn.o_proj.weight`, 'BF16', [3584, 3584]);
+      addTensor(`model.layers.${i}.post_attention_layernorm.weight`, 'BF16', [3584]);
+      addTensor(`model.layers.${i}.mlp.gate_proj.weight`, 'BF16', [18944, 3584]);
+      addTensor(`model.layers.${i}.mlp.up_proj.weight`, 'BF16', [18944, 3584]);
+      addTensor(`model.layers.${i}.mlp.down_proj.weight`, 'BF16', [3584, 18944]);
+    }
+    addTensor('model.norm.weight', 'BF16', [3584]);
+    addTensor('lm_head.weight', 'BF16', [152064, 3584]); // ~1.09 GB!
+
+    const jsonBytes = new TextEncoder().encode(JSON.stringify(header));
+    const out = new Uint8Array(8 + jsonBytes.byteLength);
+    const dv = new DataView(out.buffer);
+    dv.setUint32(0, jsonBytes.byteLength >>> 0, true);
+    dv.setUint32(4, 0, true);
+    out.set(jsonBytes, 8);
+    return new SliceSource(out.buffer, out.byteLength + offset, 'Qwen2.5-7B-Instruct-bf16.safetensors');
+  }
+
+  function buildDemoONNX() {
+    // Spec-compliant binary ONNX ModelProto (Opset 26 with 2-bit INT2 & INT4 initializers!)
+    const enc = new TextEncoder();
+    function varintBytes(v) {
+      const out = [];
+      let n = v;
+      while (n >= 0x80) { out.push((n & 0x7f) | 0x80); n = Math.floor(n / 128); }
+      out.push(n & 0x7f);
+      return new Uint8Array(out);
+    }
+    function concat(arrs) {
+      const len = arrs.reduce((a, b) => a + b.byteLength, 0);
+      const out = new Uint8Array(len);
+      let p = 0;
+      for (const a of arrs) { out.set(a, p); p += a.byteLength; }
+      return out;
+    }
+    function fieldVarint(fnum, val) { return concat([varintBytes((fnum << 3) | 0), varintBytes(val)]); }
+    function fieldBytes(fnum, bytes) { return concat([varintBytes((fnum << 3) | 2), varintBytes(bytes.byteLength), bytes]); }
+    function fieldStr(fnum, s) { return fieldBytes(fnum, enc.encode(s)); }
+
+    function makeNode(opType) { return fieldStr(4, opType); }
+    function makeTensor(name, dtypeId, dims) {
+      const parts = [];
+      for (const d of dims) parts.push(fieldVarint(1, d));
+      parts.push(fieldVarint(2, dtypeId));
+      parts.push(fieldStr(8, name));
+      return concat(parts);
+    }
+
+    const graphParts = [fieldStr(2, 'phi4_mini_3.8b_opset26')];
+    const opsList = ['MatMulNBits', 'GroupQueryAttention', 'SimplifiedLayerNormalization', 'RotaryEmbedding', 'Cast', 'BitCast', 'CumProd'];
+    for (let i = 0; i < 24; i++) {
+      for (const op of opsList) graphParts.push(fieldBytes(1, makeNode(op)));
+    }
+
+    // Initializers (INT4 for embeddings/head, INT2 for FFN, FLOAT16 for norms)
+    let estWeights = 0;
+    function pushInit(name, dtypeId, dims) {
+      graphParts.push(fieldBytes(5, makeTensor(name, dtypeId, dims)));
+      const bpw = ONNX_DTYPES[dtypeId][1];
+      estWeights += Math.ceil(dims.reduce((a, b) => a * b, 1) * bpw / 8);
+    }
+
+    pushInit('model.embed_tokens.weight_q4', 22, [200064, 3072]); // INT4 ~307 MB
+    for (let i = 0; i < 24; i++) {
+      pushInit(`model.layers.${i}.input_layernorm.weight`, 10, [3072]); // FP16
+      pushInit(`model.layers.${i}.self_attn.qkv_proj.weight_q4`, 22, [5120, 3072]); // INT4
+      pushInit(`model.layers.${i}.self_attn.o_proj.weight_q4`, 22, [3072, 3072]); // INT4
+      pushInit(`model.layers.${i}.mlp.gate_up_proj.weight_q2`, 26, [16384, 3072]); // INT2 (Opset 26!)
+      pushInit(`model.layers.${i}.mlp.down_proj.weight_q2`, 26, [3072, 8192]); // INT2 (Opset 26!)
+      pushInit(`model.layers.${i}.post_attention_layernorm.weight`, 10, [3072]); // FP16
+    }
+    pushInit('lm_head.weight_q4', 22, [200064, 3072]); // INT4 ~307 MB
+
+    const graphMsg = concat(graphParts);
+    const opsetMsg = concat([fieldStr(1, ''), fieldVarint(2, 26)]);
+    const modelMsg = concat([
+      fieldVarint(1, 11),
+      fieldStr(2, 'onnxruntime-genai-2026'),
+      fieldStr(3, '1.21.0'),
+      fieldBytes(7, graphMsg),
+      fieldBytes(8, opsetMsg)
+    ]);
+
+    return new SliceSource(modelMsg.buffer, modelMsg.byteLength + estWeights, 'Phi-4-Mini-3.8B-int2-opset26.onnx');
+  }
+
+  // =========================================================================
+  // 7. STATE & WEBGPU INTERROGATION
+  // =========================================================================
+  let currentModel = null;
+  let currentElapsedMs = 0;
+  let liveGpuLimits = null;
+  let heatmapCells = [];
+  let tablePage = 0;
+  const PAGE_SIZE = 100;
+
+  async function detectWebGPU() {
+    const badge = document.getElementById('webgpuStatusBadge');
+    const opt = document.getElementById('optLiveGpu');
+    if (!navigator.gpu) {
+      badge.textContent = 'WebGPU: нет API (пресеты)';
+      badge.className = 'badge warn';
+      opt.textContent = 'Live Browser WebGPU (недоступно на file:// или браузере)';
+      return;
+    }
+    try {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) {
+        badge.textContent = 'WebGPU: адаптер не найден';
+        badge.className = 'badge warn';
+        return;
+      }
+      const lim = adapter.limits;
+      const maxBinding = lim.maxStorageBufferBindingSize || (128 * 1048576);
+      const maxBuffer = lim.maxBufferSize || (256 * 1048576);
+      // Estimate usable VRAM conservatively from deviceMemory or maxBuffer
+      const devMemGb = navigator.deviceMemory || 8;
+      const estVram = Math.max(4, devMemGb * 0.65) * 1073741824;
+
+      liveGpuLimits = {
+        name: 'Live Browser WebGPU',
+        maxBinding,
+        maxBuffer,
+        vram: estVram
+      };
+      GPU_PRESETS.live = liveGpuLimits;
+      opt.disabled = false;
+      opt.textContent = `Live WebGPU (${fmtBytes(maxBinding)} binding / ${fmtBytes(maxBuffer)} buf)`;
+      document.getElementById('gpuPreset').value = 'live';
+      badge.textContent = 'WebGPU: Live Active';
+      badge.className = 'badge ok';
+      if (currentModel) renderWebGpuFit();
+    } catch (e) {
+      badge.textContent = 'WebGPU: ограничен (пресеты)';
+      badge.className = 'badge warn';
+    }
+  }
+
+  function getActiveLimits() {
+    const key = document.getElementById('gpuPreset').value;
+    return GPU_PRESETS[key] || GPU_PRESETS.desktop_browser;
+  }
+
+  // =========================================================================
+  // 8. RENDERING ENGINE
+  // =========================================================================
+  function renderAll() {
+    if (!currentModel) return;
+    document.getElementById('dropZone').classList.add('compact');
+    document.getElementById('dashboard').classList.add('visible');
+    document.getElementById('btnCopyMd').disabled = false;
+    document.getElementById('btnExportJson').disabled = false;
+
+    const m = currentModel;
+
+    // KPI 1: Format & Arch
+    document.getElementById('kpiFormatBadge').textContent = m.format + ' ' + m.version;
+    document.getElementById('kpiArch').textContent = m.arch.toUpperCase();
+    document.getElementById('kpiFileName').textContent = m.fileName;
+
+    // KPI 2: Zero-RAM
+    const pct = m.fileSize > 0 ? (m.bytesRead / m.fileSize) * 100 : 100;
+    document.getElementById('kpiTimeBadge').textContent = currentElapsedMs.toFixed(1) + ' ms';
+    document.getElementById('kpiReadRatio').textContent = (pct < 0.01 ? '<0.01%' : pct.toFixed(2) + '%');
+    document.getElementById('kpiReadBytes').textContent = `Прочитано ${fmtBytes(m.bytesRead)} из ${fmtBytes(m.fileSize)}`;
+
+    // KPI 3: Params & BPW
+    document.getElementById('kpiTensorsCount').textContent = m.tensors.length + ' тензоров';
+    document.getElementById('kpiParams').textContent = fmtParams(m.totalParams);
+    document.getElementById('kpiBpw').textContent = `Средняя битность: ${m.avgBpw.toFixed(2)} bpw (${fmtBytes(m.totalWeightBytes)})`;
+
+    // Quantization Breakdown
+    renderQuantBreakdown();
+    renderMetadata();
+    populateTypeFilter();
+    renderWebGpuFit();
+    renderHeatmap();
+    tablePage = 0;
+    renderTensorTable();
+  }
+
+  function renderQuantBreakdown() {
+    const m = currentModel;
+    document.getElementById('quantKindsCount').textContent = m.quantBreakdown.length + ' типов';
+    const bar = document.getElementById('quantBar');
+    const chips = document.getElementById('quantChips');
+    bar.innerHTML = '';
+    chips.innerHTML = '';
+
+    for (const q of m.quantBreakdown) {
+      const pct = m.totalWeightBytes > 0 ? (q.bytes / m.totalWeightBytes) * 100 : 0;
+      const color = getQuantColor(q.bpw);
+      if (pct >= 0.4) {
+        const seg = document.createElement('div');
+        seg.style.width = pct + '%';
+        seg.style.background = color;
+        seg.title = `${q.dtype}: ${pct.toFixed(1)}% (${fmtBytes(q.bytes)})`;
+        bar.appendChild(seg);
+      }
+
+      const chip = document.createElement('div');
+      chip.className = 'quant-chip';
+      chip.innerHTML = `<i class="dot" style="background:${color}"></i><strong>${escHtml(q.dtype)}</strong> <span>${pct.toFixed(1)}%</span> <span style="color:var(--text-dim)">(${fmtBytes(q.bytes)}, ${q.count})</span>`;
+      chips.appendChild(chip);
+    }
+  }
+
+  function renderMetadata() {
+    const m = currentModel;
+    const grid = document.getElementById('metaGrid');
+    grid.innerHTML = '';
+
+    const summaryMeta = [
+      ['Слои (Layers)', m.numLayers],
+      ['Hidden Size', m.hiddenSize],
+      ['Attention Heads (Q / KV)', `${m.numHeads} / ${m.numKvHeads} (dim ${m.headDim})`],
+      ['Макс. контекст', m.maxCtx.toLocaleString('ru-RU')]
+    ];
+
+    for (const [k, v] of summaryMeta) {
+      const div = document.createElement('div');
+      div.className = 'meta-item';
+      div.innerHTML = `<div class="meta-key">${escHtml(k)}</div><div class="meta-val">${escHtml(v)}</div>`;
+      grid.appendChild(div);
+    }
+
+    const extraKeys = Object.keys(m.metadata).slice(0, 8);
+    for (const k of extraKeys) {
+      const div = document.createElement('div');
+      div.className = 'meta-item';
+      div.innerHTML = `<div class="meta-key" title="${escHtml(k)}">${escHtml(k)}</div><div class="meta-val" title="${escHtml(m.metadata[k])}">${escHtml(m.metadata[k])}</div>`;
+      grid.appendChild(div);
+    }
+
+    // ONNX Operators block
+    const opsBlock = document.getElementById('onnxOpsBlock');
+    const opsPills = document.getElementById('onnxOpsPills');
+    if (m.onnxOps && Object.keys(m.onnxOps).length > 0) {
+      opsBlock.style.display = 'block';
+      opsPills.innerHTML = '';
+      const sortedOps = Object.entries(m.onnxOps).sort((a, b) => b[1] - a[1]);
+      for (const [op, cnt] of sortedOps) {
+        const isWarn = ONNX_WEBGPU_WARN_OPS.has(op);
+        const span = document.createElement('span');
+        span.className = 'op-pill' + (isWarn ? ' warn' : '');
+        span.textContent = `${op} ×${cnt}` + (isWarn ? ' ⚠' : '');
+        if (isWarn) span.title = 'Оператор может требовать CPU-fallback в WebGPU EP';
+        opsPills.appendChild(span);
+      }
+    } else {
+      opsBlock.style.display = 'none';
+    }
+  }
+
+  function renderWebGpuFit() {
+    if (!currentModel) return;
+    const m = currentModel;
+    const lim = getActiveLimits();
+    const ctxIdx = Number(document.getElementById('ctxSlider').value);
+    const ctxLen = CTX_STEPS[ctxIdx] || 8192;
+    const kvBits = Number(document.getElementById('kvQuant').value);
+
+    document.getElementById('ctxVal').textContent = ctxLen.toLocaleString('ru-RU');
+    document.getElementById('activeLimitsLabel').textContent = `maxBinding: ${fmtBytes(lim.maxBinding)} | maxBuf: ${fmtBytes(lim.maxBuffer)}`;
+
+    // KV Cache formula: 2 (K & V) * numLayers * numKvHeads * headDim * ctxLen * (kvBits / 8)
+    const kvBytes = 2 * m.numLayers * m.numKvHeads * m.headDim * ctxLen * (kvBits / 8);
+    // Activations + WebGPU runtime overhead (~10% of weights + 256MB base)
+    const overheadBytes = Math.round(m.totalWeightBytes * 0.08) + 256 * 1048576;
+    const totalVram = m.totalWeightBytes + kvBytes + overheadBytes;
+
+    // Find tensors exceeding maxStorageBufferBindingSize or maxBufferSize
+    const bindingBottlenecks = m.tensors.filter(t => t.bytes > lim.maxBinding);
+    const bufferBottlenecks = m.tensors.filter(t => t.bytes > lim.maxBuffer);
+    const largestTensor = m.tensors.reduce((best, t) => (!best || t.bytes > best.bytes) ? t : best, null);
+
+    // Update memory bar
+    const scaleMax = Math.max(lim.vram, totalVram);
+    const wPct = (m.totalWeightBytes / scaleMax) * 100;
+    const kPct = (kvBytes / scaleMax) * 100;
+    const oPct = (overheadBytes / scaleMax) * 100;
+
+    const segW = document.getElementById('segWeights');
+    const segK = document.getElementById('segKv');
+    const segO = document.getElementById('segOverhead');
+    segW.style.width = wPct + '%';
+    segW.textContent = wPct > 12 ? fmtBytes(m.totalWeightBytes) : '';
+    segK.style.width = kPct + '%';
+    segK.textContent = kPct > 10 ? fmtBytes(kvBytes) : '';
+    segO.style.width = oPct + '%';
+    segO.textContent = oPct > 10 ? fmtBytes(overheadBytes) : '';
+
+    document.getElementById('legWeights').textContent = fmtBytes(m.totalWeightBytes);
+    document.getElementById('legKv').textContent = fmtBytes(kvBytes);
+    document.getElementById('legOverhead').textContent = fmtBytes(overheadBytes);
+    document.getElementById('legBudget').textContent = fmtBytes(lim.vram);
+
+    // Verdict
+    const vramRatio = totalVram / lim.vram;
+    let verdictText = 'PASS';
+    let verdictClass = 'ok';
+    if (bufferBottlenecks.length > 0 || vramRatio > 1.0) {
+      verdictText = 'BLOCKED (OOM / LIMIT)';
+      verdictClass = 'err';
+    } else if (bindingBottlenecks.length > 0 || vramRatio > 0.82) {
+      verdictText = 'WARNING (TIGHT / SHARD)';
+      verdictClass = 'warn';
+    }
+
+    const vBadge = document.getElementById('kpiVerdictBadge');
+    vBadge.textContent = verdictText;
+    vBadge.className = 'badge ' + verdictClass;
+    document.getElementById('kpiTotalVram').textContent = fmtBytes(totalVram);
+    document.getElementById('kpiBottleneckSummary').textContent =
+      bindingBottlenecks.length > 0
+        ? `${bindingBottlenecks.length} тензор(а) > maxStorageBufferBindingSize`
+        : `Заполнение VRAM: ${(vramRatio * 100).toFixed(1)}% от ${fmtBytes(lim.vram)}`;
+
+    // Build diagnostic checklist
+    const checks = document.getElementById('webgpuChecks');
+    checks.innerHTML = '';
+
+    function addCheck(cls, title, detail, val) {
+      const div = document.createElement('div');
+      div.className = 'check-item ' + cls;
+      div.innerHTML = `<div><strong>${escHtml(title)}</strong><div style="color:var(--text-muted); font-size:11.5px; margin-top:2px;">${escHtml(detail)}</div></div><div class="mono-val">${escHtml(val)}</div>`;
+      checks.appendChild(div);
+    }
+
+    addCheck(
+      vramRatio > 1 ? 'err' : (vramRatio > 0.82 ? 'warn' : 'ok'),
+      'Общий бюджет VRAM (Веса + KV + Runtime)',
+      vramRatio > 1
+        ? `Не хватает ${fmtBytes(totalVram - lim.vram)}. Понизьте контекст или перейдите на более низкую битность (Q4_K / IQ2).`
+        : `Модель помещается в целевой профиль ${lim.name}.`,
+      `${(vramRatio * 100).toFixed(0)}%`
+    );
+
+    addCheck(
+      bindingBottlenecks.length > 0 ? 'err' : 'ok',
+      'Лимит maxStorageBufferBindingSize (крупнейший тензор)',
+      bindingBottlenecks.length > 0
+        ? `Тензоры (${bindingBottlenecks.slice(0, 2).map(t => t.name).join(', ')}${bindingBottlenecks.length > 2 ? '…' : ''}) превышают лимит одного WebGPU-биндинга — нужен шардинг или квантизация.`
+        : `Крупнейший тензор (${largestTensor ? largestTensor.name : '—'}) укладывается в один WebGPU storage buffer binding.`,
+      largestTensor ? fmtBytes(largestTensor.bytes) : '—'
+    );
+
+    if (m.onnxOps) {
+      const warnOps = Object.keys(m.onnxOps).filter(op => ONNX_WEBGPU_WARN_OPS.has(op));
+      addCheck(
+        warnOps.length > 0 ? 'warn' : 'ok',
+        'ONNX WebGPU Execution Provider (операторы)',
+        warnOps.length > 0
+          ? `Обнаружены операторы с риском CPU-fallback: ${warnOps.join(', ')}`
+          : 'Все обнаруженные операторы графа поддерживаются нативно в WebGPU EP.',
+        warnOps.length > 0 ? `${warnOps.length} риск(а)` : '100% GPU'
+      );
+    }
+
+    // Re-render table if bottlenecks filter or limits changed
+    renderTensorTable();
+  }
+
+  // =========================================================================
+  // 9. LAYER QUANTIZATION HEATMAP (Canvas 2D)
+  // =========================================================================
+  function renderHeatmap() {
+    const m = currentModel;
+    const canvas = document.getElementById('heatmapCanvas');
+    const ctx = canvas.getContext('2d');
+    const lim = getActiveLimits();
+
+    // Group tensors into columns: Embed, L0..LN-1, Head/Other
+    const cols = [];
+    const embedT = m.tensors.filter(t => t.role === 'embed');
+    if (embedT.length) cols.push({ label: 'EMB', tensors: embedT });
+
+    const layerMap = new Map();
+    for (const t of m.tensors) {
+      if (t.layer >= 0) {
+        if (!layerMap.has(t.layer)) layerMap.set(t.layer, []);
+        layerMap.get(t.layer).push(t);
+      }
+    }
+    const sortedLayers = Array.from(layerMap.keys()).sort((a, b) => a - b);
+    for (const l of sortedLayers) {
+      cols.push({ label: 'L' + l, tensors: layerMap.get(l) });
+    }
+
+    const tailT = m.tensors.filter(t => t.layer === -1 && t.role !== 'embed');
+    if (tailT.length) cols.push({ label: 'OUT', tensors: tailT });
+
+    const maxRows = Math.min(16, Math.max(4, ...cols.map(c => c.tensors.length)));
+    const cellW = Math.max(22, Math.min(36, Math.floor(1160 / Math.max(1, cols.length))));
+    const cellH = 18;
+    const padLeft = 14, padTop = 26, padBottom = 26;
+    const width = Math.max(700, padLeft * 2 + cols.length * (cellW + 3));
+    const height = padTop + maxRows * (cellH + 3) + padBottom;
+
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    canvas.style.width = width + 'px';
+    canvas.style.height = height + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    ctx.fillStyle = '#0b0f17';
+    ctx.fillRect(0, 0, width, height);
+
+    heatmapCells = [];
+    ctx.font = '10px ui-monospace, Menlo, Consolas, monospace';
+    ctx.textAlign = 'center';
+
+    cols.forEach((col, ci) => {
+      const x = padLeft + ci * (cellW + 3);
+      ctx.fillStyle = '#8b9bb4';
+      ctx.fillText(col.label, x + cellW / 2, 16);
+
+      // Sort column tensors: attn -> ffn -> norm -> other
+      const roleOrder = { embed: 0, attn: 1, ffn: 2, norm: 3, head: 4, other: 5 };
+      const list = col.tensors.slice().sort((a, b) => (roleOrder[a.role] - roleOrder[b.role]) || (b.bytes - a.bytes));
+
+      list.slice(0, maxRows).forEach((t, ri) => {
+        const y = padTop + ri * (cellH + 3);
+        const color = getQuantColor(t.bpw);
+        const isOver = t.bytes > lim.maxBinding;
+
+        ctx.fillStyle = color;
+        ctx.globalAlpha = t.role === 'norm' ? 0.55 : 0.92;
+        ctx.fillRect(x, y, cellW, cellH);
+        ctx.globalAlpha = 1;
+
+        if (isOver) {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 1, y + 1, cellW - 2, cellH - 2);
+        }
+
+        // Tiny role tag inside cell
+        ctx.fillStyle = '#061018';
+        ctx.font = 'bold 9px ui-monospace, Menlo, Consolas, monospace';
+        const tag = t.role === 'attn' ? 'A' : (t.role === 'ffn' ? 'F' : (t.role === 'norm' ? 'N' : (t.role === 'embed' ? 'E' : (t.role === 'head' ? 'H' : 'T'))));
+        ctx.fillText(tag, x + cellW / 2, y + 12);
+
+        heatmapCells.push({ x, y, w: cellW, h: cellH, tensor: t, isOver });
+      });
+    });
+
+    // Bottom legend
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#64748b';
+    ctx.font = '10.5px ui-monospace, Menlo, Consolas, monospace';
+    ctx.fillText('Буквы: E=Embed, A=Attention, F=FFN/MLP, N=Norm, H=LM Head  |  Красная рамка = превышает WebGPU maxStorageBufferBindingSize', padLeft, height - 8);
+  }
+
+  // Heatmap Tooltip Interaction
+  const hmCanvas = document.getElementById('heatmapCanvas');
+  const hmTip = document.getElementById('heatmapTooltip');
+  hmCanvas.addEventListener('mousemove', (e) => {
+    const rect = hmCanvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const hit = heatmapCells.find(c => mx >= c.x && mx <= c.x + c.w && my >= c.y && my <= c.y + c.h);
+    if (!hit) {
+      hmTip.style.display = 'none';
+      return;
+    }
+    const t = hit.tensor;
+    hmTip.innerHTML = `
+      <div style="color:#7dd3fc; font-weight:700; margin-bottom:3px; word-break:break-all;">${escHtml(t.name)}</div>
+      <div>Тип: <strong>${escHtml(t.dtype)}</strong> (${t.bpw.toFixed(2)} bpw)</div>
+      <div>Форма: [${t.shape.join(' × ')}] (${fmtParams(t.elements)})</div>
+      <div>Размер: <strong>${fmtBytes(t.bytes)}</strong></div>
+      ${hit.isOver ? '<div style="color:#f87171; margin-top:4px; font-weight:700;">⚠ Превышает WebGPU maxStorageBufferBindingSize!</div>' : ''}
+    `;
+    hmTip.style.display = 'block';
+    hmTip.style.left = Math.min(window.innerWidth - 350, e.clientX + 14) + 'px';
+    hmTip.style.top = Math.min(window.innerHeight - 130, e.clientY + 14) + 'px';
+  });
+  hmCanvas.addEventListener('mouseleave', () => { hmTip.style.display = 'none'; });
+
+  // =========================================================================
+  // 10. FILTERABLE TENSOR TABLE
+  // =========================================================================
+  function populateTypeFilter() {
+    const sel = document.getElementById('typeFilter');
+    sel.innerHTML = '<option value="">Все типы квантизации</option>';
+    for (const q of currentModel.quantBreakdown) {
+      const opt = document.createElement('option');
+      opt.value = q.dtype;
+      opt.textContent = `${q.dtype} (${q.count})`;
+      sel.appendChild(opt);
+    }
+  }
+
+  function getFilteredTensors() {
+    if (!currentModel) return [];
+    const lim = getActiveLimits();
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const typeF = document.getElementById('typeFilter').value;
+    const onlyBottle = document.getElementById('chkOnlyBottlenecks').checked;
+    const sortBy = document.getElementById('sortSelect').value;
+
+    let list = currentModel.tensors.filter(t => {
+      if (onlyBottle && t.bytes <= lim.maxBinding) return false;
+      if (typeF && t.dtype !== typeF) return false;
+      if (q && !t.name.toLowerCase().includes(q) && !t.dtype.toLowerCase().includes(q) && !t.role.includes(q)) return false;
+      return true;
+    });
+
+    list = list.slice().sort((a, b) => {
+      if (sortBy === 'bytes_desc') return b.bytes - a.bytes;
+      if (sortBy === 'bytes_asc') return a.bytes - b.bytes;
+      if (sortBy === 'name_asc') return a.name.localeCompare(b.name);
+      if (sortBy === 'bpw_asc') return a.bpw - b.bpw;
+      if (sortBy === 'bpw_desc') return b.bpw - a.bpw;
+      return 0;
+    });
+    return list;
+  }
+
+  function renderTensorTable() {
+    if (!currentModel) return;
+    const lim = getActiveLimits();
+    const list = getFilteredTensors();
+    const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    if (tablePage >= totalPages) tablePage = totalPages - 1;
+    const start = tablePage * PAGE_SIZE;
+    const slice = list.slice(start, start + PAGE_SIZE);
+
+    const tbody = document.getElementById('tensorTbody');
+    tbody.innerHTML = '';
+
+    for (let i = 0; i < slice.length; i++) {
+      const t = slice[i];
+      const overBinding = t.bytes > lim.maxBinding;
+      const overBuffer = t.bytes > lim.maxBuffer;
+      const tr = document.createElement('tr');
+      if (overBinding) tr.className = 'row-err';
+
+      const color = getQuantColor(t.bpw);
+      const statusHtml = overBuffer
+        ? '<span class="badge err">EXCEEDS maxBuffer</span>'
+        : (overBinding ? '<span class="badge warn">EXCEEDS maxBinding</span>' : '<span class="badge ok">OK</span>');
+
+      tr.innerHTML = `
+        <td style="color:var(--text-dim)">${start + i + 1}</td>
+        <td class="td-name" title="${escHtml(t.name)}">${escHtml(t.name)}</td>
+        <td style="color:var(--text-muted)">${t.layer >= 0 ? 'L' + t.layer + ' · ' : ''}${t.role}</td>
+        <td><i class="dot" style="background:${color}"></i>${escHtml(t.dtype)}</td>
+        <td>${t.bpw.toFixed(2)}</td>
+        <td>[${t.shape.join(' × ')}]</td>
+        <td><strong>${fmtBytes(t.bytes)}</strong></td>
+        <td>${statusHtml}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    document.getElementById('pageInfo').textContent = `Показано ${slice.length ? start + 1 : 0}–${start + slice.length} из ${list.length} тензоров (стр. ${tablePage + 1}/${totalPages})`;
+    document.getElementById('btnPrevPage').disabled = tablePage <= 0;
+    document.getElementById('btnNextPage').disabled = tablePage >= totalPages - 1;
+  }
+
+  // =========================================================================
+  // 11. EXPORT REPORT (Markdown & JSON)
+  // =========================================================================
+  function buildMarkdownReport() {
+    const m = currentModel;
+    const lim = getActiveLimits();
+    const ctxLen = CTX_STEPS[Number(document.getElementById('ctxSlider').value)] || 8192;
+    const kvBits = Number(document.getElementById('kvQuant').value);
+    const kvBytes = 2 * m.numLayers * m.numKvHeads * m.headDim * ctxLen * (kvBits / 8);
+    const overhead = Math.round(m.totalWeightBytes * 0.08) + 256 * 1048576;
+    const bottlenecks = m.tensors.filter(t => t.bytes > lim.maxBinding);
+
+    return [
+      `## Model Header X-Ray: \`${m.fileName}\``,
+      `- **Format:** ${m.format} ${m.version} | **Arch:** \`${m.arch}\``,
+      `- **Zero-RAM Scan:** Read ${fmtBytes(m.bytesRead)} of ${fmtBytes(m.fileSize)} in **${currentElapsedMs.toFixed(1)} ms**`,
+      `- **Parameters:** ${fmtParams(m.totalParams)} (${m.tensors.length} tensors) | **Avg Precision:** ${m.avgBpw.toFixed(2)} bpw`,
+      `- **Target GPU Profile:** ${lim.name} (maxBinding: ${fmtBytes(lim.maxBinding)}, VRAM: ${fmtBytes(lim.vram)})`,
+      `- **Memory Footprint @ ${ctxLen} ctx (KV ${kvBits}-bit):** Weights ${fmtBytes(m.totalWeightBytes)} + KV ${fmtBytes(kvBytes)} + Runtime ${fmtBytes(overhead)} = **${fmtBytes(m.totalWeightBytes + kvBytes + overhead)}**`,
+      `- **WebGPU Binding Bottlenecks:** ${bottlenecks.length === 0 ? 'None (All tensors fit)' : bottlenecks.map(t => `\`${t.name}\` (${fmtBytes(t.bytes)})`).join(', ')}`,
+      '',
+      '### Quantization Breakdown',
+      ...m.quantBreakdown.map(q => `- **${q.dtype}** (${q.bpw.toFixed(2)} bpw): ${fmtBytes(q.bytes)} (${((q.bytes / m.totalWeightBytes) * 100).toFixed(1)}%, ${q.count} tensors)`)
+    ].join('\n');
+  }
+
+  // =========================================================================
+  // 12. FILE DISPATCHER & EVENT BINDINGS
+  // =========================================================================
+  async function analyzeSource(source) {
+    showError('');
+    const t0 = performance.now();
+    try {
+      const nameLower = source.name.toLowerCase();
+      const head4 = await source.readSlice(0, 4);
+      source.bytesRead = 0; // reset counter after 4-byte probe
+      const magic = new TextDecoder('ascii').decode(head4);
+
+      let result;
+      if (magic === 'GGUF' || nameLower.endsWith('.gguf')) {
+        result = await parseGGUF(source);
+      } else if (nameLower.endsWith('.safetensors')) {
+        result = await parseSafetensors(source);
+      } else if (nameLower.endsWith('.onnx')) {
+        result = await parseONNX(source);
+      } else {
+        // Fallback heuristic: try Safetensors then ONNX
+        try { result = await parseSafetensors(source); }
+        catch (_) { result = await parseONNX(source); }
+      }
+
+      currentElapsedMs = performance.now() - t0;
+      currentModel = result;
+      renderAll();
+      showToast(`Готово за ${currentElapsedMs.toFixed(1)} мс (прочитано ${fmtBytes(result.bytesRead)})`);
+    } catch (err) {
+      showError(err && err.message ? err.message : String(err));
+    }
+  }
+
+  // Drag & Drop
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+
+  document.getElementById('btnPickFile').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) analyzeSource(new SliceSource(f, f.size, f.name));
+    fileInput.value = '';
+  });
+
+  ['dragenter', 'dragover'].forEach(ev => {
+    dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  });
+  ['dragleave', 'drop'].forEach(ev => {
+    dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); });
+  });
+  dropZone.addEventListener('drop', (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) analyzeSource(new SliceSource(f, f.size, f.name));
+  });
+
+  // Demo buttons
+  document.querySelectorAll('.demo-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const kind = btn.getAttribute('data-demo');
+      if (kind === 'gguf') analyzeSource(buildDemoGGUF());
+      else if (kind === 'safetensors') analyzeSource(buildDemoSafetensors());
+      else if (kind === 'onnx') analyzeSource(buildDemoONNX());
+    });
+  });
+
+  // Interactive controls
+  document.getElementById('gpuPreset').addEventListener('change', () => { renderWebGpuFit(); renderHeatmap(); });
+  document.getElementById('ctxSlider').addEventListener('input', renderWebGpuFit);
+  document.getElementById('kvQuant').addEventListener('change', renderWebGpuFit);
+
+  document.getElementById('searchInput').addEventListener('input', () => { tablePage = 0; renderTensorTable(); });
+  document.getElementById('typeFilter').addEventListener('change', () => { tablePage = 0; renderTensorTable(); });
+  document.getElementById('sortSelect').addEventListener('change', () => { tablePage = 0; renderTensorTable(); });
+  document.getElementById('chkOnlyBottlenecks').addEventListener('change', () => { tablePage = 0; renderTensorTable(); });
+  document.getElementById('btnPrevPage').addEventListener('click', () => { if (tablePage > 0) { tablePage--; renderTensorTable(); } });
+  document.getElementById('btnNextPage').addEventListener('click', () => { tablePage++; renderTensorTable(); });
+
+  // Export buttons
+  document.getElementById('btnCopyMd').addEventListener('click', async () => {
+    if (!currentModel) return;
+    const md = buildMarkdownReport();
+    try {
+      await navigator.clipboard.writeText(md);
+      showToast('Markdown-отчёт скопирован в буфер обмена');
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = md; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+      showToast('Markdown-отчёт скопирован');
+    }
+  });
+
+  document.getElementById('btnExportJson').addEventListener('click', () => {
+    if (!currentModel) return;
+    const blob = new Blob([JSON.stringify(currentModel, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = currentModel.fileName.replace(/\.[^.]+$/, '') + '-xray.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('JSON-отчёт скачан');
+  });
+
+  // Init
+  detectWebGPU();
+})();
+</script>
+</body>
+</html>

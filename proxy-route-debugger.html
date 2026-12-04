@@ -1,0 +1,2570 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Proxy Route &amp; DNS-Leak Debugger — mihomo / sing-box / dae</title>
+<style>
+  :root {
+    --bg-root: #0a0d12;
+    --bg-panel: #111620;
+    --bg-panel-2: #161d2b;
+    --bg-hover: #1c2536;
+    --border: #232d42;
+    --border-bright: #334362;
+    --text-main: #e6edf7;
+    --text-muted: #8b9bb4;
+    --text-dim: #5c6c85;
+    --accent: #38bdf8;
+    --accent-dim: rgba(56, 189, 248, 0.14);
+    --ok: #22c55e;
+    --ok-dim: rgba(34, 197, 94, 0.14);
+    --warn: #f59e0b;
+    --warn-dim: rgba(245, 158, 11, 0.15);
+    --err: #ef4444;
+    --err-dim: rgba(239, 68, 68, 0.16);
+    --purple: #a78bfa;
+    --purple-dim: rgba(167, 139, 250, 0.15);
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    --radius: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-root);
+    color: var(--text-main);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app-shell {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 16px 20px 48px;
+  }
+
+  /* Header */
+  header.topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #0ea5e9, #8b5cf6);
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-weight: 800;
+    font-size: 14px;
+    color: #fff;
+    letter-spacing: -0.5px;
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.25);
+  }
+
+  .brand h1 {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .brand .subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-bright);
+    background: var(--bg-panel-2);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .badge.ok { color: #4ade80; border-color: rgba(34,197,94,0.4); background: var(--ok-dim); }
+  .badge.warn { color: #fbbf24; border-color: rgba(245,158,11,0.4); background: var(--warn-dim); }
+  .badge.err { color: #f87171; border-color: rgba(239,68,68,0.45); background: var(--err-dim); }
+  .badge.accent { color: #7dd3fc; border-color: rgba(56,189,248,0.4); background: var(--accent-dim); }
+  .badge.purple { color: #c4b5fd; border-color: rgba(167,139,250,0.4); background: var(--purple-dim); }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  button, select, input[type="text"], textarea {
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--text-main);
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border-bright);
+    border-radius: 6px;
+    padding: 7px 11px;
+    transition: background 0.15s, border-color 0.15s, transform 0.08s;
+  }
+
+  button {
+    cursor: pointer;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  button:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: var(--accent);
+  }
+
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  button.primary {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #fff;
+  }
+  button.primary:hover:not(:disabled) { background: #0369a1; }
+
+  button.demo-btn {
+    background: rgba(56, 189, 248, 0.1);
+    border-color: rgba(56, 189, 248, 0.4);
+    color: #bae6fd;
+    font-size: 12.5px;
+  }
+  button.demo-btn.active {
+    background: rgba(56, 189, 248, 0.24);
+    border-color: #38bdf8;
+    color: #fff;
+  }
+
+  select:focus, input:focus, textarea:focus, button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  /* Main Split Workspace */
+  .workspace-grid {
+    display: grid;
+    grid-template-columns: 430px 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  @media (max-width: 1100px) {
+    .workspace-grid { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 16px;
+  }
+
+  .panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .panel-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Editor Column */
+  .demo-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .drop-zone {
+    border: 1.5px dashed var(--border-bright);
+    border-radius: 6px;
+    padding: 10px 12px;
+    background: var(--bg-panel-2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+    transition: border-color 0.15s, background 0.15s;
+  }
+
+  .drop-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.1);
+    color: var(--text-main);
+  }
+
+  .editor-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  textarea#configEditor {
+    width: 100%;
+    min-height: 450px;
+    max-height: 68vh;
+    resize: vertical;
+    background: #0b0f17;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.5;
+    color: #dbeafe;
+    tab-size: 2;
+  }
+
+  .parse-error-box {
+    display: none;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--err-dim);
+    border: 1px solid rgba(239, 68, 68, 0.5);
+    color: #fecaca;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    white-space: pre-wrap;
+  }
+  .parse-error-box.visible { display: block; }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .kpi-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+  }
+
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+
+  .kpi-value {
+    font-family: var(--mono);
+    font-size: 19px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kpi-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Probe Bar */
+  .probe-grid {
+    display: grid;
+    grid-template-columns: 1.5fr 1.2fr 0.7fr 0.7fr 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  @media (max-width: 900px) {
+    .probe-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  .probe-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .probe-field label {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+  }
+
+  .probe-field input, .probe-field select {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    padding: 6px 9px;
+  }
+
+  .quick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .chip-label {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    margin-right: 2px;
+  }
+
+  .quick-chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border-bright);
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .quick-chip:hover {
+    border-color: var(--accent);
+    color: var(--text-main);
+    background: var(--bg-hover);
+  }
+
+  /* SVG Flow Container */
+  .flow-box {
+    background: #0b0f17;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    overflow-x: auto;
+  }
+
+  .flow-box svg {
+    display: block;
+    width: 100%;
+    min-width: 680px;
+    height: 118px;
+  }
+
+  /* Tabs */
+  .tabs-bar {
+    display: flex;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    flex-wrap: wrap;
+  }
+
+  .tab-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    padding: 6px 12px;
+    font-size: 12.5px;
+  }
+  .tab-btn:hover {
+    background: var(--bg-panel-2);
+    color: var(--text-main);
+    border-color: var(--border);
+  }
+  .tab-btn.active {
+    background: var(--accent-dim);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #bae6fd;
+  }
+
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* Waterfall Table */
+  .filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .filter-row input[type="text"] {
+    flex: 1;
+    min-width: 180px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    max-height: 490px;
+    overflow-y: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bg-panel-2);
+    color: var(--text-muted);
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-bright);
+    white-space: nowrap;
+  }
+
+  tbody td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  tbody tr:hover { background: var(--bg-hover); }
+  tbody tr.step-match { background: rgba(34, 197, 94, 0.12); }
+  tbody tr.step-match:hover { background: rgba(34, 197, 94, 0.18); }
+  tbody tr.step-dns { background: rgba(245, 158, 11, 0.11); }
+  tbody tr.step-shadowed { opacity: 0.65; background: rgba(239, 68, 68, 0.06); }
+
+  .rule-raw {
+    max-width: 390px;
+    word-break: break-all;
+    color: #dbeafe;
+  }
+
+  .rule-note {
+    font-family: var(--sans);
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* Audit Cards */
+  .audit-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .audit-card {
+    padding: 11px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-panel-2);
+  }
+  .audit-card.critical { border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.08); }
+  .audit-card.warning { border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.07); }
+  .audit-card.info { border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.06); }
+
+  .audit-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 5px;
+    flex-wrap: wrap;
+  }
+
+  .audit-title {
+    font-weight: 700;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .audit-detail {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+
+  .audit-fix {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: #a7f3d0;
+    background: rgba(16, 185, 129, 0.09);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    padding: 5px 8px;
+    border-radius: 4px;
+  }
+
+  /* Batch Test */
+  textarea#batchInput {
+    width: 100%;
+    min-height: 110px;
+    font-family: var(--mono);
+    font-size: 12px;
+    background: #0b0f17;
+    margin-bottom: 10px;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #0f172a;
+    border: 1px solid var(--accent);
+    color: #e0f2fe;
+    padding: 10px 16px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+    z-index: 1000;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">RD</div>
+      <div>
+        <h1>
+          Proxy Route &amp; DNS-Leak Debugger
+          <span class="badge accent">FILE:// READY</span>
+          <span id="detectedFormatBadge" class="badge purple">mihomo</span>
+        </h1>
+        <div class="subtitle">Офлайн-симулятор маршрутизации, детектор перекрытых (shadowed) правил и DNS-утечек для mihomo, sing-box и dae</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btnCopyMd">Копировать Markdown</button>
+      <button id="btnExportJson">Экспорт JSON</button>
+    </div>
+  </header>
+
+  <div class="workspace-grid">
+    <!-- Left Column: Config Input & Demos -->
+    <div>
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Конфигурация ядра</div>
+          <select id="formatSelect" title="Формат парсера">
+            <option value="auto" selected>Автоопределение</option>
+            <option value="mihomo">mihomo / Clash Meta (YAML)</option>
+            <option value="sing-box">sing-box (JSON / JSONC)</option>
+            <option value="dae">dae (eBPF DSL)</option>
+          </select>
+        </div>
+
+        <div class="demo-toolbar">
+          <button class="demo-btn active" data-demo="mihomo">Демо: mihomo (YAML)</button>
+          <button class="demo-btn" data-demo="sing-box">Демо: sing-box (JSONC)</button>
+          <button class="demo-btn" data-demo="dae">Демо: dae (eBPF)</button>
+        </div>
+
+        <div id="dropZone" class="drop-zone">
+          <span>Перетащите <code>.yaml</code>, <code>.json</code> или <code>.dae</code> сюда</span>
+          <div>
+            <input type="file" id="fileInput" accept=".yaml,.yml,.json,.jsonc,.dae,.conf,.txt" style="display:none">
+            <button id="btnPickFile" style="padding:4px 9px; font-size:12px;">Выбрать файл</button>
+          </div>
+        </div>
+
+        <div class="editor-meta-row">
+          <span id="editorStats" style="font-family:var(--mono); font-size:11.5px; color:var(--text-muted);">0 строк</span>
+          <button id="btnAnalyze" class="primary" style="padding:5px 12px; font-size:12px;">Разобрать конфиг</button>
+        </div>
+
+        <textarea id="configEditor" spellcheck="false" placeholder="Вставьте содержимое config.yaml (mihomo), config.json (sing-box) или config.dae..."></textarea>
+        <div id="parseErrorBox" class="parse-error-box"></div>
+      </section>
+    </div>
+
+    <!-- Right Column: KPIs, Live Probe, Flow SVG & Tabs -->
+    <div>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Формат и правила</span><span id="kpiFormat" class="badge accent">—</span></div>
+          <div class="kpi-value" id="kpiRulesCount">0</div>
+          <div class="kpi-sub" id="kpiTargetsSub">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Аудит безопасности</span><span id="kpiAuditBadge" class="badge">—</span></div>
+          <div class="kpi-value" id="kpiAuditCount">0</div>
+          <div class="kpi-sub" id="kpiAuditSub">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Мёртвые / Shadowed</span><span id="kpiShadowBadge" class="badge">—</span></div>
+          <div class="kpi-value" id="kpiShadowCount">0</div>
+          <div class="kpi-sub" id="kpiShadowSub">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>DNS-контур</span><span id="kpiDnsBadge" class="badge">—</span></div>
+          <div class="kpi-value" id="kpiDnsMode">—</div>
+          <div class="kpi-sub" id="kpiDnsSub">—</div>
+        </div>
+      </div>
+
+      <!-- Packet Trace Simulator -->
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Симулятор трассировки пакета (Live Packet Probe)</div>
+          <span id="traceVerdictBadge" class="badge ok">—</span>
+        </div>
+
+        <div class="probe-grid">
+          <div class="probe-field">
+            <label for="probeDomain">Домен (SNI / Host)</label>
+            <input type="text" id="probeDomain" value="docs.google.com" placeholder="docs.google.com">
+          </div>
+          <div class="probe-field">
+            <label for="probeIp">IP назначения (опц.)</label>
+            <input type="text" id="probeIp" value="" placeholder="192.168.1.50 / fc00::1">
+          </div>
+          <div class="probe-field">
+            <label for="probePort">Порт</label>
+            <input type="text" id="probePort" value="443" placeholder="443">
+          </div>
+          <div class="probe-field">
+            <label for="probeNet">Протокол</label>
+            <select id="probeNet">
+              <option value="tcp" selected>TCP</option>
+              <option value="udp">UDP</option>
+            </select>
+          </div>
+          <div class="probe-field">
+            <label for="probeProcess">Процесс</label>
+            <input type="text" id="probeProcess" value="curl" placeholder="systemd-resolved">
+          </div>
+        </div>
+
+        <div class="quick-chips" id="quickChips"></div>
+
+        <div class="flow-box">
+          <svg id="flowSvg" viewBox="0 0 880 118" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+      </section>
+
+      <!-- Tabs Panel -->
+      <section class="panel">
+        <div class="tabs-bar">
+          <button class="tab-btn active" data-tab="waterfall">Rule Waterfall (Трассировка)</button>
+          <button class="tab-btn" data-tab="audit">Аудит безопасности и DNS <span id="tabAuditCount" class="badge">0</span></button>
+          <button class="tab-btn" data-tab="batch">Пакетная проверка (Batch Test)</button>
+        </div>
+
+        <!-- Tab 1: Waterfall -->
+        <div id="tab-waterfall" class="tab-pane active">
+          <div class="filter-row">
+            <input type="text" id="wfSearch" placeholder="Фильтр по тексту правила, цели или строке...">
+            <select id="wfFilterMode">
+              <option value="all">Все правила</option>
+              <option value="until_match">Только путь до совпадения</option>
+              <option value="issues">Только проблемные / Shadowed</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Стр.</th>
+                  <th>Тип / Условия</th>
+                  <th>Правило</th>
+                  <th>Цель (Outbound)</th>
+                  <th>Статус трассы / Аудит</th>
+                </tr>
+              </thead>
+              <tbody id="waterfallTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tab 2: Audit -->
+        <div id="tab-audit" class="tab-pane">
+          <div class="audit-list" id="auditList"></div>
+        </div>
+
+        <!-- Tab 3: Batch Test -->
+        <div id="tab-batch" class="tab-pane">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:8px;">
+            <span style="font-size:12px; color:var(--text-muted);">Введите по одному адресу на строку: <code>domain[:port][/udp|tcp]</code> или <code>ip[:port]</code></span>
+            <button id="btnRunBatch" class="primary" style="padding:5px 12px; font-size:12px;">Запустить пакетный прогон</button>
+          </div>
+          <textarea id="batchInput" spellcheck="false">docs.google.com:443
+192.168.1.50:80
+api.github.com:443
+youtube.com:443/udp
+fc00::1:22
+unknown-host.example:8443</textarea>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Входной зонд</th>
+                  <th>Итоговый Outbound</th>
+                  <th>Сработало правило</th>
+                  <th>Побочный DNS-запрос</th>
+                </tr>
+              </thead>
+              <tbody id="batchTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  // =========================================================================
+  // 1. DEMO CONFIGURATIONS (Realistic configs with subtle bugs to catch!)
+  // =========================================================================
+  const DEMO_CONFIGS = {
+    mihomo: `# Homelab Split-Tunnel Config (mihomo / Clash Meta)
+mixed-port: 7890
+mode: rule
+
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter:
+    - "*.lan"
+  nameserver:
+    - https://dns.google/dns-query
+    - 8.8.8.8
+  fallback:
+    - tls://1.1.1.1:853
+
+proxies:
+  - { name: "NL-VLESS-01", type: vless, server: 198.51.100.10, port: 443 }
+  - name: "FI-WG-02"
+    type: wireguard
+    server: 203.0.113.20
+
+proxy-groups:
+  - name: "PROXY"
+    type: select
+    proxies: ["NL-VLESS-01", "FI-WG-02", "DIRECT"]
+  - name: "STREAMING"
+    type: url-test
+    proxies: ["NL-VLESS-01", "FI-WG-02"]
+
+rules:
+  # ЛОВУШКА 1: IP-CIDR без no-resolve перед DOMAIN-правилами вызывает локальный DNS-запрос!
+  - IP-CIDR,192.168.0.0/16,DIRECT
+  - IP-CIDR6,fc00::/7,DIRECT,no-resolve
+  - PROCESS-NAME,systemd-resolved,DIRECT
+  - DOMAIN-SUFFIX,google.com,PROXY
+  # ЛОВУШКА 2: Перекрыто верхним DOMAIN-SUFFIX,google.com (разные цели!)
+  - DOMAIN,docs.google.com,DIRECT
+  - DOMAIN-SUFFIX,github.com,PROXY
+  - DOMAIN-KEYWORD,anthropic,PROXY
+  - IP-CIDR,192.168.1.0/24,REJECT,no-resolve
+  # ЛОВУШКА 3: Опечатка в имени proxy-group (PROXYY не объявлен)
+  - DOMAIN-SUFFIX,openai.com,PROXYY
+  - GEOIP,LAN,DIRECT,no-resolve
+  - MATCH,PROXY
+  # ЛОВУШКА 4: Мёртвое правило после MATCH
+  - DOMAIN,never-reached.example,DIRECT
+`,
+
+    'sing-box': `{
+  // sing-box 1.11+ JSONC config с комментариями и DoH-ловушкой
+  "dns": {
+    "servers": [
+      {
+        "tag": "remote-doh",
+        "address": "https://dns.google/dns-query",
+        "detour": "proxy-out"
+        // Забыли domain_resolver для remote-doh -> цикл резолва!
+      },
+      {
+        "tag": "local-dns",
+        "address": "udp://192.168.1.1",
+        "detour": "direct-out"
+      }
+    ],
+    "final": "remote-doh"
+  },
+  "outbounds": [
+    { "type": "vless", "tag": "proxy-out", "server": "198.51.100.10" },
+    { "type": "direct", "tag": "direct-out" },
+    { "type": "block", "tag": "block-out" }
+  ],
+  "route": {
+    "rules": [
+      { "protocol": "dns", "action": "hijack-dns" },
+      { "ip_is_private": true, "outbound": "direct-out" },
+      { "domain_suffix": ["google.com", "youtube.com"], "outbound": "proxy-out" },
+      // Перекрыто верхним domain_suffix: google.com
+      { "domain": ["docs.google.com"], "outbound": "direct-out" },
+      { "network": "udp", "port": 443, "outbound": "block-out" },
+      { "ip_cidr": ["10.0.0.0/8"], "outbound": "direct-out" },
+      // Перекрыто верхним ip_cidr 10.0.0.0/8
+      { "ip_cidr": ["10.10.0.0/16"], "outbound": "proxy-out" },
+      { "process_name": ["curl"], "outbound": "missing-group" }
+    ],
+    "final": "proxy-out"
+  }
+}`,
+
+    dae: `# dae eBPF Kernel-Level Transparent Proxy Config
+global {
+  wan_interface: auto
+  tproxy_port: 12345
+  dial_mode: domain
+}
+
+dns {
+  upstream {
+    alidns: 'udp://223.5.5.5:53'
+    googledoh: 'https://dns.google/dns-query'
+  }
+  routing {
+    request {
+      fallback: googledoh
+    }
+  }
+}
+
+group {
+  proxy {
+    policy: min_moving_avg
+  }
+}
+
+routing {
+  # Избегаем петли системного резолвера
+  pname(systemd-resolved, NetworkManager) -> must_direct
+  dip(224.0.0.0/3, 'ff00::/8') -> direct
+  # Блокируем QUIC, чтобы браузер откатился на TCP TLS
+  l4proto(udp) && dport(443) -> block
+  dip(geoip:private) -> direct
+  domain(suffix:github.com) -> proxy
+  # Перекрыто верхним domain(suffix:github.com)!
+  domain(full:api.github.com) -> direct
+  # Неопределённая группа proxy_backup
+  domain(keyword:anthropic) -> proxy_backup
+  fallback: proxy
+  # Мёртвое правило после fallback
+  domain(full:dead.rule.test) -> direct
+}
+`
+  };
+
+  // =========================================================================
+  // 2. HTML ESCAPING & UTILITIES
+  // =========================================================================
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  // String-safe JSONC comment stripper (preserves https:// inside quotes!)
+  function stripJsonComments(input) {
+    let out = '';
+    let i = 0;
+    const n = input.length;
+    let inStr = false;
+    let escaped = false;
+    let inLineComment = false;
+    let inBlockComment = false;
+
+    while (i < n) {
+      const ch = input[i];
+      const next = i + 1 < n ? input[i + 1] : '';
+
+      if (inLineComment) {
+        if (ch === '\n') {
+          inLineComment = false;
+          out += ch;
+        }
+        i++;
+        continue;
+      }
+      if (inBlockComment) {
+        if (ch === '*' && next === '/') {
+          inBlockComment = false;
+          i += 2;
+        } else {
+          if (ch === '\n') out += '\n';
+          i++;
+        }
+        continue;
+      }
+      if (inStr) {
+        out += ch;
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === '"') {
+          inStr = false;
+        }
+        i++;
+        continue;
+      }
+
+      if (ch === '"') {
+        inStr = true;
+        out += ch;
+        i++;
+      } else if (ch === '/' && next === '/') {
+        inLineComment = true;
+        i += 2;
+      } else if (ch === '/' && next === '*') {
+        inBlockComment = true;
+        i += 2;
+      } else {
+        out += ch;
+        i++;
+      }
+    }
+    return out;
+  }
+
+  function stripTrailingCommas(input) {
+    let out = '';
+    let i = 0;
+    const n = input.length;
+    let inStr = false;
+    let escaped = false;
+
+    while (i < n) {
+      const ch = input[i];
+      if (inStr) {
+        out += ch;
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inStr = false;
+        i++;
+        continue;
+      }
+      if (ch === '"') {
+        inStr = true;
+        out += ch;
+        i++;
+        continue;
+      }
+      if (ch === ',') {
+        let j = i + 1;
+        while (j < n && /\s/.test(input[j])) j++;
+        if (j < n && (input[j] === '}' || input[j] === ']')) {
+          i++;
+          continue;
+        }
+      }
+      out += ch;
+      i++;
+    }
+    return out;
+  }
+
+  // String-safe # comment stripper for YAML and dae
+  function stripHashComment(line) {
+    let inSingle = false;
+    let inDouble = false;
+    let escaped = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (escaped) { escaped = false; continue; }
+      if (ch === '\\' && inDouble) { escaped = true; continue; }
+      if (ch === "'" && !inDouble) { inSingle = !inSingle; continue; }
+      if (ch === '"' && !inSingle) { inDouble = !inDouble; continue; }
+      if (ch === '#' && !inSingle && !inDouble) {
+        return line.slice(0, i);
+      }
+    }
+    return line;
+  }
+
+  function unquote(s) {
+    const t = String(s).trim();
+    if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+      return t.slice(1, -1);
+    }
+    return t;
+  }
+
+  function detectFormat(text) {
+    const cleaned = stripJsonComments(text).trim();
+    if (cleaned.startsWith('{') && (/"route"\s*:/.test(cleaned) || /"outbounds"\s*:/.test(cleaned))) {
+      return 'sing-box';
+    }
+    if (/^\s*routing\s*\{/m.test(text) || /->\s*(?:must_direct|direct|block|proxy|[a-zA-Z0-9_-]+)/.test(text) || /\bpname\s*\(/.test(text)) {
+      return 'dae';
+    }
+    return 'mihomo';
+  }
+
+  // =========================================================================
+  // 3. IPv4 / IPv6 BigInt CIDR ENGINE
+  // =========================================================================
+  function parseIPv4(ip) {
+    const parts = String(ip).trim().split('.');
+    if (parts.length !== 4) return null;
+    let res = 0n;
+    for (let i = 0; i < 4; i++) {
+      if (!/^\d+$/.test(parts[i])) return null;
+      const num = Number(parts[i]);
+      if (num < 0 || num > 255) return null;
+      res = (res << 8n) | BigInt(num);
+    }
+    return res;
+  }
+
+  function parseIPv6(ip) {
+    let s = String(ip).trim();
+    const zoneIdx = s.indexOf('%');
+    if (zoneIdx !== -1) s = s.slice(0, zoneIdx);
+    if (!s.includes(':')) return null;
+
+    // Handle embedded IPv4 tail (e.g. ::ffff:192.0.2.1)
+    const lastColon = s.lastIndexOf(':');
+    const tail = s.slice(lastColon + 1);
+    let embeddedV4 = null;
+    if (tail.includes('.')) {
+      embeddedV4 = parseIPv4(tail);
+      if (embeddedV4 === null) return null;
+      const hi = Number((embeddedV4 >> 16n) & 0xFFFFn).toString(16);
+      const lo = Number(embeddedV4 & 0xFFFFn).toString(16);
+      s = s.slice(0, lastColon + 1) + hi + ':' + lo;
+    }
+
+    const doubleColons = s.split('::');
+    if (doubleColons.length > 2) return null;
+
+    let left = [], right = [];
+    if (doubleColons.length === 2) {
+      left = doubleColons[0] ? doubleColons[0].split(':') : [];
+      right = doubleColons[1] ? doubleColons[1].split(':') : [];
+      const missing = 8 - (left.length + right.length);
+      if (missing < 1) return null;
+      const mid = new Array(missing).fill('0');
+      var groups = left.concat(mid, right);
+    } else {
+      groups = s.split(':');
+      if (groups.length !== 8) return null;
+    }
+
+    let res = 0n;
+    for (let i = 0; i < 8; i++) {
+      if (!/^[0-9a-fA-F]{1,4}$/.test(groups[i])) return null;
+      res = (res << 16n) | BigInt(parseInt(groups[i], 16));
+    }
+    return res;
+  }
+
+  function parseCidr(str) {
+    const raw = String(str).trim();
+    const slashIdx = raw.indexOf('/');
+    const addrPart = slashIdx === -1 ? raw : raw.slice(0, slashIdx);
+    const v4 = parseIPv4(addrPart);
+    if (v4 !== null) {
+      const prefix = slashIdx === -1 ? 32 : Number(raw.slice(slashIdx + 1));
+      if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32) return null;
+      const mask = prefix === 0 ? 0n : ((0xFFFFFFFFn << BigInt(32 - prefix)) & 0xFFFFFFFFn);
+      return { version: 4, net: v4 & mask, mask, prefix, raw };
+    }
+    const v6 = parseIPv6(addrPart);
+    if (v6 !== null) {
+      const prefix = slashIdx === -1 ? 128 : Number(raw.slice(slashIdx + 1));
+      if (!Number.isInteger(prefix) || prefix < 0 || prefix > 128) return null;
+      const fullMask = (1n << 128n) - 1n;
+      const mask = prefix === 0 ? 0n : ((fullMask << BigInt(128 - prefix)) & fullMask);
+      return { version: 6, net: v6 & mask, mask, prefix, raw };
+    }
+    return null;
+  }
+
+  function ipInCidr(ipStr, cidrObjOrStr) {
+    const cidr = typeof cidrObjOrStr === 'string' ? parseCidr(cidrObjOrStr) : cidrObjOrStr;
+    if (!cidr) return false;
+    if (cidr.version === 4) {
+      const v4 = parseIPv4(ipStr);
+      return v4 !== null && (v4 & cidr.mask) === cidr.net;
+    }
+    const v6 = parseIPv6(ipStr);
+    return v6 !== null && (v6 & cidr.mask) === cidr.net;
+  }
+
+  function cidrContains(outer, inner) {
+    const a = typeof outer === 'string' ? parseCidr(outer) : outer;
+    const b = typeof inner === 'string' ? parseCidr(inner) : inner;
+    if (!a || !b || a.version !== b.version) return false;
+    if (a.prefix > b.prefix) return false;
+    return (b.net & a.mask) === a.net;
+  }
+
+  const PRIVATE_CIDRS = [
+    '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16',
+    '127.0.0.0/8', '100.64.0.0/10', '169.254.0.0/16', '0.0.0.0/8',
+    '::1/128', 'fc00::/7', 'fe80::/10'
+  ].map(parseCidr);
+
+  function isPrivateIp(ipStr) {
+    if (!ipStr) return false;
+    return PRIVATE_CIDRS.some(c => ipInCidr(ipStr, c));
+  }
+
+  // =========================================================================
+  // 4. UNIFIED PARSERS (MIHOMO, SING-BOX, DAE)
+  // =========================================================================
+
+  // Split top-level arguments inside parentheses/brackets cleanly
+  function splitCommaRespectParens(s) {
+    const out = [];
+    let cur = '';
+    let depth = 0;
+    let inSingle = false, inDouble = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === "'" && !inDouble) inSingle = !inSingle;
+      else if (ch === '"' && !inSingle) inDouble = !inDouble;
+      else if (!inSingle && !inDouble) {
+        if (ch === '(' || ch === '[') depth++;
+        else if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+        else if (ch === ',' && depth === 0) {
+          out.push(cur.trim());
+          cur = '';
+          continue;
+        }
+      }
+      cur += ch;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+
+  function parseMihomoLogicalExpr(exprStr) {
+    // Handles simple nested conditions like ((DOMAIN,a.com),(DST-PORT,443))
+    const trimmed = exprStr.trim();
+    const inner = (trimmed.startsWith('(') && trimmed.endsWith(')'))
+      ? trimmed.slice(1, -1).trim()
+      : trimmed;
+    const parts = splitCommaRespectParens(inner);
+    if (parts.length >= 2 && !parts[0].startsWith('(')) {
+      const type = parts[0].toUpperCase();
+      const val = parts.slice(1).join(',');
+      return [{ type: mapMihomoCondType(type), value: unquote(val) }];
+    }
+    const conds = [];
+    for (const p of parts) {
+      conds.push(...parseMihomoLogicalExpr(p));
+    }
+    return conds;
+  }
+
+  function mapMihomoCondType(rawType) {
+    const t = rawType.toUpperCase();
+    if (t === 'DOMAIN') return 'domain';
+    if (t === 'DOMAIN-SUFFIX') return 'domain_suffix';
+    if (t === 'DOMAIN-KEYWORD') return 'domain_keyword';
+    if (t === 'DOMAIN-REGEX') return 'domain_regex';
+    if (t === 'IP-CIDR' || t === 'IP-CIDR6') return 'ip_cidr';
+    if (t === 'SRC-IP-CIDR') return 'source_ip_cidr';
+    if (t === 'DST-PORT') return 'port';
+    if (t === 'SRC-PORT') return 'source_port';
+    if (t === 'NETWORK') return 'network';
+    if (t === 'PROCESS-NAME' || t === 'PROCESS-PATH') return 'process_name';
+    if (t === 'GEOIP') return 'geoip';
+    if (t === 'GEOSITE') return 'geosite';
+    if (t === 'RULE-SET') return 'rule_set';
+    return t.toLowerCase();
+  }
+
+  // --- 4A. MIHOMO YAML PARSER ---
+  function parseMihomo(text) {
+    const lines = text.split(/\r?\n/);
+    const targets = new Set(['DIRECT', 'REJECT', 'REJECT-DROP', 'PASS', 'COMPATIBLE']);
+    const declaredTargets = ['DIRECT', 'REJECT'];
+    const dns = {
+      enabled: false,
+      mode: 'redir-host / normal',
+      defaultNameservers: [],
+      nameservers: [],
+      fallback: [],
+      fakeIpFilter: [],
+      policyCount: 0,
+      rawServers: [],
+      hasHijackDns: false
+    };
+    const rules = [];
+    const parseErrors = [];
+
+    let section = '';
+    let dnsSubKey = '';
+    let idx = 0;
+
+    for (let i = 0; i < lines.length; i++) {
+      const lineNo = i + 1;
+      const noComment = stripHashComment(lines[i]);
+      if (!noComment.trim()) continue;
+
+      const indent = noComment.match(/^(\s*)/)[1].length;
+      const trimmed = noComment.trim();
+
+      // Top-level key
+      if (indent === 0 && !trimmed.startsWith('-')) {
+        const colon = trimmed.indexOf(':');
+        if (colon !== -1) {
+          section = trimmed.slice(0, colon).trim();
+          const rest = trimmed.slice(colon + 1).trim();
+          dnsSubKey = '';
+          if (section === 'mode' && rest) { /* ignore */ }
+        }
+        continue;
+      }
+
+      if (section === 'proxies' || section === 'proxy-groups') {
+        // Inline flow: - { name: "NL-VLESS-01", ... }
+        const inlineMatch = trimmed.match(/name\s*:\s*["']?([^"',}]+)["']?/);
+        if (inlineMatch) {
+          const name = inlineMatch[1].trim();
+          if (!targets.has(name)) {
+            targets.add(name);
+            declaredTargets.push(name);
+          }
+        }
+        continue;
+      }
+
+      if (section === 'dns') {
+        if (indent <= 2 && !trimmed.startsWith('-')) {
+          const colon = trimmed.indexOf(':');
+          if (colon !== -1) {
+            const k = trimmed.slice(0, colon).trim();
+            const v = unquote(trimmed.slice(colon + 1).trim());
+            dnsSubKey = k;
+            if (k === 'enable') dns.enabled = (v === 'true');
+            else if (k === 'enhanced-mode') dns.mode = v || 'normal';
+          }
+        } else if (trimmed.startsWith('-')) {
+          const val = unquote(trimmed.slice(1).trim());
+          if (dnsSubKey === 'default-nameserver') dns.defaultNameservers.push(val);
+          else if (dnsSubKey === 'nameserver') dns.nameservers.push(val);
+          else if (dnsSubKey === 'fallback') dns.fallback.push(val);
+          else if (dnsSubKey === 'fake-ip-filter') dns.fakeIpFilter.push(val);
+        } else if (dnsSubKey === 'nameserver-policy' && trimmed.includes(':')) {
+          dns.policyCount++;
+        }
+        continue;
+      }
+
+      if (section === 'rules' && trimmed.startsWith('-')) {
+        const ruleStr = unquote(trimmed.slice(1).trim());
+        const parts = splitCommaRespectParens(ruleStr);
+        if (parts.length === 0) continue;
+
+        const headType = parts[0].toUpperCase();
+        let noResolve = false;
+        const cleanParts = [];
+        for (const p of parts) {
+          if (p.toLowerCase() === 'no-resolve') noResolve = true;
+          else cleanParts.push(p);
+        }
+
+        let isCatchAll = false;
+        let target = '';
+        let conditions = [];
+        let logicOp = 'AND';
+
+        if (headType === 'MATCH' || headType === 'FINAL') {
+          isCatchAll = true;
+          target = unquote(cleanParts[1] || 'DIRECT');
+          conditions = [{ type: 'match', value: '*' }];
+        } else if (headType === 'AND' || headType === 'OR' || headType === 'NOT') {
+          logicOp = headType;
+          target = unquote(cleanParts[cleanParts.length - 1] || '');
+          const exprPart = cleanParts.slice(1, -1).join(',');
+          conditions = parseMihomoLogicalExpr(exprPart);
+        } else if (cleanParts.length >= 3) {
+          const cType = mapMihomoCondType(headType);
+          const val = unquote(cleanParts[1]);
+          target = unquote(cleanParts[2]);
+          conditions = [{ type: cType, value: val }];
+        } else if (cleanParts.length === 2) {
+          // e.g. SUB-RULE or short rule
+          target = unquote(cleanParts[1]);
+          conditions = [{ type: mapMihomoCondType(headType), value: '*' }];
+        } else {
+          parseErrors.push(`Строка ${lineNo}: не удалось разобрать правило "${ruleStr}"`);
+          continue;
+        }
+
+        rules.push({
+          idx: idx++,
+          lineNo,
+          raw: ruleStr,
+          kind: headType,
+          logicOp,
+          conditions,
+          target,
+          noResolve,
+          isCatchAll,
+          shadowedBy: null,
+          issues: []
+        });
+      }
+    }
+
+    return {
+      format: 'mihomo',
+      targets,
+      declaredTargets,
+      dns,
+      rules,
+      parseErrors
+    };
+  }
+
+  // --- 4B. SING-BOX JSONC PARSER ---
+  function parseSingbox(text) {
+    const targets = new Set(['direct', 'block', 'route', 'reject', 'hijack-dns', 'sniff', 'resolve']);
+    const declaredTargets = ['direct', 'block'];
+    const dns = {
+      enabled: false,
+      mode: 'sing-box dns',
+      defaultNameservers: [],
+      nameservers: [],
+      fallback: [],
+      fakeIpFilter: [],
+      policyCount: 0,
+      rawServers: [],
+      hasHijackDns: false
+    };
+    const rules = [];
+    const parseErrors = [];
+
+    let obj;
+    try {
+      const stripped = stripTrailingCommas(stripJsonComments(text));
+      obj = JSON.parse(stripped);
+    } catch (e) {
+      parseErrors.push('Ошибка JSON/JSONC синтаксиса sing-box: ' + e.message);
+      return { format: 'sing-box', targets, declaredTargets, dns, rules, parseErrors };
+    }
+
+    if (Array.isArray(obj.outbounds)) {
+      for (const ob of obj.outbounds) {
+        if (ob && ob.tag) {
+          targets.add(ob.tag);
+          if (!declaredTargets.includes(ob.tag)) declaredTargets.push(ob.tag);
+        }
+      }
+    }
+
+    if (obj.dns && typeof obj.dns === 'object') {
+      dns.enabled = true;
+      if (obj.dns.fakeip && obj.dns.fakeip.enabled) dns.mode = 'fakeip';
+      if (Array.isArray(obj.dns.servers)) {
+        for (const srv of obj.dns.servers) {
+          const addr = srv.address || (srv.type ? `${srv.type}://${srv.server || ''}` : '');
+          dns.rawServers.push({
+            tag: srv.tag || 'dns',
+            address: addr,
+            detour: srv.detour || '',
+            resolver: srv.domain_resolver || srv.address_resolver || ''
+          });
+          if (addr) dns.nameservers.push(addr);
+        }
+      }
+      if (Array.isArray(obj.dns.rules)) dns.policyCount = obj.dns.rules.length;
+    }
+
+    const lineLookup = text.split(/\r?\n/);
+    function findApproxLine(needle) {
+      if (!needle) return 1;
+      for (let i = 0; i < lineLookup.length; i++) {
+        if (lineLookup[i].includes(needle)) return i + 1;
+      }
+      return 1;
+    }
+
+    function extractSingboxConditions(ruleObj) {
+      const conds = [];
+      const arrFields = [
+        ['domain', 'domain'],
+        ['domain_suffix', 'domain_suffix'],
+        ['domain_keyword', 'domain_keyword'],
+        ['domain_regex', 'domain_regex'],
+        ['ip_cidr', 'ip_cidr'],
+        ['source_ip_cidr', 'source_ip_cidr'],
+        ['port', 'port'],
+        ['port_range', 'port_range'],
+        ['network', 'network'],
+        ['protocol', 'protocol'],
+        ['process_name', 'process_name'],
+        ['geosite', 'geosite'],
+        ['geoip', 'geoip'],
+        ['rule_set', 'rule_set']
+      ];
+      for (const [k, mapped] of arrFields) {
+        if (ruleObj[k] !== undefined) {
+          const vals = (Array.isArray(ruleObj[k]) ? ruleObj[k] : [ruleObj[k]]).map(String);
+          conds.push({ type: mapped, value: vals.length === 1 ? vals[0] : vals, negate: Boolean(ruleObj.invert) });
+        }
+      }
+      if (ruleObj.ip_is_private) {
+        conds.push({ type: 'ip_is_private', value: 'true', negate: Boolean(ruleObj.invert) });
+      }
+      return conds;
+    }
+
+    const routeRules = (obj.route && Array.isArray(obj.route.rules)) ? obj.route.rules : [];
+    let idx = 0;
+    for (const r of routeRules) {
+      if (!r || typeof r !== 'object') continue;
+      const target = r.outbound || r.action || 'route';
+      if (r.action === 'hijack-dns' || (r.protocol === 'dns' && target === 'hijack-dns')) {
+        dns.hasHijackDns = true;
+      }
+
+      let conditions = [];
+      let logicOp = 'AND';
+      if (r.type === 'logical' && Array.isArray(r.rules)) {
+        logicOp = (r.mode || 'and').toUpperCase();
+        for (const sub of r.rules) {
+          conditions.push(...extractSingboxConditions(sub));
+        }
+      } else {
+        conditions = extractSingboxConditions(r);
+      }
+
+      const rawSummary = JSON.stringify(r);
+      const firstRaw = conditions[0] ? conditions[0].value : target;
+      const firstVal = Array.isArray(firstRaw) ? String(firstRaw[0] || target) : String(firstRaw);
+      const kind = conditions[0] ? conditions[0].type.toUpperCase() : (r.action ? r.action.toUpperCase() : 'RULE');
+
+      rules.push({
+        idx: idx++,
+        lineNo: findApproxLine(firstVal),
+        raw: rawSummary.length > 110 ? rawSummary.slice(0, 107) + '...' : rawSummary,
+        kind,
+        logicOp,
+        conditions,
+        target,
+        noResolve: true, // sing-box routes on sniffed domain unless IP rule forces DNS
+        isCatchAll: false,
+        shadowedBy: null,
+        issues: []
+      });
+    }
+
+    if (obj.route && obj.route.final) {
+      rules.push({
+        idx: idx++,
+        lineNo: findApproxLine(`"final"`),
+        raw: `"final": "${obj.route.final}"`,
+        kind: 'FINAL',
+        logicOp: 'AND',
+        conditions: [{ type: 'match', value: '*' }],
+        target: obj.route.final,
+        noResolve: true,
+        isCatchAll: true,
+        isImplicit: true,
+        shadowedBy: null,
+        issues: []
+      });
+    }
+
+    return { format: 'sing-box', targets, declaredTargets, dns, rules, parseErrors };
+  }
+
+  // --- 4C. DAE EBPF DSL PARSER ---
+  function extractDaeBlock(text, blockName) {
+    let depth = 0;
+    let inSingle = false, inDouble = false;
+    let lineStart = 0;
+    const re = new RegExp(`^\\s*${blockName}\\s*\\{`);
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (ch === "'" && !inDouble) inSingle = !inSingle;
+      else if (ch === '"' && !inSingle) inDouble = !inDouble;
+      else if (!inSingle && !inDouble) {
+        if (ch === '#' && text.slice(lineStart, i).trim() === '') {
+          const nl = text.indexOf('\n', i);
+          if (nl === -1) break;
+          i = nl;
+          lineStart = nl + 1;
+          continue;
+        }
+        if (ch === '{') {
+          if (depth === 0 && re.test(text.slice(lineStart, i + 1))) {
+            const openBrace = i;
+            let bDepth = 1;
+            let bS = false, bD = false;
+            for (let j = openBrace + 1; j < text.length; j++) {
+              const c2 = text[j];
+              if (c2 === "'" && !bD) bS = !bS;
+              else if (c2 === '"' && !bS) bD = !bD;
+              else if (!bS && !bD) {
+                if (c2 === '{') bDepth++;
+                else if (c2 === '}') {
+                  bDepth--;
+                  if (bDepth === 0) {
+                    const startLine = text.slice(0, openBrace).split(/\r?\n/).length;
+                    return { body: text.slice(openBrace + 1, j), startLine };
+                  }
+                }
+              }
+            }
+            return null;
+          }
+          depth++;
+        } else if (ch === '}') {
+          depth = Math.max(0, depth - 1);
+        } else if (ch === '\n') {
+          lineStart = i + 1;
+        }
+      }
+    }
+    return null;
+  }
+
+  function parseDaeConditionExpr(expr) {
+    // Split by && outside parens
+    const rawTerms = [];
+    let cur = '', depth = 0, inS = false, inD = false;
+    for (let i = 0; i < expr.length; i++) {
+      const ch = expr[i];
+      if (ch === "'" && !inD) inS = !inS;
+      else if (ch === '"' && !inS) inD = !inD;
+      else if (!inS && !inD) {
+        if (ch === '(') depth++;
+        else if (ch === ')') depth = Math.max(0, depth - 1);
+        else if (ch === '&' && expr[i + 1] === '&' && depth === 0) {
+          rawTerms.push(cur.trim());
+          cur = '';
+          i++;
+          continue;
+        }
+      }
+      cur += ch;
+    }
+    if (cur.trim()) rawTerms.push(cur.trim());
+
+    const conditions = [];
+    for (let term of rawTerms) {
+      let negate = false;
+      if (term.startsWith('!')) {
+        negate = true;
+        term = term.slice(1).trim();
+      }
+      const m = term.match(/^([a-zA-Z0-9_]+)\(([\s\S]*)\)$/);
+      if (!m) {
+        conditions.push({ type: 'raw', value: term, negate });
+        continue;
+      }
+      const fn = m[1].toLowerCase();
+      const args = splitCommaRespectParens(m[2]).map(unquote);
+
+      if (fn === 'pname') {
+        conditions.push({ type: 'process_name', value: args, negate });
+      } else if (fn === 'l4proto') {
+        conditions.push({ type: 'network', value: args, negate });
+      } else if (fn === 'dport') {
+        conditions.push({ type: 'port', value: args, negate });
+      } else if (fn === 'sport') {
+        conditions.push({ type: 'source_port', value: args, negate });
+      } else if (fn === 'dip' || fn === 'sip') {
+        const isSrc = fn === 'sip';
+        const geoVals = [];
+        const cidrVals = [];
+        for (const a of args) {
+          if (a.startsWith('geoip:')) geoVals.push(a.slice(6));
+          else cidrVals.push(a);
+        }
+        if (geoVals.length) conditions.push({ type: isSrc ? 'source_geoip' : 'geoip', value: geoVals, negate });
+        if (cidrVals.length) conditions.push({ type: isSrc ? 'source_ip_cidr' : 'ip_cidr', value: cidrVals, negate });
+      } else if (fn === 'domain') {
+        const suffixes = [], fulls = [], keywords = [], regexes = [], geosites = [];
+        for (const a of args) {
+          if (a.startsWith('full:')) fulls.push(a.slice(5));
+          else if (a.startsWith('suffix:')) suffixes.push(a.slice(7));
+          else if (a.startsWith('keyword:')) keywords.push(a.slice(8));
+          else if (a.startsWith('regexp:')) regexes.push(a.slice(7));
+          else if (a.startsWith('geosite:')) geosites.push(a.slice(8));
+          else suffixes.push(a);
+        }
+        if (fulls.length) conditions.push({ type: 'domain', value: fulls, negate });
+        if (suffixes.length) conditions.push({ type: 'domain_suffix', value: suffixes, negate });
+        if (keywords.length) conditions.push({ type: 'domain_keyword', value: keywords, negate });
+        if (regexes.length) conditions.push({ type: 'domain_regex', value: regexes, negate });
+        if (geosites.length) conditions.push({ type: 'geosite', value: geosites, negate });
+      } else {
+        conditions.push({ type: fn, value: args, negate });
+      }
+    }
+    return conditions;
+  }
+
+  function parseDae(text) {
+    const targets = new Set(['direct', 'block', 'must_direct', 'must_rules', 'proxy']);
+    const declaredTargets = ['direct', 'block', 'must_direct'];
+    const dns = {
+      enabled: false,
+      mode: 'dae eBPF dns',
+      defaultNameservers: [],
+      nameservers: [],
+      fallback: [],
+      fakeIpFilter: [],
+      policyCount: 0,
+      rawServers: [],
+      hasHijackDns: false
+    };
+    const rules = [];
+    const parseErrors = [];
+
+    // Extract group names
+    const groupBlock = extractDaeBlock(text, 'group');
+    if (groupBlock) {
+      const gLines = groupBlock.body.split(/\r?\n/);
+      for (const gl of gLines) {
+        const clean = stripHashComment(gl).trim();
+        const gm = clean.match(/^([a-zA-Z0-9_-]+)\s*\{/);
+        if (gm) {
+          targets.add(gm[1]);
+          if (!declaredTargets.includes(gm[1])) declaredTargets.push(gm[1]);
+        }
+      }
+    }
+
+    // Extract DNS block
+    const dnsBlock = extractDaeBlock(text, 'dns');
+    if (dnsBlock) {
+      dns.enabled = true;
+      const upBlock = extractDaeBlock(dnsBlock.body, 'upstream');
+      if (upBlock) {
+        for (const ul of upBlock.body.split(/\r?\n/)) {
+          const clean = stripHashComment(ul).trim();
+          const um = clean.match(/^([a-zA-Z0-9_-]+)\s*:\s*(.+)$/);
+          if (um) dns.nameservers.push(unquote(um[2]));
+        }
+      }
+    }
+
+    // Extract routing block
+    const routingBlock = extractDaeBlock(text, 'routing');
+    if (!routingBlock) {
+      parseErrors.push('Не найден блок routing { ... } в конфигурации dae');
+      return { format: 'dae', targets, declaredTargets, dns, rules, parseErrors };
+    }
+
+    const rLines = routingBlock.body.split(/\r?\n/);
+    let idx = 0;
+    for (let i = 0; i < rLines.length; i++) {
+      const lineNo = routingBlock.startLine + i;
+      const clean = stripHashComment(rLines[i]).trim();
+      if (!clean) continue;
+
+      const fbMatch = clean.match(/^fallback\s*:\s*([a-zA-Z0-9_-]+)\s*$/);
+      if (fbMatch) {
+        rules.push({
+          idx: idx++,
+          lineNo,
+          raw: clean,
+          kind: 'FALLBACK',
+          logicOp: 'AND',
+          conditions: [{ type: 'match', value: '*' }],
+          target: fbMatch[1],
+          noResolve: true,
+          isCatchAll: true,
+          shadowedBy: null,
+          issues: []
+        });
+        continue;
+      }
+
+      const arrowIdx = clean.indexOf('->');
+      if (arrowIdx !== -1) {
+        const lhs = clean.slice(0, arrowIdx).trim();
+        const rhs = clean.slice(arrowIdx + 2).trim();
+        const conditions = parseDaeConditionExpr(lhs);
+        const kind = conditions[0] ? conditions[0].type.toUpperCase() : 'DAE';
+        rules.push({
+          idx: idx++,
+          lineNo,
+          raw: clean,
+          kind,
+          logicOp: 'AND',
+          conditions,
+          target: rhs,
+          noResolve: true,
+          isCatchAll: false,
+          shadowedBy: null,
+          issues: []
+        });
+      }
+    }
+
+    return { format: 'dae', targets, declaredTargets, dns, rules, parseErrors };
+  }
+
+  function parseConfig(text, forcedFormat) {
+    const fmt = (forcedFormat && forcedFormat !== 'auto') ? forcedFormat : detectFormat(text);
+    if (fmt === 'sing-box') return parseSingbox(text);
+    if (fmt === 'dae') return parseDae(text);
+    return parseMihomo(text);
+  }
+
+  // =========================================================================
+  // 5. STATIC AUDITOR (SHADOWING, CATCH-ALL, DNS-LEAKS, UNDEFINED TARGETS)
+  // =========================================================================
+  function isDomainCoveredBy(earlierCond, laterCond) {
+    if (earlierCond.negate || laterCond.negate) return false;
+    const eVals = Array.isArray(earlierCond.value) ? earlierCond.value : [earlierCond.value];
+    const lVals = Array.isArray(laterCond.value) ? laterCond.value : [laterCond.value];
+    const lt = laterCond.type;
+    const et = earlierCond.type;
+    if (lt !== 'domain' && lt !== 'domain_suffix') return false;
+
+    return lVals.every(lv => {
+      const lDom = String(lv).toLowerCase();
+      return eVals.some(ev => {
+        const eDom = String(ev).toLowerCase();
+        if (et === 'domain') return lt === 'domain' && lDom === eDom;
+        if (et === 'domain_suffix') return lDom === eDom || lDom.endsWith('.' + eDom);
+        if (et === 'domain_keyword') return lDom.includes(eDom);
+        return false;
+      });
+    });
+  }
+
+  function isCidrCoveredBy(earlierCond, laterCond) {
+    if (earlierCond.negate || laterCond.negate) return false;
+    if (earlierCond.type !== 'ip_cidr' || laterCond.type !== 'ip_cidr') return false;
+    const eVals = Array.isArray(earlierCond.value) ? earlierCond.value : [earlierCond.value];
+    const lVals = Array.isArray(laterCond.value) ? laterCond.value : [laterCond.value];
+    return lVals.every(lv => eVals.some(ev => cidrContains(ev, lv)));
+  }
+
+  function runStaticAudit(config) {
+    const issues = [];
+    const rules = config.rules;
+
+    // 1. Check rules after Catch-All (MATCH / FINAL / fallback)
+    let firstCatchAll = null;
+    for (const r of rules) {
+      if (firstCatchAll) {
+        r.shadowedBy = firstCatchAll.idx;
+        const iss = {
+          severity: 'critical',
+          code: 'AFTER_MATCH',
+          ruleIdx: r.idx,
+          lineNo: r.lineNo,
+          title: `Недостижимое правило #${r.idx + 1} после ${firstCatchAll.kind}`,
+          detail: `Правило "${r.raw}" (стр. ${r.lineNo}) стоит ниже завершающего правила #${firstCatchAll.idx + 1} (${firstCatchAll.raw}) и никогда не сработает.`,
+          fix: `Переместите правило выше ${firstCatchAll.kind} (строки ${firstCatchAll.lineNo}) или удалите его.`
+        };
+        r.issues.push(iss);
+        issues.push(iss);
+      } else if (r.isCatchAll) {
+        firstCatchAll = r;
+      }
+    }
+
+    // 2. Undefined outbound targets
+    for (const r of rules) {
+      if (r.target && !config.targets.has(r.target)) {
+        const iss = {
+          severity: 'critical',
+          code: 'UNDEFINED_TARGET',
+          ruleIdx: r.idx,
+          lineNo: r.lineNo,
+          title: `Необъявленный Outbound "${r.target}" в правиле #${r.idx + 1}`,
+          detail: `Правило #${r.idx + 1} (стр. ${r.lineNo}) ссылается на цель "${r.target}", которая не найдена среди proxies/groups/outbounds.`,
+          fix: `Исправьте опечатку в "${r.target}" или добавьте соответствующий outbound/proxy-group.`
+        };
+        r.issues.push(iss);
+        issues.push(iss);
+      }
+    }
+
+    // 3. Domain & CIDR Shadowing (single-condition unconditional rules shadowing later narrower rules)
+    for (let i = 0; i < rules.length; i++) {
+      const earlier = rules[i];
+      if (earlier.isCatchAll || earlier.shadowedBy !== null) continue;
+      if (earlier.conditions.length !== 1 || earlier.logicOp === 'OR') continue;
+      const ec = earlier.conditions[0];
+
+      for (let j = i + 1; j < rules.length; j++) {
+        const later = rules[j];
+        if (later.isCatchAll || later.shadowedBy !== null) continue;
+        if (later.conditions.length !== 1) continue;
+        const lc = later.conditions[0];
+
+        const domShadow = isDomainCoveredBy(ec, lc);
+        const cidrShadow = isCidrCoveredBy(ec, lc);
+
+        if (domShadow || cidrShadow) {
+          later.shadowedBy = earlier.idx;
+          const sameTarget = earlier.target === later.target;
+          const iss = {
+            severity: sameTarget ? 'info' : 'warning',
+            code: domShadow ? 'DOMAIN_SHADOW' : 'CIDR_SHADOW',
+            ruleIdx: later.idx,
+            lineNo: later.lineNo,
+            title: `Правило #${later.idx + 1} перекрыто (Shadowed) правилом #${earlier.idx + 1}`,
+            detail: sameTarget
+              ? `Узкое правило "${later.raw}" полностью поглощается верхним "${earlier.raw}" (обе цели ведут в ${later.target}).`
+              : `Узкое правило "${later.raw}" → ${later.target} (стр. ${later.lineNo}) никогда не сработает, так как выше стоит более широкое "${earlier.raw}" → ${earlier.target} (стр. ${earlier.lineNo}).`,
+            fix: sameTarget
+              ? `Удалите дублирующее правило #${later.idx + 1} для чистоты конфига.`
+              : `Поднимите правило #${later.idx + 1} (${later.raw}) строго ВЫШЕ правила #${earlier.idx + 1}.`
+          };
+          later.issues.push(iss);
+          issues.push(iss);
+        }
+      }
+    }
+
+    // 4. DNS-Leak Trap: mihomo IP-CIDR / GEOIP without no-resolve above DOMAIN* rules
+    if (config.format === 'mihomo') {
+      const hasDomainBelow = (idx) => rules.slice(idx + 1).some(r =>
+        r.conditions.some(c => c.type.startsWith('domain') || c.type === 'geosite')
+      );
+      for (const r of rules) {
+        const isIpRule = r.conditions.some(c => c.type === 'ip_cidr' || c.type === 'geoip');
+        if (isIpRule && !r.noResolve && hasDomainBelow(r.idx)) {
+          const iss = {
+            severity: 'critical',
+            code: 'MISSING_NO_RESOLVE',
+            ruleIdx: r.idx,
+            lineNo: r.lineNo,
+            title: `DNS-утечка: правило #${r.idx + 1} (${r.kind}) без флага no-resolve`,
+            detail: `Правило "${r.raw}" (стр. ${r.lineNo}) стоит ВЫШЕ доменных правил и не имеет ",no-resolve". Чтобы проверить IP/GeoIP, ядро принудительно выполнит локальный DNS-запрос ещё до проверки DOMAIN-правил!`,
+            fix: `Добавьте ",no-resolve" в конец правила: "${r.raw},no-resolve" или опустите его ниже всех DOMAIN-правил.`
+          };
+          r.issues.push(iss);
+          issues.push(iss);
+        }
+      }
+    }
+
+    // 5. DNS Bootstrap / DoH Loop & Plaintext DNS checks
+    const isHostnameDoh = (url) => {
+      const m = String(url).match(/^(?:https|tls|h3|quic):\/\/([^/:]+)/i);
+      if (!m) return false;
+      const host = m[1];
+      return parseIPv4(host) === null && parseIPv6(host) === null;
+    };
+
+    if (config.format === 'mihomo' && config.dns.enabled) {
+      const dohHosts = [...config.dns.nameservers, ...config.dns.fallback].filter(isHostnameDoh);
+      if (dohHosts.length > 0 && config.dns.defaultNameservers.length === 0) {
+        issues.push({
+          severity: 'warning',
+          code: 'DNS_BOOTSTRAP_LOOP',
+          ruleIdx: null,
+          lineNo: null,
+          title: 'Риск DNS-петли (Bootstrap): DoH/DoT по домену без default-nameserver',
+          detail: `В nameserver/fallback указан доменный адрес (${dohHosts[0]}), но не задан IP-список default-nameserver для первичного резолва самого DoH-сервера.`,
+          fix: 'Добавьте в секцию dns: "default-nameserver: [1.1.1.1, 8.8.8.8]" или используйте IP-адрес DoH (https://1.1.1.1/dns-query).'
+        });
+      }
+      const plainDns = config.dns.nameservers.filter(s => parseIPv4(s) !== null || /^udp:\/\//i.test(s));
+      if (plainDns.length > 0) {
+        issues.push({
+          severity: 'warning',
+          code: 'DNS_PLAINTEXT',
+          ruleIdx: null,
+          lineNo: null,
+          title: 'Нешифрованный UDP/53 DNS в списке nameserver',
+          detail: `Обнаружен открытый DNS-резолвер (${plainDns.join(', ')}): провайдер видит все запрашиваемые домены.`,
+          fix: 'Оставьте открытый IP только в default-nameserver, а в nameserver используйте DoH/DoT (https:// или tls://).'
+        });
+      }
+      if (config.dns.mode === 'fake-ip' && config.dns.fakeIpFilter.length < 2) {
+        issues.push({
+          severity: 'info',
+          code: 'FAKEIP_FILTER_THIN',
+          ruleIdx: null,
+          lineNo: null,
+          title: 'Минимальный fake-ip-filter при режиме enhanced-mode: fake-ip',
+          detail: `Задано только ${config.dns.fakeIpFilter.length} исключение(я). Локальные хосты и NTP-серверы без фильтра могут получать фейковые IP 198.18.x.x.`,
+          fix: 'Добавьте в fake-ip-filter стандартные маски: "*.lan", "*.local", "time.*.com", "+.ntp.org".'
+        });
+      }
+    }
+
+    if (config.format === 'sing-box' && config.dns.enabled) {
+      for (const srv of config.dns.rawServers) {
+        if (isHostnameDoh(srv.address) && !srv.resolver) {
+          issues.push({
+            severity: 'warning',
+            code: 'SINGBOX_DNS_RESOLVER',
+            ruleIdx: null,
+            lineNo: null,
+            title: `DNS-сервер "${srv.tag}" использует домен без domain_resolver`,
+            detail: `Адрес "${srv.address}" требует резолва домена, но поле domain_resolver / address_resolver не задано — возможна циклическая ошибка загрузки.`,
+            fix: `Укажите "domain_resolver": "local-dns" (ссылку на IP-сервер) внутри объекта "${srv.tag}".`
+          });
+        }
+      }
+    }
+
+    return issues;
+  }
+
+  // =========================================================================
+  // 6. PACKET TRACE SIMULATOR & BATCH RUNNER
+  // =========================================================================
+  function matchCondition(cond, probe) {
+    const vals = Array.isArray(cond.value) ? cond.value : [cond.value];
+    const dom = (probe.domain || '').trim().toLowerCase();
+    const ip = (probe.ip || '').trim();
+    const port = Number(probe.port);
+    const net = (probe.network || 'tcp').toLowerCase();
+    const proc = (probe.process || '').trim().toLowerCase();
+
+    let rawMatch = false;
+    switch (cond.type) {
+      case 'match':
+        rawMatch = true;
+        break;
+      case 'domain':
+        rawMatch = Boolean(dom) && vals.some(v => dom === String(v).toLowerCase());
+        break;
+      case 'domain_suffix':
+        rawMatch = Boolean(dom) && vals.some(v => {
+          const suf = String(v).toLowerCase().replace(/^\.+/, '');
+          return dom === suf || dom.endsWith('.' + suf);
+        });
+        break;
+      case 'domain_keyword':
+        rawMatch = Boolean(dom) && vals.some(v => dom.includes(String(v).toLowerCase()));
+        break;
+      case 'domain_regex':
+        rawMatch = Boolean(dom) && vals.some(v => {
+          try { return new RegExp(v, 'i').test(dom); } catch (_) { return false; }
+        });
+        break;
+      case 'ip_cidr':
+        rawMatch = Boolean(ip) && vals.some(v => ipInCidr(ip, v));
+        break;
+      case 'ip_is_private':
+        rawMatch = Boolean(ip) && isPrivateIp(ip);
+        break;
+      case 'geoip':
+        rawMatch = vals.some(v => {
+          const g = String(v).toLowerCase();
+          if (g === 'private' || g === 'lan') return Boolean(ip) && isPrivateIp(ip);
+          return Boolean(probe.geoip) && probe.geoip.toLowerCase() === g;
+        });
+        break;
+      case 'geosite':
+        rawMatch = Boolean(probe.geosite) && vals.some(v => probe.geosite.toLowerCase() === String(v).toLowerCase());
+        break;
+      case 'port':
+        rawMatch = Number.isFinite(port) && vals.some(v => {
+          const s = String(v);
+          if (s.includes('-') || s.includes(':')) {
+            const [a, b] = s.split(/[-:]/).map(Number);
+            return port >= a && port <= b;
+          }
+          return port === Number(s);
+        });
+        break;
+      case 'port_range':
+        rawMatch = Number.isFinite(port) && vals.some(v => {
+          const [a, b] = String(v).split(/[-:]/).map(Number);
+          return port >= a && port <= b;
+        });
+        break;
+      case 'network':
+        rawMatch = vals.some(v => net === String(v).toLowerCase());
+        break;
+      case 'protocol':
+        rawMatch = vals.some(v => {
+          const p = String(v).toLowerCase();
+          if (p === 'dns') return port === 53;
+          if (p === 'quic') return net === 'udp' && port === 443;
+          return false;
+        });
+        break;
+      case 'process_name':
+        rawMatch = Boolean(proc) && vals.some(v => {
+          const p = String(v).toLowerCase();
+          return proc === p || proc.endsWith('/' + p) || proc.endsWith('\\' + p);
+        });
+        break;
+      default:
+        rawMatch = false;
+    }
+
+    return cond.negate ? !rawMatch : rawMatch;
+  }
+
+  function tracePacket(config, probe) {
+    const t0 = performance.now();
+    const steps = [];
+    let matchedRule = null;
+    let dnsTriggeredAt = null;
+
+    for (const rule of config.rules) {
+      if (matchedRule) {
+        steps.push({ rule, status: 'not_reached', triggeredDns: false });
+        continue;
+      }
+
+      const requiresDestIp = rule.conditions.some(c =>
+        c.type === 'ip_cidr' || c.type === 'geoip' || c.type === 'ip_is_private'
+      );
+      let triggeredDns = false;
+      if (requiresDestIp && !rule.noResolve && probe.domain) {
+        triggeredDns = true;
+        if (!dnsTriggeredAt) dnsTriggeredAt = rule;
+      }
+
+      let isMatch = false;
+      if (rule.logicOp === 'OR') {
+        isMatch = rule.conditions.some(c => matchCondition(c, probe));
+      } else if (rule.logicOp === 'NOT') {
+        isMatch = !rule.conditions.every(c => matchCondition(c, probe));
+      } else {
+        isMatch = rule.conditions.length > 0 && rule.conditions.every(c => matchCondition(c, probe));
+      }
+
+      if (isMatch) {
+        matchedRule = rule;
+        steps.push({ rule, status: 'match', triggeredDns });
+      } else {
+        steps.push({ rule, status: triggeredDns ? 'dns_trigger' : 'skip', triggeredDns });
+      }
+    }
+
+    const finalTarget = matchedRule ? matchedRule.target : '(no catch-all / default)';
+    return {
+      probe,
+      matchedRule,
+      finalTarget,
+      steps,
+      dnsTriggeredAt,
+      elapsedMs: performance.now() - t0
+    };
+  }
+
+  function parseProbeLine(line) {
+    let s = line.trim();
+    if (!s) return null;
+    let network = 'tcp';
+    if (s.endsWith('/udp')) { network = 'udp'; s = s.slice(0, -4); }
+    else if (s.endsWith('/tcp')) { network = 'tcp'; s = s.slice(0, -4); }
+
+    let port = 443;
+    let host = s;
+    // Handle IPv6 with port like [fc00::1]:22 or bare fc00::1:22 or domain:port
+    const bracketM = s.match(/^\[([^\]]+)\]:(\d+)$/);
+    if (bracketM) {
+      host = bracketM[1];
+      port = Number(bracketM[2]);
+    } else if (parseIPv6(s) !== null) {
+      host = s;
+    } else {
+      const lastColon = s.lastIndexOf(':');
+      if (lastColon !== -1 && /^\d+$/.test(s.slice(lastColon + 1))) {
+        const candidateHost = s.slice(0, lastColon);
+        const candidatePort = Number(s.slice(lastColon + 1));
+        if (parseIPv6(candidateHost) !== null || !candidateHost.includes(':')) {
+          host = candidateHost;
+          port = candidatePort;
+        }
+      }
+    }
+
+    const isIp = parseIPv4(host) !== null || parseIPv6(host) !== null;
+    return {
+      raw: line.trim(),
+      domain: isIp ? '' : host,
+      ip: isIp ? host : '',
+      port,
+      network,
+      process: 'curl'
+    };
+  }
+
+  function runBatchProbe(config, textLines) {
+    const results = [];
+    for (const ln of textLines.split(/\r?\n/)) {
+      const probe = parseProbeLine(ln);
+      if (!probe) continue;
+      results.push(tracePacket(config, probe));
+    }
+    return results;
+  }
+
+  // =========================================================================
+  // 7. STATE & UI RENDERING
+  // =========================================================================
+  let currentConfig = null;
+  let currentAudit = [];
+  let currentTrace = null;
+
+  const PRESET_PROBES = [
+    { label: 'docs.google.com:443', domain: 'docs.google.com', ip: '', port: '443', net: 'tcp', proc: 'chrome' },
+    { label: '192.168.1.50:80', domain: '', ip: '192.168.1.50', port: '80', net: 'tcp', proc: 'curl' },
+    { label: 'api.github.com:443', domain: 'api.github.com', ip: '', port: '443', net: 'tcp', proc: 'git' },
+    { label: 'youtube.com:443/udp', domain: 'youtube.com', ip: '', port: '443', net: 'udp', proc: 'chrome' },
+    { label: 'fc00::1:22 (IPv6)', domain: '', ip: 'fc00::1', port: '22', net: 'tcp', proc: 'ssh' },
+    { label: 'systemd-resolved', domain: 'dns.google', ip: '', port: '443', net: 'tcp', proc: 'systemd-resolved' }
+  ];
+
+  function renderQuickChips() {
+    const wrap = document.getElementById('quickChips');
+    wrap.innerHTML = '<span class="chip-label">Быстрые зонды:</span>';
+    for (const p of PRESET_PROBES) {
+      const btn = document.createElement('button');
+      btn.className = 'quick-chip';
+      btn.type = 'button';
+      btn.textContent = p.label;
+      btn.addEventListener('click', () => {
+        document.getElementById('probeDomain').value = p.domain;
+        document.getElementById('probeIp').value = p.ip;
+        document.getElementById('probePort').value = p.port;
+        document.getElementById('probeNet').value = p.net;
+        document.getElementById('probeProcess').value = p.proc;
+        runLiveTrace();
+      });
+      wrap.appendChild(btn);
+    }
+  }
+
+  function getProbeFromUi() {
+    return {
+      domain: document.getElementById('probeDomain').value.trim(),
+      ip: document.getElementById('probeIp').value.trim(),
+      port: document.getElementById('probePort').value.trim() || '443',
+      network: document.getElementById('probeNet').value,
+      process: document.getElementById('probeProcess').value.trim()
+    };
+  }
+
+  function renderFlowSvg(trace, config) {
+    const svg = document.getElementById('flowSvg');
+    const p = trace.probe;
+    const hostLabel = p.domain || p.ip || '(empty)';
+    const protoLabel = `${p.network.toUpperCase()} :${p.port}${p.process ? ' · ' + p.process : ''}`;
+
+    const hasDnsLeak = Boolean(trace.dnsTriggeredAt);
+    const dnsColor = hasDnsLeak ? '#f59e0b' : '#22c55e';
+    const dnsTitle = hasDnsLeak ? 'DNS LEAK TRIGGER' : (config.dns.mode || 'DNS CLEAN');
+    const dnsSub = hasDnsLeak
+      ? `Rule #${trace.dnsTriggeredAt.idx + 1} forced DNS!`
+      : (p.domain ? 'No premature IP lookup' : 'Direct IP probe');
+
+    const ruleTitle = trace.matchedRule ? `Rule #${trace.matchedRule.idx + 1} (${trace.matchedRule.kind})` : 'No Rule Matched';
+    const ruleSub = trace.matchedRule ? `line ${trace.matchedRule.lineNo}` : 'check fallback';
+
+    const target = trace.finalTarget;
+    const isUndef = trace.matchedRule && !config.targets.has(target);
+    const outColor = isUndef ? '#ef4444' : (/block|reject/i.test(target) ? '#f87171' : (/direct/i.test(target) ? '#22c55e' : '#38bdf8'));
+
+    svg.innerHTML = `
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+        </marker>
+      </defs>
+      <rect x="10" y="20" width="185" height="76" rx="8" fill="#161d2b" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="24" y="42" fill="#8b9bb4" font-family="ui-monospace, monospace" font-size="10">1. CLIENT PROBE</text>
+      <text x="24" y="63" fill="#e6edf7" font-family="ui-monospace, monospace" font-size="13" font-weight="700">${escHtml(hostLabel.slice(0, 20))}</text>
+      <text x="24" y="82" fill="#7dd3fc" font-family="ui-monospace, monospace" font-size="11">${escHtml(protoLabel.slice(0, 24))}</text>
+
+      <line x1="195" y1="58" x2="232" y2="58" stroke="#475569" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="235" y="20" width="195" height="76" rx="8" fill="#161d2b" stroke="${dnsColor}" stroke-width="1.5"/>
+      <text x="249" y="42" fill="#8b9bb4" font-family="ui-monospace, monospace" font-size="10">2. DNS / NO-RESOLVE</text>
+      <text x="249" y="63" fill="${dnsColor}" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">${escHtml(dnsTitle.slice(0, 22))}</text>
+      <text x="249" y="82" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="11">${escHtml(dnsSub.slice(0, 26))}</text>
+
+      <line x1="430" y1="58" x2="467" y2="58" stroke="#475569" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="470" y="20" width="195" height="76" rx="8" fill="#161d2b" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="484" y="42" fill="#8b9bb4" font-family="ui-monospace, monospace" font-size="10">3. MATCHED RULE</text>
+      <text x="484" y="63" fill="#e6edf7" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">${escHtml(ruleTitle.slice(0, 23))}</text>
+      <text x="484" y="82" fill="#c4b5fd" font-family="ui-monospace, monospace" font-size="11">${escHtml(ruleSub)} (${trace.steps.findIndex(s => s.status === 'match') + 1}/${config.rules.length} checked)</text>
+
+      <line x1="665" y1="58" x2="702" y2="58" stroke="#475569" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="705" y="20" width="165" height="76" rx="8" fill="#161d2b" stroke="${outColor}" stroke-width="2"/>
+      <text x="719" y="42" fill="#8b9bb4" font-family="ui-monospace, monospace" font-size="10">4. OUTBOUND</text>
+      <text x="719" y="66" fill="${outColor}" font-family="ui-monospace, monospace" font-size="15" font-weight="700">${escHtml(target.slice(0, 16))}</text>
+      <text x="719" y="83" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10.5">${isUndef ? 'UNDEFINED TARGET!' : trace.elapsedMs.toFixed(2) + ' ms'}</text>
+    `;
+  }
+
+  function renderKpis(config, audit) {
+    document.getElementById('detectedFormatBadge').textContent = config.format;
+    document.getElementById('kpiFormat').textContent = config.format;
+    document.getElementById('kpiRulesCount').textContent = String(config.rules.length);
+    document.getElementById('kpiTargetsSub').textContent = `Целей: ${config.declaredTargets.slice(0, 4).join(', ')}`;
+
+    const crit = audit.filter(a => a.severity === 'critical').length;
+    const warn = audit.filter(a => a.severity === 'warning').length;
+    const aBadge = document.getElementById('kpiAuditBadge');
+    aBadge.textContent = crit > 0 ? `${crit} CRIT` : (warn > 0 ? `${warn} WARN` : 'CLEAN');
+    aBadge.className = 'badge ' + (crit > 0 ? 'err' : (warn > 0 ? 'warn' : 'ok'));
+    document.getElementById('kpiAuditCount').textContent = String(audit.length);
+    document.getElementById('kpiAuditSub').textContent = `${crit} критических, ${warn} предупреждений`;
+    document.getElementById('tabAuditCount').textContent = String(audit.length);
+
+    const shadowed = config.rules.filter(r => r.shadowedBy !== null).length;
+    const sBadge = document.getElementById('kpiShadowBadge');
+    sBadge.textContent = shadowed > 0 ? 'SHADOWED' : 'OK';
+    sBadge.className = 'badge ' + (shadowed > 0 ? 'warn' : 'ok');
+    document.getElementById('kpiShadowCount').textContent = String(shadowed);
+    document.getElementById('kpiShadowSub').textContent = shadowed > 0 ? 'Мёртвые правила ниже более широких' : 'Перекрытых правил не найдено';
+
+    const dnsLeaks = audit.filter(a => a.code === 'MISSING_NO_RESOLVE' || a.code === 'DNS_BOOTSTRAP_LOOP' || a.code === 'SINGBOX_DNS_RESOLVER').length;
+    const dBadge = document.getElementById('kpiDnsBadge');
+    dBadge.textContent = dnsLeaks > 0 ? `${dnsLeaks} РИСК` : 'OK';
+    dBadge.className = 'badge ' + (dnsLeaks > 0 ? 'err' : 'ok');
+    document.getElementById('kpiDnsMode').textContent = config.dns.enabled ? (config.dns.mode || 'enabled') : 'off / system';
+    document.getElementById('kpiDnsSub').textContent = `${config.dns.nameservers.length} upstream, ${config.dns.fakeIpFilter.length} fake-ip filter`;
+  }
+
+  function renderWaterfall() {
+    if (!currentTrace) return;
+    const tbody = document.getElementById('waterfallTbody');
+    const q = document.getElementById('wfSearch').value.trim().toLowerCase();
+    const mode = document.getElementById('wfFilterMode').value;
+
+    tbody.innerHTML = '';
+    for (const st of currentTrace.steps) {
+      const r = st.rule;
+      if (mode === 'until_match' && st.status === 'not_reached') continue;
+      if (mode === 'issues' && r.shadowedBy === null && r.issues.length === 0 && !st.triggeredDns) continue;
+      if (q && !r.raw.toLowerCase().includes(q) && !r.target.toLowerCase().includes(q) && !String(r.lineNo).includes(q)) continue;
+
+      const tr = document.createElement('tr');
+      if (st.status === 'match') tr.className = 'step-match';
+      else if (st.triggeredDns) tr.className = 'step-dns';
+      else if (r.shadowedBy !== null) tr.className = 'step-shadowed';
+
+      const statusPills = [];
+      if (st.status === 'match') statusPills.push('<span class="badge ok">MATCH</span>');
+      else if (st.status === 'not_reached') statusPills.push('<span class="badge">пропущено</span>');
+      else statusPills.push('<span class="badge">skip</span>');
+
+      if (st.triggeredDns) statusPills.push('<span class="badge warn">DNS LEAK!</span>');
+      if (r.shadowedBy !== null) statusPills.push(`<span class="badge err">shadowed by #${r.shadowedBy + 1}</span>`);
+      for (const iss of r.issues) {
+        if (iss.code === 'UNDEFINED_TARGET') statusPills.push('<span class="badge err">NO TARGET</span>');
+      }
+
+      const condDesc = r.conditions.map(c =>
+        `${c.negate ? '!' : ''}${c.type}:${Array.isArray(c.value) ? c.value.join('|') : c.value}`
+      ).join(` ${r.logicOp} `);
+
+      tr.innerHTML = `
+        <td>${r.idx + 1}</td>
+        <td style="color:var(--text-dim)">${r.lineNo}</td>
+        <td style="color:var(--text-muted); max-width:210px; word-break:break-word;">${escHtml(condDesc)}</td>
+        <td class="rule-raw">${escHtml(r.raw)}${r.noResolve ? ' <span class="badge">no-resolve</span>' : ''}</td>
+        <td><strong>${escHtml(r.target)}</strong></td>
+        <td><div style="display:flex; flex-wrap:wrap; gap:4px;">${statusPills.join('')}</div></td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+
+  function renderAuditList() {
+    const wrap = document.getElementById('auditList');
+    wrap.innerHTML = '';
+    if (currentAudit.length === 0) {
+      wrap.innerHTML = '<div class="audit-card info"><div class="audit-title"><span class="badge ok">CLEAN</span>Проблем не обнаружено</div><div class="audit-detail">Перекрытий правил, циклов DNS и опечаток в outbound не найдено.</div></div>';
+      return;
+    }
+
+    for (const iss of currentAudit) {
+      const card = document.createElement('div');
+      card.className = 'audit-card ' + iss.severity;
+      const badgeCls = iss.severity === 'critical' ? 'err' : (iss.severity === 'warning' ? 'warn' : 'accent');
+      card.innerHTML = `
+        <div class="audit-head">
+          <div class="audit-title">
+            <span class="badge ${badgeCls}">${escHtml(iss.severity.toUpperCase())}</span>
+            <span>${escHtml(iss.title)}</span>
+          </div>
+          ${iss.lineNo ? `<span class="badge">строка ${iss.lineNo}</span>` : ''}
+        </div>
+        <div class="audit-detail">${escHtml(iss.detail)}</div>
+        <div class="audit-fix">Fix: ${escHtml(iss.fix)}</div>
+      `;
+      wrap.appendChild(card);
+    }
+  }
+
+  function runBatchUi() {
+    if (!currentConfig) return;
+    const text = document.getElementById('batchInput').value;
+    const rows = runBatchProbe(currentConfig, text);
+    const tbody = document.getElementById('batchTbody');
+    tbody.innerHTML = '';
+    for (const r of rows) {
+      const tr = document.createElement('tr');
+      const targetColor = /block|reject/i.test(r.finalTarget) ? 'err' : (/direct/i.test(r.finalTarget) ? 'ok' : 'accent');
+      tr.innerHTML = `
+        <td>${escHtml(r.probe.raw)}</td>
+        <td><span class="badge ${targetColor}">${escHtml(r.finalTarget)}</span></td>
+        <td style="color:#dbeafe">${r.matchedRule ? `#${r.matchedRule.idx + 1}: ${escHtml(r.matchedRule.raw)}` : '—'}</td>
+        <td>${r.dnsTriggeredAt ? `<span class="badge warn">Да (правило #${r.dnsTriggeredAt.idx + 1})</span>` : '<span class="badge ok">Нет</span>'}</td>
+      `;
+      tbody.appendChild(tr);
+    }
+  }
+
+  function runLiveTrace() {
+    if (!currentConfig) return;
+    const probe = getProbeFromUi();
+    currentTrace = tracePacket(currentConfig, probe);
+    const vBadge = document.getElementById('traceVerdictBadge');
+    vBadge.textContent = `${currentTrace.finalTarget}${currentTrace.dnsTriggeredAt ? ' · ⚠ DNS LEAK' : ''}`;
+    vBadge.className = 'badge ' + (currentTrace.dnsTriggeredAt ? 'warn' : 'ok');
+    renderFlowSvg(currentTrace, currentConfig);
+    renderWaterfall();
+  }
+
+  function analyzeCurrentEditor() {
+    const text = document.getElementById('configEditor').value;
+    const linesCount = text ? text.split(/\r?\n/).length : 0;
+    document.getElementById('editorStats').textContent = `${linesCount} строк · ${text.length} байт`;
+
+    const forced = document.getElementById('formatSelect').value;
+    currentConfig = parseConfig(text, forced);
+
+    const errBox = document.getElementById('parseErrorBox');
+    if (currentConfig.parseErrors.length > 0) {
+      errBox.textContent = currentConfig.parseErrors.join('\n');
+      errBox.classList.add('visible');
+    } else {
+      errBox.classList.remove('visible');
+      errBox.textContent = '';
+    }
+
+    currentAudit = runStaticAudit(currentConfig);
+    renderKpis(currentConfig, currentAudit);
+    renderAuditList();
+    runLiveTrace();
+    runBatchUi();
+  }
+
+  // =========================================================================
+  // 8. EXPORT & EVENT HANDLERS
+  // =========================================================================
+  function buildMarkdownReport() {
+    if (!currentConfig) return '';
+    return [
+      `## Proxy Route & DNS-Leak Audit (${currentConfig.format})`,
+      `- **Rules:** ${currentConfig.rules.length} | **Shadowed:** ${currentConfig.rules.filter(r => r.shadowedBy !== null).length} | **Audit Issues:** ${currentAudit.length}`,
+      currentTrace ? `- **Probe:** \`${currentTrace.probe.domain || currentTrace.probe.ip}:${currentTrace.probe.port}/${currentTrace.probe.network}\` → **${currentTrace.finalTarget}** (Rule #${currentTrace.matchedRule ? currentTrace.matchedRule.idx + 1 : '?'}${currentTrace.dnsTriggeredAt ? ', DNS leak triggered at #' + (currentTrace.dnsTriggeredAt.idx + 1) : ''})` : '',
+      '',
+      '### Audit Findings',
+      ...(currentAudit.length
+        ? currentAudit.map(a => `- **[${a.severity.toUpperCase()}]** ${a.title}${a.lineNo ? ` (line ${a.lineNo})` : ''}: ${a.detail}`)
+        : ['- No issues detected.'])
+    ].filter(Boolean).join('\n');
+  }
+
+  // Demo buttons
+  document.querySelectorAll('.demo-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.demo-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const kind = btn.getAttribute('data-demo');
+      document.getElementById('formatSelect').value = 'auto';
+      document.getElementById('configEditor').value = DEMO_CONFIGS[kind];
+      if (kind === 'dae') {
+        document.getElementById('probeDomain').value = 'api.github.com';
+        document.getElementById('probeIp').value = '';
+        document.getElementById('probePort').value = '443';
+        document.getElementById('probeNet').value = 'tcp';
+        document.getElementById('probeProcess').value = 'git';
+      } else {
+        document.getElementById('probeDomain').value = 'docs.google.com';
+        document.getElementById('probeIp').value = '';
+        document.getElementById('probePort').value = '443';
+        document.getElementById('probeNet').value = 'tcp';
+        document.getElementById('probeProcess').value = 'chrome';
+      }
+      analyzeCurrentEditor();
+      showToast(`Загружен демо-конфиг ${kind}`);
+    });
+  });
+
+  // Drag & Drop
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+  document.getElementById('btnPickFile').addEventListener('click', () => fileInput.click());
+  function loadFileObj(f) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      document.querySelectorAll('.demo-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('formatSelect').value = 'auto';
+      document.getElementById('configEditor').value = String(reader.result || '');
+      analyzeCurrentEditor();
+      showToast(`Загружен файл ${f.name}`);
+    };
+    reader.readAsText(f);
+  }
+  fileInput.addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) loadFileObj(f);
+    fileInput.value = '';
+  });
+  ['dragenter', 'dragover'].forEach(ev => dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.add('dragover'); }));
+  ['dragleave', 'drop'].forEach(ev => dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); }));
+  dropZone.addEventListener('drop', (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) loadFileObj(f);
+  });
+
+  // Tabs
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-tab');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + target).classList.add('active');
+    });
+  });
+
+  // Live Listeners
+  document.getElementById('btnAnalyze').addEventListener('click', analyzeCurrentEditor);
+  document.getElementById('formatSelect').addEventListener('change', analyzeCurrentEditor);
+  let editTimer = null;
+  document.getElementById('configEditor').addEventListener('input', () => {
+    clearTimeout(editTimer);
+    editTimer = setTimeout(analyzeCurrentEditor, 280);
+  });
+
+  ['probeDomain', 'probeIp', 'probePort', 'probeProcess'].forEach(id => {
+    document.getElementById(id).addEventListener('input', runLiveTrace);
+  });
+  document.getElementById('probeNet').addEventListener('change', runLiveTrace);
+  document.getElementById('wfSearch').addEventListener('input', renderWaterfall);
+  document.getElementById('wfFilterMode').addEventListener('change', renderWaterfall);
+  document.getElementById('btnRunBatch').addEventListener('click', runBatchUi);
+
+  document.getElementById('btnCopyMd').addEventListener('click', async () => {
+    const md = buildMarkdownReport();
+    try {
+      await navigator.clipboard.writeText(md);
+      showToast('Markdown-отчёт скопирован');
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = md; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+      showToast('Markdown-отчёт скопирован');
+    }
+  });
+
+  document.getElementById('btnExportJson').addEventListener('click', () => {
+    const payload = {
+      format: currentConfig.format,
+      rulesCount: currentConfig.rules.length,
+      audit: currentAudit,
+      trace: currentTrace ? {
+        probe: currentTrace.probe,
+        finalTarget: currentTrace.finalTarget,
+        matchedRuleIdx: currentTrace.matchedRule ? currentTrace.matchedRule.idx : null,
+        dnsTriggeredAtIdx: currentTrace.dnsTriggeredAt ? currentTrace.dnsTriggeredAt.idx : null
+      } : null
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `route-audit-${currentConfig.format}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('JSON-отчёт скачан');
+  });
+
+  // Init with Demo 1 (10-Second Aha!)
+  renderQuickChips();
+  document.getElementById('configEditor').value = DEMO_CONFIGS.mihomo;
+  analyzeCurrentEditor();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>GGUF &amp; Safetensors X-Ray — Мгновенный рентген весов LLM</title>
+  <link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;GGUF &amp; Safetensors X-Ray&quot;,&quot;short_name&quot;:&quot;GGUF X-Ray&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#0f172a&quot;,&quot;theme_color&quot;:&quot;#8b5cf6&quot;}" />
+  <style>
+    :root { --bg:#0b1120; --surface:#111827; --surface2:#1e293b; --border:#334155; --text:#f1f5f9; --muted:#94a3b8; --accent:#8b5cf6; --mono:ui-monospace,Consolas,monospace; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    header { display:flex; justify-content:space-between; align-items:center; padding:12px 20px; background:var(--surface); border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap; }
+    .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(139,92,246,.15); color:#c4b5fd; border:1px solid rgba(139,92,246,.4); }
+    button { background:var(--surface2); color:var(--text); border:1px solid var(--border); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; }
+    button.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:700; }
+    main { flex:1; padding:16px 20px; max-width:1300px; width:100%; margin:0 auto; display:grid; gap:14px; }
+    .drop { border:2px dashed var(--border); border-radius:10px; padding:24px; text-align:center; background:var(--surface); cursor:pointer; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; }
+    .kpi { font-size:20px; font-weight:700; font-family:var(--mono); margin-top:4px; color:#c4b5fd; }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+    .panel-head { padding:10px 14px; background:var(--surface2); border-bottom:1px solid var(--border); font-weight:600; font-size:13px; }
+    pre { margin:0; padding:12px; font-family:var(--mono); font-size:12px; max-height:380px; overflow:auto; white-space:pre-wrap; word-break:break-all; }
+    .muted { color:var(--muted); font-size:12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:10px;font-weight:700;">
+      <span>🩻 GGUF &amp; Safetensors X-Ray</span>
+      <span class="badge">FILE:// READY</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button id="btn-demo" class="primary">⚡ Демо-заголовок GGUF</button>
+      <button id="btn-open">📂 Открыть .gguf / .safetensors</button>
+      <button id="btn-fs">⛶ Полный экран</button>
+    </div>
+  </header>
+  <main>
+    <div id="drop" class="drop">
+      <strong>Перетащите .gguf или .safetensors файл любого размера (хоть 70 ГБ)</strong>
+      <div class="muted">Через File.slice() читается только заголовок (первые 64 KB–2 MB) — мгновенно и без расхода RAM</div>
+      <input id="file-in" type="file" accept=".gguf,.safetensors" hidden />
+    </div>
+    <div class="kpis">
+      <div class="card"><div class="muted">Формат</div><div id="k-fmt" class="kpi">—</div></div>
+      <div class="card"><div class="muted">Версия / Тензоры</div><div id="k-cnt" class="kpi">—</div></div>
+      <div class="card"><div class="muted">Размер файла</div><div id="k-size" class="kpi">—</div></div>
+      <div class="card"><div class="muted">Оценка VRAM (Q4/FP16)</div><div id="k-vram" class="kpi">—</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span>Метаданные, архитектура и chat_template</span></div>
+      <pre id="meta-out">Ожидание файла...</pre>
+    </div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+
+    async function inspectFile(f) {
+      $('k-size').textContent = (f.size / (1024 ** 3)).toFixed(2) + ' GB';
+      $('k-vram').textContent = ((f.size / (1024 ** 3)) * 1.15).toFixed(2) + ' GB';
+      const head = await f.slice(0, Math.min(f.size, 2 * 1024 * 1024)).arrayBuffer();
+      const dv = new DataView(head);
+      const magic = new TextDecoder().decode(new Uint8Array(head, 0, 4));
+
+      if (magic === 'GGUF') {
+        const version = dv.getUint32(4, true);
+        const tensorCount = Number(dv.getBigUint64(8, true));
+        const kvCount = Number(dv.getBigUint64(16, true));
+        $('k-fmt').textContent = 'GGUF';
+        $('k-cnt').textContent = `v${version} / ${tensorCount} tensors`;
+        $('meta-out').textContent = `GGUF Header:\n- Version: ${version}\n- Tensors: ${tensorCount}\n- Metadata KV pairs: ${kvCount}\n\n(Для полного дампа KV-пар заголовок прочитан через File.slice(0, 2MB) за <10мс)`;
+      } else {
+        const len = Number(dv.getBigUint64(0, true));
+        $('k-fmt').textContent = 'Safetensors';
+        if (len > 0 && len < 2 * 1024 * 1024) {
+          const jsonStr = new TextDecoder().decode(new Uint8Array(head, 8, len));
+          const parsed = JSON.parse(jsonStr);
+          const keys = Object.keys(parsed).filter(k => k !== '__metadata__');
+          $('k-cnt').textContent = `${keys.length} tensors`;
+          $('meta-out').textContent = JSON.stringify({ metadata: parsed.__metadata__ || {}, sampleTensors: keys.slice(0, 20) }, null, 2);
+        }
+      }
+    }
+
+    $('btn-demo').onclick = () => {
+      $('k-fmt').textContent = 'GGUF';
+      $('k-cnt').textContent = 'v3 / 291 tensors';
+      $('k-size').textContent = '4.68 GB';
+      $('k-vram').textContent = '5.38 GB';
+      $('meta-out').textContent = JSON.stringify({
+        'general.architecture': 'llama',
+        'general.name': 'Qwen2.5-7B-Instruct-Q4_K_M',
+        'llama.context_length': 32768,
+        'llama.embedding_length': 3584,
+        'tokenizer.chat_template': '{% for message in messages %}<|im_start|>{{ message.role }}\\n{{ message.content }}<|im_end|>\\n{% endfor %}'
+      }, null, 2);
+    };
+
+    $('drop').onclick = () => $('file-in').click();
+    $('btn-open').onclick = () => $('file-in').click();
+    $('file-in').onchange = e => e.target.files[0] && inspectFile(e.target.files[0]);
+    ['dragenter','dragover'].forEach(ev => $('drop').addEventListener(ev, e => e.preventDefault()));
+    $('drop').addEventListener('drop', e => { e.preventDefault(); e.dataTransfer.files[0] && inspectFile(e.dataTransfer.files[0]); });
+    $('btn-fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  </script>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090d16" />
+  <title>AirGap-PCAP &amp; HAR Forensics — Офлайн-анализ сетевых дампов</title>
+  <link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;AirGap-PCAP &amp; HAR Forensics&quot;,&quot;short_name&quot;:&quot;AirGap PCAP&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#090d16&quot;,&quot;theme_color&quot;:&quot;#10b981&quot;}" />
+  <style>
+    :root { --bg:#090d16; --surface:#111827; --surface2:#1f2937; --border:#374151; --text:#f3f4f6; --muted:#9ca3af; --accent:#10b981; --warn:#f59e0b; --err:#ef4444; --mono:ui-monospace,Consolas,monospace; }
+    [data-theme="light"] { --bg:#f8fafc; --surface:#fff; --surface2:#f1f5f9; --border:#cbd5e1; --text:#0f172a; --muted:#475569; --accent:#059669; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    header { display:flex; justify-content:space-between; align-items:center; padding:12px 20px; background:var(--surface); border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap; }
+    .brand { font-weight:700; display:flex; align-items:center; gap:8px; }
+    .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(16,185,129,.15); color:var(--accent); border:1px solid rgba(16,185,129,.4); }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; }
+    button { background:var(--surface2); color:var(--text); border:1px solid var(--border); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; }
+    button:hover { border-color:var(--accent); }
+    button.primary { background:var(--accent); color:#052e16; border-color:var(--accent); font-weight:700; }
+    main { flex:1; padding:16px 20px; max-width:1440px; width:100%; margin:0 auto; display:grid; gap:14px; }
+    .drop { border:2px dashed var(--border); border-radius:10px; padding:22px; text-align:center; background:var(--surface); cursor:pointer; }
+    .drop.drag { border-color:var(--accent); background:rgba(16,185,129,.08); }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px; }
+    .kpi { font-size:24px; font-weight:700; font-family:var(--mono); margin-top:4px; }
+    .toolbar { display:flex; gap:10px; flex-wrap:wrap; }
+    input[type="text"] { flex:1; min-width:220px; padding:8px 12px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-family:var(--mono); font-size:13px; }
+    .split { display:grid; grid-template-columns: 1.2fr 1fr; gap:14px; }
+    @media(max-width:900px){ .split{ grid-template-columns:1fr; } }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
+    .panel-head { padding:10px 14px; background:var(--surface2); border-bottom:1px solid var(--border); font-weight:600; font-size:13px; display:flex; justify-content:space-between; }
+    table { width:100%; border-collapse:collapse; font-size:12px; font-family:var(--mono); }
+    th, td { padding:8px 10px; border-bottom:1px solid var(--border); text-align:left; }
+    tr:hover { background:rgba(16,185,129,.08); cursor:pointer; }
+    .pill { padding:2px 6px; border-radius:4px; font-size:11px; background:rgba(239,68,68,.15); color:var(--err); }
+    .pill.ok { background:rgba(16,185,129,.15); color:var(--accent); }
+    pre { margin:0; padding:12px; font-size:12px; font-family:var(--mono); overflow:auto; max-height:360px; white-space:pre-wrap; word-break:break-all; }
+    .muted { color:var(--muted); font-size:12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span>🕵️ AirGap-PCAP &amp; HAR Forensics</span><span class="badge">FILE:// READY</span></div>
+    <div class="actions">
+      <button id="btn-demo" class="primary">⚡ Демо HAR/PCAP</button>
+      <button id="btn-open">📂 Открыть .har / .pcap</button>
+      <button id="btn-export">💾 Экспорт IOC (JSON)</button>
+      <button id="btn-theme">🌓 Тема</button>
+      <button id="btn-fs">⛶ Полный экран</button>
+    </div>
+  </header>
+  <main>
+    <div id="drop" class="drop">
+      <strong>Перетащите .har, .pcap или .pcapng файл сюда</strong>
+      <div class="muted">100% офлайн-разбор в браузере: поиск JWT, Basic Auth, API-ключей, доменов и подозрительных эндпоинтов</div>
+      <input id="file-in" type="file" accept=".har,.pcap,.pcapng,.json" hidden />
+    </div>
+    <div class="kpis">
+      <div class="card"><div class="muted">Запросов / Пакетов</div><div id="k-total" class="kpi">0</div></div>
+      <div class="card"><div class="muted">Уникальных хостов</div><div id="k-hosts" class="kpi">0</div></div>
+      <div class="card"><div class="muted">Найдено секретов / JWT</div><div id="k-sec" class="kpi" style="color:var(--err)">0</div></div>
+      <div class="card"><div class="muted">Ошибок (4xx/5xx)</div><div id="k-err" class="kpi" style="color:var(--warn)">0</div></div>
+    </div>
+    <div class="toolbar">
+      <input id="filter" type="text" placeholder="Фильтр по URL, методу, IP или RegExp (например: /api|token|eyJ/)..." />
+    </div>
+    <div class="split">
+      <div class="panel">
+        <div class="panel-head"><span>Сессии / Пакеты</span><span id="count-lbl" class="muted">0</span></div>
+        <div style="overflow:auto; max-height:420px;">
+          <table><thead><tr><th>#</th><th>Метод/Прото</th><th>Хост / URL</th><th>Статус</th><th>Секреты</th></tr></thead><tbody id="rows"></tbody></table>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><span>Инспектор пакета &amp; Извлечённые IOC</span></div>
+        <pre id="inspector">Выберите строку слева для детального разбора...</pre>
+      </div>
+    </div>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    let records = [];
+
+    function scanSecrets(str) {
+      const found = [];
+      if (/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/.test(str)) found.push('JWT');
+      if (/Bearer\s+[A-Za-z0-9._-]{12,}/i.test(str)) found.push('Bearer');
+      if (/Basic\s+[A-Za-z0-9+/=]{8,}/i.test(str)) found.push('BasicAuth');
+      if (/(?:api[_-]?key|secret|token|password)["'=:\s]+[A-Za-z0-9_-]{8,}/i.test(str)) found.push('API_KEY');
+      return found;
+    }
+
+    function parseHAR(text) {
+      const har = JSON.parse(text);
+      const entries = har.log?.entries || [];
+      return entries.map((e, i) => {
+        const raw = JSON.stringify(e);
+        const u = new URL(e.request.url);
+        return {
+          id: i + 1, proto: e.request.method, host: u.host, target: u.pathname + u.search,
+          status: e.response?.status || 0, secrets: scanSecrets(raw), raw: e
+        };
+      });
+    }
+
+    function parsePCAP(buf) {
+      const dv = new DataView(buf);
+      const magic = dv.getUint32(0, true);
+      const le = magic === 0xa1b2c3d4;
+      let off = 24, idx = 1, out = [];
+      while (off + 16 <= buf.byteLength && idx <= 500) {
+        const inclLen = dv.getUint32(off + 8, le);
+        off += 16;
+        if (off + inclLen > buf.byteLength) break;
+        const slice = new Uint8Array(buf, off, inclLen);
+        const ascii = new TextDecoder('latin1').decode(slice).replace(/[^\x20-\x7E]/g, '.');
+        const urls = ascii.match(/(?:GET|POST|PUT|DELETE|HTTP\/1\.[01])\s+[^\s]+/g);
+        out.push({
+          id: idx++, proto: 'RAW/TCP', host: 'Packet #' + (idx - 1),
+          target: urls ? urls[0] : `${inclLen} bytes`, status: 200,
+          secrets: scanSecrets(ascii), raw: { length: inclLen, asciiPreview: ascii.slice(0, 1200) }
+        });
+        off += inclLen;
+      }
+      return out;
+    }
+
+    function render() {
+      const q = $('filter').value.trim();
+      let re = null;
+      try { if (q) re = new RegExp(q, 'i'); } catch {}
+      const filtered = records.filter(r => !re || re.test(r.host + r.target + r.proto + JSON.stringify(r.raw)));
+      $('count-lbl').textContent = `${filtered.length} / ${records.length}`;
+      $('k-total').textContent = records.length;
+      $('k-hosts').textContent = new Set(records.map(r => r.host)).size;
+      $('k-sec').textContent = records.filter(r => r.secrets.length > 0).length;
+      $('k-err').textContent = records.filter(r => r.status >= 400).length;
+
+      $('rows').innerHTML = filtered.map(r => `
+        <tr data-id="${r.id}">
+          <td>${r.id}</td><td>${r.proto}</td>
+          <td title="${r.host}${r.target}">${r.host}${r.target.slice(0, 48)}</td>
+          <td>${r.status}</td>
+          <td>${r.secrets.length ? r.secrets.map(s => `<span class="pill">${s}</span>`).join(' ') : '<span class="pill ok">CLEAN</span>'}</td>
+        </tr>
+      `).join('');
+      $('rows').querySelectorAll('tr').forEach(tr => tr.onclick = () => {
+        const item = records.find(x => x.id == tr.dataset.id);
+        $('inspector').textContent = JSON.stringify(item.raw, null, 2);
+      });
+    }
+
+    async function handleFile(f) {
+      if (f.name.endsWith('.har') || f.name.endsWith('.json')) {
+        records = parseHAR(await f.text());
+      } else {
+        records = parsePCAP(await f.arrayBuffer());
+      }
+      render();
+    }
+
+    $('btn-demo').onclick = () => {
+      const demoHar = {
+        log: { entries: [
+          { request: { method: 'POST', url: 'https://auth.corp.local/api/login', headers: [{ name: 'Authorization', value: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiJ9.sig' }] }, response: { status: 200 } },
+          { request: { method: 'GET', url: 'https://api.internal/v1/users?api_key=sk_live_998877665544' }, response: { status: 403 } },
+          { request: { method: 'GET', url: 'https://cdn.example.com/app.js' }, response: { status: 200 } }
+        ] }
+      };
+      records = parseHAR(JSON.stringify(demoHar));
+      render();
+    };
+
+    $('drop').onclick = () => $('file-in').click();
+    $('btn-open').onclick = () => $('file-in').click();
+    $('file-in').onchange = e => e.target.files[0] && handleFile(e.target.files[0]);
+    ['dragenter','dragover'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.add('drag'); }));
+    ['dragleave','drop'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.remove('drag'); }));
+    $('drop').addEventListener('drop', e => e.dataTransfer.files[0] && handleFile(e.dataTransfer.files[0]));
+    $('filter').oninput = render;
+    $('btn-export').onclick = () => {
+      const iocs = records.filter(r => r.secrets.length > 0);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(iocs, null, 2)], { type: 'application/json' }));
+      a.download = 'airgap-iocs.json';
+      a.click();
+    };
+    $('btn-theme').onclick = () => document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+    $('btn-fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  </script>
+</body>
+</html>

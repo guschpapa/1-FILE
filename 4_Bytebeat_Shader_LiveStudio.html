@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090d16" />
+  <title>Bytebeat &amp; Shader Live-Studio — Лайвкодинг и запись видео</title>
+  <link rel="manifest" href="data:application/manifest+json,{&quot;name&quot;:&quot;Bytebeat &amp; Shader Live-Studio&quot;,&quot;short_name&quot;:&quot;Bytebeat Studio&quot;,&quot;start_url&quot;:&quot;.&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#090d16&quot;,&quot;theme_color&quot;:&quot;#ec4899&quot;}" />
+  <style>
+    :root { --bg:#090d16; --surface:#111827; --surface2:#1e293b; --border:#334155; --text:#f8fafc; --accent:#ec4899; --mono:ui-monospace,Consolas,monospace; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    header { display:flex; justify-content:space-between; align-items:center; padding:10px 18px; background:var(--surface); border-bottom:1px solid var(--border); gap:10px; flex-wrap:wrap; }
+    .badge { font-size:11px; padding:2px 8px; border-radius:999px; background:rgba(236,72,153,.15); color:var(--accent); border:1px solid rgba(236,72,153,.4); }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; }
+    button { background:var(--surface2); color:var(--text); border:1px solid var(--border); padding:7px 12px; border-radius:8px; cursor:pointer; font-size:13px; }
+    button.primary { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:700; }
+    main { flex:1; display:grid; grid-template-columns: 1fr 1.2fr; gap:12px; padding:12px; }
+    @media(max-width:900px){ main{ grid-template-columns:1fr; } }
+    .editors { display:grid; gap:12px; }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; }
+    .panel-head { padding:8px 12px; background:var(--surface2); border-bottom:1px solid var(--border); font-size:12px; font-weight:600; display:flex; justify-content:space-between; }
+    textarea { flex:1; min-height:130px; background:#05080f; color:#a5f3fc; border:0; padding:12px; font-family:var(--mono); font-size:13px; resize:vertical; outline:none; }
+    canvas { width:100%; height:100%; min-height:360px; background:#000; border-radius:10px; border:1px solid var(--border); display:block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:10px;font-weight:700;">
+      <span>🎛️ Bytebeat &amp; Shader Live-Studio</span>
+      <span class="badge">FILE:// READY</span>
+    </div>
+    <div class="actions">
+      <button id="btn-play" class="primary">▶ Старт / Обновить</button>
+      <button id="btn-stop">⏹ Стоп</button>
+      <button id="btn-rec">⏺ Запись WebM</button>
+      <button id="btn-fs">⛶ Полный экран</button>
+    </div>
+  </header>
+  <main>
+    <div class="editors">
+      <div class="panel">
+        <div class="panel-head"><span>Bytebeat формула f(t) (8000 Hz)</span></div>
+        <textarea id="bb-code">(t * ((t >> 12 | t >> 8) & 63 & t >> 4))</textarea>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><span>WebGL2 Fragment Shader (u_time, u_audio)</span></div>
+        <textarea id="gl-code">precision highp float;
+uniform vec2 u_res;
+uniform float u_time;
+uniform float u_audio;
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
+  float d = length(uv);
+  float c = sin(d * 18.0 - u_time * 3.0 + u_audio * 6.0);
+  gl_FragColor = vec4(0.5 + 0.5*c, 0.2 + u_audio, 0.7 - 0.4*c, 1.0);
+}</textarea>
+      </div>
+    </div>
+    <canvas id="gl-canvas" width="800" height="600"></canvas>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    const canvas = $('gl-canvas'), gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+    let ac = null, node = null, fn = null, t = 0, audioLevel = 0, raf = null, recorder = null, chunks = [];
+
+    function compileShader() {
+      const vs = gl.createShader(gl.VERTEX_SHADER);
+      gl.shaderSource(vs, 'attribute vec2 p; void main(){ gl_Position=vec4(p,0.0,1.0); }');
+      gl.compileShader(vs);
+      const fs = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fs, $('gl-code').value);
+      gl.compileShader(fs);
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+      gl.useProgram(prog);
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(prog, 'p');
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      return prog;
+    }
+
+    let prog = compileShader();
+    const startTime = performance.now();
+
+    function renderLoop() {
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.uniform2f(gl.getUniformLocation(prog, 'u_res'), canvas.width, canvas.height);
+      gl.uniform1f(gl.getUniformLocation(prog, 'u_time'), (performance.now() - startTime) / 1000);
+      gl.uniform1f(gl.getUniformLocation(prog, 'u_audio'), audioLevel);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      raf = requestAnimationFrame(renderLoop);
+    }
+    renderLoop();
+
+    $('btn-play').onclick = () => {
+      prog = compileShader();
+      fn = new Function('t', 'return ' + $('bb-code').value);
+      if (!ac) {
+        ac = new AudioContext({ sampleRate: 8000 });
+        node = ac.createScriptProcessor(1024, 0, 1);
+        node.onaudioprocess = (e) => {
+          const out = e.outputBuffer.getChannelData(0);
+          let sum = 0;
+          for (let i = 0; i < out.length; i++) {
+            const v = ((fn(t++) & 255) / 128) - 1;
+            out[i] = v * 0.4;
+            sum += Math.abs(out[i]);
+          }
+          audioLevel = sum / out.length;
+        };
+        node.connect(ac.destination);
+      }
+      if (ac.state === 'suspended') ac.resume();
+    };
+
+    $('btn-stop').onclick = () => { if (ac) ac.suspend(); audioLevel = 0; };
+
+    $('btn-rec').onclick = () => {
+      if (recorder && recorder.state === 'recording') {
+        recorder.stop();
+        $('btn-rec').textContent = '⏺ Запись WebM';
+        return;
+      }
+      chunks = [];
+      const stream = canvas.captureStream(30);
+      recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+      recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
+      recorder.onstop = () => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
+        a.download = 'bytebeat-shader.webm';
+        a.click();
+      };
+      recorder.start();
+      $('btn-rec').textContent = '⏹ Стоп запись';
+    };
+
+    $('btn-fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  </script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>B24 CSV Import Sanitizer // Bitrix24</title>
+<style>
+:root{--bg:#0d1117;--surf:#161b22;--bdr:#30363d;--txt:#e6edf3;--mut:#8b949e;--acc:#2fc6f6;--ok:#3fb950;--warn:#d29922;--err:#f85149;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.5}
+.wrap{max-width:1160px;margin:0 auto;padding:18px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--bdr);padding-bottom:12px;margin-bottom:16px}
+h1{margin:0;font-size:18px;color:var(--acc);font-family:ui-monospace,Consolas,monospace}
+.sub{color:var(--mut);font-size:12px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:var(--surf);border:1px solid var(--bdr);padding:14px;border-radius:6px}
+.card h2{margin:0 0 10px;font-size:14px;color:var(--acc);text-transform:uppercase;letter-spacing:.4px}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 4px}
+input,select,textarea{width:100%;background:var(--bg);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;padding:7px 9px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+textarea{min-height:120px;resize:vertical}
+button{background:var(--surf);color:var(--txt);border:1px solid var(--bdr);border-radius:4px;padding:6px 11px;font-size:12px;cursor:pointer;font-family:ui-monospace,Consolas,monospace}
+button:hover{border-color:var(--acc);color:var(--acc)}
+button.primary{background:rgba(47,198,246,.15);border-color:var(--acc);color:var(--acc);font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+pre{background:var(--bg);border:1px solid var(--bdr);padding:10px;border-radius:4px;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:12px;margin:8px 0 0;white-space:pre-wrap;word-break:break-word}
+.badge{display:inline-block;padding:2px 7px;border-radius:3px;font-size:11px;font-family:ui-monospace,Consolas,monospace;border:1px solid var(--bdr)}
+.ok{color:var(--ok);border-color:var(--ok)}
+.warn{color:var(--warn);border-color:var(--warn)}
+.err{color:var(--err);border-color:var(--err)}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+th,td{border:1px solid var(--bdr);padding:6px 8px;text-align:left}
+th{background:rgba(255,255,255,.03);color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>B24 CSV Import Sanitizer</h1>
+      <div class="sub">Очистка телефонов (+7), проверка Email, поиск дублей и экспорт в UTF-8 BOM для импорта в Битрикс24</div>
+    </div>
+    <div class="btns" style="margin:0">
+      <button type="button" class="primary" onclick="loadDemo()">Загрузить демо-данные</button>
+    </div>
+  </header>
+  <div class="row">
+  <div class="card">
+    <h2>Исходный CSV / TSV</h2>
+    <label>Разделитель</label>
+    <select id="sep" onchange="parseCsv()"><option value=";">; (Точка с запятой — стандарт Б24)</option><option value=",">, (Запятая)</option><option value="&#9;">TAB</option></select>
+    <label>Вставьте CSV-данные</label>
+    <textarea id="csv-in" oninput="parseCsv()"></textarea>
+    <div class="btns">
+      <button type="button" class="primary" onclick="exportBom()">Скачать чистый CSV (UTF-8 BOM)</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Отчёт валидации и предпросмотр</h2>
+    <div id="csv-stat"></div>
+    <div style="max-height:300px;overflow:auto" id="csv-tbl"></div>
+  </div>
+</div>
+</div>
+<script>
+function copyText(id){
+  var el=document.getElementById(id);
+  var txt=el.value!==undefined?el.value:el.textContent;
+  navigator.clipboard.writeText(txt).then(function(){alert('Скопировано в буфер обмена');});
+}
+function dlFile(name,content,mime){
+  var b=new Blob([content],{type:mime||'text/plain;charset=utf-8'});
+  var u=URL.createObjectURL(b);var a=document.createElement('a');
+  a.href=u;a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(u);},200);
+}
+
+var cleanedRows=[];
+function normPhone(p){
+  var d=(p||'').replace(/\D/g,'');
+  if(d.length===11&&(d[0]==='8'||d[0]==='7'))return '+7'+d.slice(1);
+  if(d.length===10)return '+7'+d;
+  return p.trim();
+}
+function parseCsv(){
+  var raw=document.getElementById('csv-in').value.trim();
+  if(!raw){document.getElementById('csv-tbl').innerHTML='';return;}
+  var sep=document.getElementById('sep').value;
+  var lines=raw.split(/\r?\n/).filter(Boolean);
+  var seen=new Set(),dups=0,badMail=0;
+  cleanedRows=[];
+  var html='<table>';
+  lines.forEach(function(l,idx){
+    var cols=l.split(sep).map(function(c){return c.trim().replace(/^"|"$/g,'');});
+    if(idx>0){
+      cols=cols.map(function(c){
+        if(/^[+78\d\s\-()]{10,}$/.test(c))return normPhone(c);
+        return c;
+      });
+      var key=cols.join('|').toLowerCase();
+      if(seen.has(key))dups++;else seen.add(key);
+      cols.forEach(function(c){if(c.includes('@')&&!/^[^@]+@[^@]+\.[^@]+$/.test(c))badMail++;});
+    }
+    cleanedRows.push(cols);
+    html+='<tr>'+cols.map(function(c){return idx===0?'<th>'+c+'</th>':'<td>'+c+'</td>';}).join('')+'</tr>';
+  });
+  html+='</table>';
+  document.getElementById('csv-stat').innerHTML='<span class="badge ok">Строк: '+(lines.length-1)+'</span> <span class="badge warn">Дублей: '+dups+'</span> <span class="badge err">Битых Email: '+badMail+'</span>';
+  document.getElementById('csv-tbl').innerHTML=html;
+}
+function exportBom(){
+  var sep=document.getElementById('sep').value;
+  var csv='\uFEFF'+cleanedRows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"';}).join(sep);}).join('\r\n');
+  dlFile('b24_import_clean.csv',csv,'text/csv;charset=utf-8');
+}
+function loadDemo(){
+  document.getElementById('csv-in').value='NAME;PHONE;EMAIL;COMPANY\nИван Петров;8 (999) 111-22-33;ivan@example.ru;ООО Вектор\nАнна Сидорова;9165554433;anna@badmail;ИП Сидорова\nИван Петров;+7 999 111 22 33;ivan@example.ru;ООО Вектор';
+  parseCsv();
+}
+loadDemo();
+
+</script>
+</body>
+</html>

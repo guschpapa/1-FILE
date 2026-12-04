@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM VRAM &amp; KV-CACHE PLANNER // GQA + MLA</title>
+  <style>
+    :root[data-theme="black"] {
+      --bg: #000000;
+      --surface: #0a0a0a;
+      --surface-2: #121214;
+      --border: #262626;
+      --border-strong: #3f3f46;
+      --text: #e5e5e5;
+      --muted: #8a8a93;
+      --accent: #00e5ff;
+      --accent-dim: rgba(0, 229, 255, 0.12);
+      --ok: #22c55e;
+      --ok-dim: rgba(34, 197, 94, 0.14);
+      --warn: #f59e0b;
+      --warn-dim: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --danger-dim: rgba(239, 68, 68, 0.14);
+      --seg-weights: #00e5ff;
+      --seg-kv: #a855f7;
+      --seg-overhead: #f59e0b;
+      --seg-free: #1f2937;
+      --grid: rgba(255, 255, 255, 0.035);
+      --grid-major: rgba(255, 255, 255, 0.07);
+    }
+    :root[data-theme="dark"] {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-2: #1c222b;
+      --border: #30363d;
+      --border-strong: #484f58;
+      --text: #c9d1d9;
+      --muted: #8b949e;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.12);
+      --ok: #3fb950;
+      --ok-dim: rgba(63, 185, 80, 0.14);
+      --warn: #d29922;
+      --warn-dim: rgba(210, 153, 34, 0.14);
+      --danger: #f85149;
+      --danger-dim: rgba(248, 81, 73, 0.14);
+      --seg-weights: #38bdf8;
+      --seg-kv: #c084fc;
+      --seg-overhead: #f59e0b;
+      --seg-free: #21262d;
+      --grid: rgba(56, 189, 248, 0.04);
+      --grid-major: rgba(56, 189, 248, 0.08);
+    }
+    :root[data-theme="light"] {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #cbd5e1;
+      --border-strong: #94a3b8;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-dim: rgba(2, 132, 199, 0.1);
+      --ok: #15803d;
+      --ok-dim: rgba(21, 128, 61, 0.12);
+      --warn: #b45309;
+      --warn-dim: rgba(180, 83, 9, 0.12);
+      --danger: #b91c1c;
+      --danger-dim: rgba(185, 28, 28, 0.12);
+      --seg-weights: #0284c7;
+      --seg-kv: #7c3aed;
+      --seg-overhead: #d97706;
+      --seg-free: #e2e8f0;
+      --grid: rgba(15, 23, 42, 0.04);
+      --grid-major: rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; border-radius: 0; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+      background-image:
+        linear-gradient(to right, var(--grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid) 1px, transparent 1px),
+        linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px);
+      background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+    }
+
+    .mono { font-family: ui-monospace, "JetBrains Mono", "Fira Code", Consolas, monospace; }
+
+    /* Shell */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-size: 13px;
+      text-transform: uppercase;
+    }
+    .brand-tag {
+      font-size: 10px;
+      padding: 2px 6px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons & Inputs */
+    button, select, input[type="number"], input[type="text"] {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+    }
+    button {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    button:hover { border-color: var(--border-strong); background: var(--surface); }
+    button.primary {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    button.primary:hover {
+      background: var(--accent);
+      color: var(--bg);
+    }
+    button.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    select:focus, input:focus { border-color: var(--accent); }
+
+    .theme-group {
+      display: inline-flex;
+      border: 1px solid var(--border);
+    }
+    .theme-group button {
+      border: none;
+      border-right: 1px solid var(--border);
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+    .theme-group button:last-child { border-right: none; }
+
+    /* Demo Bar */
+    .demo-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .demo-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    /* Main Grid */
+    .layout {
+      display: grid;
+      grid-template-columns: 430px 1fr;
+      gap: 14px;
+      padding: 14px 16px 24px;
+      max-width: 1520px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1020px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .col { display: flex; flex-direction: column; gap: 14px; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .panel-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .field-row-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .field input[type="number"], .field select { width: 100%; }
+
+    .slider-wrap { display: flex; flex-direction: column; gap: 4px; }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .slider-val {
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 12px;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      margin: 2px 0;
+    }
+    .quick-pills {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .quick-pills button {
+      padding: 2px 7px;
+      font-size: 11px;
+    }
+
+    /* Status Banner */
+    .status-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      flex-wrap: wrap;
+    }
+    .status-banner.fit { border-color: var(--ok); background: var(--ok-dim); }
+    .status-banner.partial { border-color: var(--warn); background: var(--warn-dim); }
+    .status-banner.oom { border-color: var(--danger); background: var(--danger-dim); }
+
+    .status-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+    }
+    .status-banner.fit .status-title { color: var(--ok); }
+    .status-banner.partial .status-title { color: var(--warn); }
+    .status-banner.oom .status-title { color: var(--danger); }
+
+    .status-sub { font-size: 12px; color: var(--text); margin-top: 2px; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 700px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+    }
+    .kpi-label { font-size: 10px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+    .kpi-val { font-size: 16px; font-weight: 700; margin-top: 2px; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 11px;
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .swatch { width: 10px; height: 10px; display: inline-block; }
+
+    /* Recommendations */
+    .rec-list { display: flex; flex-direction: column; gap: 8px; }
+    .rec-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+    }
+    .rec-item.ok { border-left-color: var(--ok); }
+    .rec-item.warn { border-left-color: var(--warn); }
+    .rec-text { font-size: 12px; }
+
+    /* Code / CLI Box */
+    .code-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      font-size: 12px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--text);
+    }
+    .attn-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border: 1px solid var(--border-strong);
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+    .muted-note { font-size: 11px; color: var(--muted); }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 8px 14px;
+      font-size: 12px;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>LLM VRAM &amp; KV-CACHE PLANNER</span>
+      <span class="brand-tag mono">GQA + MLA + MoE</span>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="primary" id="btn-demo-cycle">Загрузить демо-пресеты</button>
+      <div class="theme-group" aria-label="Тема">
+        <button type="button" data-theme-btn="black" class="mono">BLACK</button>
+        <button type="button" data-theme-btn="dark" class="mono active">DARK</button>
+        <button type="button" data-theme-btn="light" class="mono">LIGHT</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="demo-bar">
+    <span class="demo-label mono">Быстрые сценарии:</span>
+    <button type="button" class="demo-pill" data-demo="qwen32_4090">Qwen2.5-32B @ RTX 4090 (24GB)</button>
+    <button type="button" class="demo-pill" data-demo="llama70_m4">Llama-3.3-70B @ Mac Studio 64GB</button>
+    <button type="button" class="demo-pill" data-demo="deepseek_v3_dual3090">DeepSeek-V3 MoE (MLA) @ 2×RTX 3090</button>
+    <button type="button" class="demo-pill" data-demo="qwen8_macmini">Qwen3-8B @ Mac Mini 16GB</button>
+  </div>
+
+  <main class="layout">
+    <!-- LEFT COLUMN: CONTROLS -->
+    <section class="col">
+      <!-- Hardware -->
+      <div class="panel">
+        <div class="panel-head">
+          <span>1. Железо (GPU / Unified RAM)</span>
+          <span class="mono" id="hw-arch-tag">CUDA / VRAM</span>
+        </div>
+        <div class="panel-body">
+          <div class="field">
+            <label for="hw-preset">Пресет оборудования</label>
+            <select id="hw-preset"></select>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="hw-vram">Доступно VRAM (GB)</label>
+              <input type="number" id="hw-vram" min="4" max="512" step="1" value="24" />
+            </div>
+            <div class="field">
+              <label for="hw-bw">ПСП GPU (GB/s)</label>
+              <input type="number" id="hw-bw" min="50" max="4000" step="10" value="1008" />
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="hw-ram">Системная RAM (GB)</label>
+              <input type="number" id="hw-ram" min="8" max="1024" step="8" value="64" />
+            </div>
+            <div class="field">
+              <label for="hw-rambw">ПСП RAM (GB/s)</label>
+              <input type="number" id="hw-rambw" min="20" max="800" step="5" value="68" />
+            </div>
+          </div>
+          <div class="quick-pills">
+            <button type="button" data-vram="8">8 GB</button>
+            <button type="button" data-vram="12">12 GB</button>
+            <button type="button" data-vram="16">16 GB</button>
+            <button type="button" data-vram="24">24 GB</button>
+            <button type="button" data-vram="32">32 GB</button>
+            <button type="button" data-vram="48">48 GB</button>
+            <button type="button" data-vram="64">64 GB</button>
+            <button type="button" data-vram="96">96 GB</button>
+            <button type="button" data-vram="128">128 GB</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Model -->
+      <div class="panel">
+        <div class="panel-head">
+          <span>2. Архитектура модели</span>
+          <span class="attn-badge mono" id="attn-badge">GQA</span>
+        </div>
+        <div class="panel-body">
+          <div class="field">
+            <label for="model-preset">Пресет модели</label>
+            <select id="model-preset"></select>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="m-params">Всего параметров (B)</label>
+              <input type="number" id="m-params" min="0.5" max="1000" step="0.1" value="32.7" />
+            </div>
+            <div class="field">
+              <label for="m-active">Активных (B, MoE)</label>
+              <input type="number" id="m-active" min="0.5" max="1000" step="0.1" value="32.7" />
+            </div>
+          </div>
+          <div class="field-row-3">
+            <div class="field">
+              <label for="m-layers">n_layers</label>
+              <input type="number" id="m-layers" min="1" max="200" step="1" value="64" />
+            </div>
+            <div class="field">
+              <label for="m-dmodel">d_model</label>
+              <input type="number" id="m-dmodel" min="256" max="32768" step="128" value="5120" />
+            </div>
+            <div class="field">
+              <label for="m-attn">Attention</label>
+              <select id="m-attn">
+                <option value="gqa">GQA / MHA</option>
+                <option value="mla">MLA (DeepSeek)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="gqa-fields" class="field-row-3">
+            <div class="field">
+              <label for="m-nheads">n_heads</label>
+              <input type="number" id="m-nheads" min="1" max="256" step="1" value="40" />
+            </div>
+            <div class="field">
+              <label for="m-nkvheads">n_kv_heads</label>
+              <input type="number" id="m-nkvheads" min="1" max="256" step="1" value="8" />
+            </div>
+            <div class="field">
+              <label for="m-headdim">head_dim</label>
+              <input type="number" id="m-headdim" min="32" max="512" step="16" value="128" />
+            </div>
+          </div>
+
+          <div id="mla-fields" class="field-row hidden">
+            <div class="field">
+              <label for="m-kvrank">kv_lora_rank</label>
+              <input type="number" id="m-kvrank" min="64" max="2048" step="64" value="512" />
+            </div>
+            <div class="field">
+              <label for="m-qkroper">qk_rope_head_dim</label>
+              <input type="number" id="m-qkroper" min="16" max="256" step="16" value="64" />
+            </div>
+          </div>
+          <div class="muted-note" id="attn-formula-note"></div>
+        </div>
+      </div>
+
+      <!-- Quantization & Context -->
+      <div class="panel">
+        <div class="panel-head">
+          <span>3. Квантизация и Контекст</span>
+          <span class="mono" id="kv-per-tok-badge">0 KB/tok</span>
+        </div>
+        <div class="panel-body">
+          <div class="field-row">
+            <div class="field">
+              <label for="q-weights">Квантизация весов</label>
+              <select id="q-weights"></select>
+            </div>
+            <div class="field">
+              <label for="q-kv">Квантизация KV-Cache</label>
+              <select id="q-kv">
+                <option value="fp16">FP16 (2.0 B / elem)</option>
+                <option value="q8_0" selected>Q8_0 (1.0 B / elem)</option>
+                <option value="q4_0">Q4_0 (0.5 B / elem)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="slider-wrap">
+            <div class="slider-head">
+              <span>Контекстное окно (tokens)</span>
+              <span class="slider-val mono" id="ctx-display">32,768</span>
+            </div>
+            <input type="range" id="ctx-slider" min="2048" max="131072" step="1024" value="32768" />
+            <div class="quick-pills">
+              <button type="button" data-ctx="2048">2K</button>
+              <button type="button" data-ctx="4096">4K</button>
+              <button type="button" data-ctx="8192">8K</button>
+              <button type="button" data-ctx="16384">16K</button>
+              <button type="button" data-ctx="32768">32K</button>
+              <button type="button" data-ctx="65536">64K</button>
+              <button type="button" data-ctx="131072">128K</button>
+            </div>
+          </div>
+
+          <div class="slider-wrap">
+            <div class="slider-head">
+              <span>Параллельные слоты / Batch (-np)</span>
+              <span class="slider-val mono" id="batch-display">1</span>
+            </div>
+            <input type="range" id="batch-slider" min="1" max="8" step="1" value="1" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: TELEMETRY, CHARTS & EXPORT -->
+    <section class="col">
+      <!-- Status Banner -->
+      <div class="status-banner fit" id="status-banner">
+        <div>
+          <div class="status-title mono" id="status-title">FIT IN VRAM</div>
+          <div class="status-sub" id="status-sub">Все слои модели и KV-Cache целиком помещаются в видеопамять.</div>
+        </div>
+        <div class="mono" style="text-align:right;">
+          <div style="font-size:20px;font-weight:800;" id="speed-display">~48 tok/s</div>
+          <div class="muted-note" id="speed-note">Оценка по ПСП GPU (1008 GB/s)</div>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Итого память</div>
+          <div class="kpi-val mono" id="kpi-total">0.00 GB</div>
+          <div class="kpi-sub mono" id="kpi-vram-pct">0% от VRAM</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Веса модели</div>
+          <div class="kpi-val mono" id="kpi-weights" style="color:var(--seg-weights)">0.00 GB</div>
+          <div class="kpi-sub mono" id="kpi-bpw">0.0 bpw</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">KV-Cache</div>
+          <div class="kpi-val mono" id="kpi-kv" style="color:var(--seg-kv)">0.00 GB</div>
+          <div class="kpi-sub mono" id="kpi-kv-sub">0 KB/tok</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Compute / Overhead</div>
+          <div class="kpi-val mono" id="kpi-overhead" style="color:var(--seg-overhead)">0.00 GB</div>
+          <div class="kpi-sub mono" id="kpi-layers-sub">64/64 слоёв GPU</div>
+        </div>
+      </div>
+
+      <!-- Stacked SVG Memory Bar -->
+      <div class="panel">
+        <div class="panel-head">
+          <span>Карта заполнения памяти (VRAM / RAM)</span>
+          <span class="mono" id="bar-cap-label">Лимит VRAM: 24.0 GB</span>
+        </div>
+        <div class="panel-body">
+          <svg id="vram-svg" viewBox="0 0 800 92" width="100%" height="92" aria-label="Шкала заполнения VRAM"></svg>
+          <div class="legend">
+            <div class="legend-item"><span class="swatch" style="background:var(--seg-weights)"></span>Веса (<span class="mono" id="leg-w">0</span>)</div>
+            <div class="legend-item"><span class="swatch" style="background:var(--seg-kv)"></span>KV-Cache (<span class="mono" id="leg-kv">0</span>)</div>
+            <div class="legend-item"><span class="swatch" style="background:var(--seg-overhead)"></span>Compute/Context (<span class="mono" id="leg-ov">0</span>)</div>
+            <div class="legend-item"><span class="swatch" style="background:var(--seg-free)"></span>Свободно / Лимит VRAM</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Context Scaling Curve -->
+      <div class="panel">
+        <div class="panel-head">
+          <span>Кривая роста памяти от контекста (FP16 vs Q8_0 vs Q4_0 KV)</span>
+          <span class="mono" id="curve-max-ctx">Max Safe Ctx: --</span>
+        </div>
+        <div class="panel-body">
+          <svg id="curve-svg" viewBox="0 0 800 175" width="100%" height="175" aria-label="График зависимости памяти от контекста"></svg>
+        </div>
+      </div>
+
+      <!-- Recommendations -->
+      <div class="panel">
+        <div class="panel-head">
+          <span>Авто-рекомендации</span>
+          <span class="mono" id="rec-badge">OPTIMAL</span>
+        </div>
+        <div class="panel-body">
+          <div class="rec-list" id="rec-list"></div>
+        </div>
+      </div>
+
+      <!-- Export -->
+      <div class="panel">
+        <div class="panel-head">
+          <span>Экспорт конфигурации и команда запуска</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="btn-copy-cli">Копировать CLI</button>
+            <button type="button" id="btn-copy-json">Копировать JSON</button>
+            <button type="button" id="btn-dl-json">Скачать .json</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="code-box mono" id="cli-output"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast mono" id="toast">Скопировано</div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ---------- Theme & DOCK_THEME Bridge ---------- */
+      var THEME_KEY = "llm_vram_planner_theme_v1";
+      function applyTheme(theme) {
+        if (theme !== "black" && theme !== "dark" && theme !== "light") theme = "dark";
+        document.documentElement.setAttribute("data-theme", theme);
+        var btns = document.querySelectorAll("[data-theme-btn]");
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].classList.toggle("active", btns[i].getAttribute("data-theme-btn") === theme);
+        }
+        try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+      }
+
+      window.addEventListener("message", function (ev) {
+        var d = ev && ev.data;
+        if (d && d.type === "DOCK_THEME" && d.theme) {
+          applyTheme(d.theme);
+        }
+      });
+
+      document.querySelectorAll("[data-theme-btn]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          applyTheme(btn.getAttribute("data-theme-btn"));
+        });
+      });
+
+      try {
+        var savedTheme = localStorage.getItem(THEME_KEY);
+        if (savedTheme) applyTheme(savedTheme);
+      } catch (e) {}
+
+      /* ---------- Data Tables ---------- */
+      var WEIGHT_QUANTS = [
+        { id: "FP16",    label: "FP16 (16.0 bpw)",   bpw: 16.0 },
+        { id: "Q8_0",    label: "Q8_0 (8.50 bpw)",   bpw: 8.50 },
+        { id: "Q6_K",    label: "Q6_K (6.56 bpw)",   bpw: 6.56 },
+        { id: "Q5_K_M",  label: "Q5_K_M (5.69 bpw)", bpw: 5.69 },
+        { id: "Q4_K_M",  label: "Q4_K_M (4.85 bpw)", bpw: 4.85 },
+        { id: "IQ3_XS",  label: "IQ3_XS (3.30 bpw)", bpw: 3.30 },
+        { id: "IQ2_XXS", label: "IQ2_XXS (2.06 bpw)",bpw: 2.06 }
+      ];
+
+      var KV_QUANTS = {
+        fp16: { id: "fp16", cli: "f16",  bytes: 2.0, label: "FP16" },
+        q8_0: { id: "q8_0", cli: "q8_0", bytes: 1.0, label: "Q8_0" },
+        q4_0: { id: "q4_0", cli: "q4_0", bytes: 0.5, label: "Q4_0" }
+      };
+
+      var HW_PRESETS = [
+        { id: "rtx4090",    name: "NVIDIA RTX 4090 (24 GB)",       vram: 24,  bw: 1008, ram: 64,  rambw: 68,  unified: false },
+        { id: "rtx3090",    name: "NVIDIA RTX 3090 (24 GB)",       vram: 24,  bw: 936,  ram: 64,  rambw: 50,  unified: false },
+        { id: "dual3090",   name: "2× NVIDIA RTX 3090 (48 GB)",    vram: 48,  bw: 936,  ram: 128, rambw: 68,  unified: false },
+        { id: "rtx5090",    name: "NVIDIA RTX 5090 (32 GB)",       vram: 32,  bw: 1792, ram: 64,  rambw: 80,  unified: false },
+        { id: "rtx4070tis", name: "NVIDIA RTX 4070 Ti S (16 GB)",  vram: 16,  bw: 672,  ram: 32,  rambw: 68,  unified: false },
+        { id: "mac_m4max",  name: "Mac Studio M4 Max (64 GB, ~54 GB GPU)", vram: 54, bw: 546, ram: 64, rambw: 546, unified: true },
+        { id: "mac_m2max",  name: "Mac Studio M2 Max (64 GB, ~54 GB GPU)", vram: 54, bw: 400, ram: 64, rambw: 400, unified: true },
+        { id: "mac_m4mini", name: "Mac Mini M4 (16 GB, ~12 GB GPU)",       vram: 12, bw: 120, ram: 16, rambw: 120, unified: true },
+        { id: "custom",     name: "Custom Hardware",               vram: 24,  bw: 1008, ram: 64,  rambw: 68,  unified: false }
+      ];
+
+      var MODEL_PRESETS = [
+        {
+          id: "qwen25_32b",
+          name: "Qwen2.5-32B-Instruct (Dense, GQA)",
+          gguf: "Qwen2.5-32B-Instruct-Q4_K_M.gguf",
+          params: 32.7, active: 32.7, layers: 64, d_model: 5120,
+          attn: "gqa", n_heads: 40, n_kv_heads: 8, head_dim: 128, kv_lora_rank: 512, qk_rope_head_dim: 64
+        },
+        {
+          id: "llama33_70b",
+          name: "Llama-3.3-70B-Instruct (Dense, GQA)",
+          gguf: "Llama-3.3-70B-Instruct-Q4_K_M.gguf",
+          params: 70.6, active: 70.6, layers: 80, d_model: 8192,
+          attn: "gqa", n_heads: 64, n_kv_heads: 8, head_dim: 128, kv_lora_rank: 512, qk_rope_head_dim: 64
+        },
+        {
+          id: "deepseek_v3",
+          name: "DeepSeek-V3 / R1 671B (MoE 37B, MLA)",
+          gguf: "DeepSeek-V3-IQ2_XXS.gguf",
+          params: 671.0, active: 37.0, layers: 61, d_model: 7168,
+          attn: "mla", n_heads: 128, n_kv_heads: 128, head_dim: 128, kv_lora_rank: 512, qk_rope_head_dim: 64
+        },
+        {
+          id: "qwen3_30b_moe",
+          name: "Qwen3-30B-A3B (MoE 3.3B, GQA)",
+          gguf: "Qwen3-30B-A3B-Q4_K_M.gguf",
+          params: 30.5, active: 3.3, layers: 48, d_model: 2048,
+          attn: "gqa", n_heads: 32, n_kv_heads: 4, head_dim: 128, kv_lora_rank: 512, qk_rope_head_dim: 64
+        },
+        {
+          id: "gemma2_27b",
+          name: "Gemma-2-27B-IT (Dense, GQA head_dim=128)",
+          gguf: "gemma-2-27b-it-Q4_K_M.gguf",
+          params: 27.2, active: 27.2, layers: 46, d_model: 4608,
+          attn: "gqa", n_heads: 32, n_kv_heads: 16, head_dim: 128, kv_lora_rank: 512, qk_rope_head_dim: 64
+        },
+        {
+          id: "qwen3_8b",
+          name: "Qwen3-8B (Dense, GQA)",
+          gguf: "Qwen3-8B-Q8_0.gguf",
+          params: 8.2, active: 8.2, layers: 36, d_model: 4096,
+          attn: "gqa", n_heads: 32, n_kv_heads: 8, head_dim: 128, kv_lora_rank: 512, qk_rope_head_dim: 64
+        },
+        {
+          id: "custom",
+          name: "Custom Model",
+          gguf: "model.gguf",
+          params: 14.0, active: 14.0, layers: 40, d_model: 5120,
+          attn: "gqa", n_heads: 40, n_kv_heads: 8, head_dim: 128, kv_lora_rank: 512, qk_rope_head_dim: 64
+        }
+      ];
+
+      var DEMOS = {
+        qwen32_4090:          { hw: "rtx4090",    model: "qwen25_32b",  qw: "Q4_K_M",  qkv: "q8_0", ctx: 16384, batch: 1 },
+        llama70_m4:           { hw: "mac_m4max",  model: "llama33_70b", qw: "Q4_K_M",  qkv: "q8_0", ctx: 65536, batch: 1 },
+        deepseek_v3_dual3090: { hw: "dual3090",   model: "deepseek_v3", qw: "IQ2_XXS", qkv: "q8_0", ctx: 32768, batch: 1 },
+        qwen8_macmini:        { hw: "mac_m4mini", model: "qwen3_8b",    qw: "Q8_0",    qkv: "q8_0", ctx: 16384, batch: 1 }
+      };
+      var demoOrder = ["qwen32_4090", "llama70_m4", "deepseek_v3_dual3090", "qwen8_macmini"];
+      var demoIdx = 0;
+
+      /* ---------- DOM Helpers ---------- */
+      function $(id) { return document.getElementById(id); }
+      function num(id, fallback) {
+        var v = parseFloat($(id).value);
+        return isFinite(v) && v > 0 ? v : fallback;
+      }
+
+      var toastTimer = null;
+      function showToast(msg) {
+        var t = $("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { t.classList.remove("show"); }, 1800);
+      }
+
+      /* ---------- Populate Selects ---------- */
+      function initSelects() {
+        var hwSel = $("hw-preset");
+        HW_PRESETS.forEach(function (h) {
+          var o = document.createElement("option");
+          o.value = h.id;
+          o.textContent = h.name;
+          hwSel.appendChild(o);
+        });
+
+        var mSel = $("model-preset");
+        MODEL_PRESETS.forEach(function (m) {
+          var o = document.createElement("option");
+          o.value = m.id;
+          o.textContent = m.name;
+          mSel.appendChild(o);
+        });
+
+        var qwSel = $("q-weights");
+        WEIGHT_QUANTS.forEach(function (q) {
+          var o = document.createElement("option");
+          o.value = q.id;
+          o.textContent = q.label;
+          if (q.id === "Q4_K_M") o.selected = true;
+          qwSel.appendChild(o);
+        });
+      }
+
+      /* ---------- Core Math ---------- */
+      function getQuant(id) {
+        for (var i = 0; i < WEIGHT_QUANTS.length; i++) {
+          if (WEIGHT_QUANTS[i].id === id) return WEIGHT_QUANTS[i];
+        }
+        return WEIGHT_QUANTS[4];
+      }
+
+      function readState() {
+        var hwPreset = HW_PRESETS.filter(function (h) { return h.id === $("hw-preset").value; })[0] || HW_PRESETS[0];
+        var mPreset = MODEL_PRESETS.filter(function (m) { return m.id === $("model-preset").value; })[0] || MODEL_PRESETS[0];
+        return {
+          hwId: hwPreset.id,
+          unified: hwPreset.unified,
+          vramGB: num("hw-vram", 24),
+          gpuBw: num("hw-bw", 1008),
+          ramGB: num("hw-ram", 64),
+          ramBw: num("hw-rambw", 68),
+          modelId: mPreset.id,
+          gguf: mPreset.gguf,
+          paramsB: num("m-params", 32.7),
+          activeB: Math.min(num("m-active", 32.7), num("m-params", 32.7)),
+          layers: Math.max(1, Math.round(num("m-layers", 64))),
+          dModel: Math.round(num("m-dmodel", 5120)),
+          attn: $("m-attn").value,
+          nHeads: Math.max(1, Math.round(num("m-nheads", 40))),
+          nKvHeads: Math.max(1, Math.round(num("m-nkvheads", 8))),
+          headDim: Math.max(16, Math.round(num("m-headdim", 128))),
+          kvLoraRank: Math.max(32, Math.round(num("m-kvrank", 512))),
+          qkRopeDim: Math.max(16, Math.round(num("m-qkroper", 64))),
+          wQuant: getQuant($("q-weights").value),
+          kvQuant: KV_QUANTS[$("q-kv").value] || KV_QUANTS.q8_0,
+          ctx: parseInt($("ctx-slider").value, 10) || 16384,
+          batch: parseInt($("batch-slider").value, 10) || 1
+        };
+      }
+
+      function calcKvBytesPerToken(s, kvBytes) {
+        if (s.attn === "mla") {
+          // MLA (DeepSeek V2/V3/R1): compressed latent KV + RoPE key per layer
+          return s.layers * (s.kvLoraRank + s.qkRopeDim) * kvBytes;
+        }
+        // Standard GQA / MHA: 2 (K and V) * n_layers * n_kv_heads * head_dim * kv_bytes
+        return 2 * s.layers * s.nKvHeads * s.headDim * kvBytes;
+      }
+
+      function calcMemory(s, overrideCtx, overrideWQuant, overrideKvQuant) {
+        var ctx = overrideCtx !== undefined ? overrideCtx : s.ctx;
+        var wq = overrideWQuant || s.wQuant;
+        var kvq = overrideKvQuant || s.kvQuant;
+
+        var weightsGB = (s.paramsB * 1e9 * (wq.bpw / 8)) / (1024 * 1024 * 1024);
+        var kvBytesTok = calcKvBytesPerToken(s, kvq.bytes);
+        var kvGB = (kvBytesTok * ctx * s.batch) / (1024 * 1024 * 1024);
+
+        // Compute / CUDA or Metal context + scratchpad scaling with context & batch
+        var baseCtxGB = s.unified ? 0.35 : 0.45;
+        var computeBufGB = Math.min(2.2, 0.20 + (ctx / 131072) * 0.65 * s.batch + (s.dModel / 8192) * 0.25);
+        var overheadGB = baseCtxGB + computeBufGB;
+
+        var totalGB = weightsGB + kvGB + overheadGB;
+        var perLayerGB = weightsGB / s.layers;
+        var availForWeights = Math.max(0, s.vramGB - kvGB - overheadGB);
+        var gpuLayers = totalGB <= s.vramGB
+          ? s.layers
+          : Math.max(0, Math.min(s.layers, Math.floor(availForWeights / perLayerGB)));
+
+        var status = "oom";
+        if (totalGB <= s.vramGB) {
+          status = "fit";
+        } else if (!s.unified && totalGB <= (s.vramGB + s.ramGB * 0.85) && gpuLayers >= 1) {
+          status = "partial";
+        } else if (s.unified && totalGB <= s.ramGB * 0.88) {
+          status = "oom"; // Unified memory already counts usable GPU pool
+        }
+
+        // Realistic tok/s estimate based on active parameter bytes read per token
+        var activeBytesGB = (s.activeB * 1e9 * (wq.bpw / 8)) / (1024 * 1024 * 1024);
+        var kvReadGB = kvGB * 0.5; // approximate average fill
+        var totalReadPerTok = activeBytesGB + kvReadGB;
+        var gpuRatio = gpuLayers / s.layers;
+        var cpuRatio = 1 - gpuRatio;
+
+        // Effective bandwidth: GPU-only uses ~75% of theoretical memory bandwidth
+        var effGpuBw = s.gpuBw * 0.75;
+        var effCpuBw = s.ramBw * 0.65;
+        var timePerTokSec = totalReadPerTok > 0
+          ? ((totalReadPerTok * gpuRatio) / effGpuBw) + ((totalReadPerTok * cpuRatio) / effCpuBw)
+          : 0;
+        var tokPerSec = timePerTokSec > 0 ? Math.max(0.2, 1 / timePerTokSec) : 0;
+
+        return {
+          weightsGB: weightsGB,
+          kvGB: kvGB,
+          kvBytesTok: kvBytesTok,
+          overheadGB: overheadGB,
+          totalGB: totalGB,
+          gpuLayers: gpuLayers,
+          status: status,
+          tokPerSec: tokPerSec
+        };
+      }
+
+      function findMaxSafeCtx(s, wq, kvq) {
+        var weightsGB = (s.paramsB * 1e9 * (wq.bpw / 8)) / (1024 * 1024 * 1024);
+        var baseOverhead = (s.unified ? 0.35 : 0.45) + 0.25 + (s.dModel / 8192) * 0.25;
+        var remainGB = s.vramGB - weightsGB - baseOverhead;
+        if (remainGB <= 0.1) return 0;
+        var kvBytesTok = calcKvBytesPerToken(s, kvq.bytes);
+        var maxTok = Math.floor((remainGB * 1024 * 1024 * 1024) / (kvBytesTok * s.batch + 1));
+        if (maxTok > 131072) maxTok = 131072;
+        if (maxTok < 512) return 0;
+        return Math.floor(maxTok / 512) * 512;
+      }
+
+      /* ---------- Rendering ---------- */
+      function renderStackedBar(s, m) {
+        var svg = $("vram-svg");
+        var maxScale = Math.max(s.vramGB * 1.15, m.totalGB * 1.08);
+        var padL = 10, padR = 10, barW = 780, barY = 24, barH = 34;
+
+        function xPos(gb) { return padL + (gb / maxScale) * barW; }
+
+        var wW = (m.weightsGB / maxScale) * barW;
+        var wKv = (m.kvGB / maxScale) * barW;
+        var wOv = (m.overheadGB / maxScale) * barW;
+        var vramX = xPos(s.vramGB);
+
+        var html = "";
+        // Background track
+        html += '<rect x="' + padL + '" y="' + barY + '" width="' + barW + '" height="' + barH + '" fill="var(--seg-free)" stroke="var(--border)" stroke-width="1"/>';
+        // Segments
+        var curX = padL;
+        if (wW > 0.5) {
+          html += '<rect x="' + curX.toFixed(1) + '" y="' + barY + '" width="' + wW.toFixed(1) + '" height="' + barH + '" fill="var(--seg-weights)"/>';
+          if (wW > 55) html += '<text x="' + (curX + wW / 2).toFixed(1) + '" y="' + (barY + 21) + '" fill="#000" font-size="11" font-weight="700" text-anchor="middle" class="mono">' + m.weightsGB.toFixed(1) + 'G</text>';
+          curX += wW;
+        }
+        if (wKv > 0.5) {
+          html += '<rect x="' + curX.toFixed(1) + '" y="' + barY + '" width="' + wKv.toFixed(1) + '" height="' + barH + '" fill="var(--seg-kv)"/>';
+          if (wKv > 48) html += '<text x="' + (curX + wKv / 2).toFixed(1) + '" y="' + (barY + 21) + '" fill="#000" font-size="11" font-weight="700" text-anchor="middle" class="mono">' + m.kvGB.toFixed(1) + 'G</text>';
+          curX += wKv;
+        }
+        if (wOv > 0.5) {
+          html += '<rect x="' + curX.toFixed(1) + '" y="' + barY + '" width="' + wOv.toFixed(1) + '" height="' + barH + '" fill="var(--seg-overhead)"/>';
+          curX += wOv;
+        }
+
+        // VRAM Limit Marker Line
+        html += '<line x1="' + vramX.toFixed(1) + '" y1="10" x2="' + vramX.toFixed(1) + '" y2="72" stroke="var(--danger)" stroke-width="2" stroke-dasharray="4,2"/>';
+        html += '<text x="' + Math.min(735, vramX).toFixed(1) + '" y="14" fill="var(--danger)" font-size="11" font-weight="700" text-anchor="middle" class="mono">VRAM ' + s.vramGB + ' GB</text>';
+
+        // Scale ticks
+        var ticks = [0, 0.25, 0.5, 0.75, 1];
+        for (var i = 0; i < ticks.length; i++) {
+          var gbVal = maxScale * ticks[i];
+          var tx = padL + barW * ticks[i];
+          html += '<text x="' + tx.toFixed(1) + '" y="84" fill="var(--muted)" font-size="10" text-anchor="' + (i === 0 ? "start" : (i === 4 ? "end" : "middle")) + '" class="mono">' + gbVal.toFixed(0) + ' GB</text>';
+        }
+        svg.innerHTML = html;
+      }
+
+      function renderContextCurve(s) {
+        var svg = $("curve-svg");
+        var ctxSteps = [2048, 4096, 8192, 16384, 32768, 65536, 131072];
+        var padL = 48, padR = 16, padT = 16, padB = 26;
+        var w = 800 - padL - padR;
+        var h = 175 - padT - padB;
+
+        var seriesDefs = [
+          { q: KV_QUANTS.fp16, color: "#ef4444", label: "FP16" },
+          { q: KV_QUANTS.q8_0, color: "#38bdf8", label: "Q8_0" },
+          { q: KV_QUANTS.q4_0, color: "#22c55e", label: "Q4_0" }
+        ];
+
+        var maxY = s.vramGB * 1.25;
+        seriesDefs.forEach(function (sd) {
+          var mEnd = calcMemory(s, 131072, s.wQuant, sd.q);
+          if (mEnd.totalGB > maxY) maxY = Math.min(s.vramGB * 2.4, mEnd.totalGB * 1.05);
+        });
+
+        function xForIdx(idx) { return padL + (idx / (ctxSteps.length - 1)) * w; }
+        function yForGB(gb) { return padT + h - Math.min(1, Math.max(0, gb / maxY)) * h; }
+
+        var html = "";
+        // Horizontal grid
+        for (var g = 0; g <= 4; g++) {
+          var gVal = (maxY / 4) * g;
+          var gy = yForGB(gVal);
+          html += '<line x1="' + padL + '" y1="' + gy.toFixed(1) + '" x2="' + (padL + w) + '" y2="' + gy.toFixed(1) + '" stroke="var(--border)" stroke-width="1"/>';
+          html += '<text x="' + (padL - 6) + '" y="' + (gy + 3).toFixed(1) + '" fill="var(--muted)" font-size="10" text-anchor="end" class="mono">' + gVal.toFixed(0) + 'G</text>';
+        }
+
+        // VRAM limit line
+        var vy = yForGB(s.vramGB);
+        html += '<line x1="' + padL + '" y1="' + vy.toFixed(1) + '" x2="' + (padL + w) + '" y2="' + vy.toFixed(1) + '" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="5,3"/>';
+        html += '<text x="' + (padL + w) + '" y="' + (vy - 4).toFixed(1) + '" fill="var(--warn)" font-size="10" font-weight="700" text-anchor="end" class="mono">VRAM LIMIT (' + s.vramGB + ' GB)</text>';
+
+        // Series lines
+        seriesDefs.forEach(function (sd) {
+          var pts = [];
+          for (var i = 0; i < ctxSteps.length; i++) {
+            var res = calcMemory(s, ctxSteps[i], s.wQuant, sd.q);
+            pts.push(xForIdx(i).toFixed(1) + "," + yForGB(res.totalGB).toFixed(1));
+          }
+          html += '<polyline fill="none" stroke="' + sd.color + '" stroke-width="2" points="' + pts.join(" ") + '"/>';
+        });
+
+        // X-axis labels
+        for (var i = 0; i < ctxSteps.length; i++) {
+          var cx = xForIdx(i);
+          html += '<text x="' + cx.toFixed(1) + '" y="' + (padT + h + 16) + '" fill="var(--muted)" font-size="10" text-anchor="middle" class="mono">' + (ctxSteps[i] / 1024) + 'K</text>';
+        }
+
+        // Legend top-left inside chart
+        var lx = padL + 8;
+        seriesDefs.forEach(function (sd, idx) {
+          var xOff = lx + idx * 62;
+          html += '<rect x="' + xOff + '" y="4" width="10" height="3" fill="' + sd.color + '"/>';
+          html += '<text x="' + (xOff + 14) + '" y="9" fill="var(--text)" font-size="10" class="mono">' + sd.label + '</text>';
+        });
+
+        svg.innerHTML = html;
+      }
+
+      function renderRecommendations(s, m) {
+        var list = $("rec-list");
+        list.innerHTML = "";
+        var maxSafe = findMaxSafeCtx(s, s.wQuant, s.kvQuant);
+        $("curve-max-ctx").textContent = "Max Safe Ctx: " + (maxSafe > 0 ? maxSafe.toLocaleString("en-US") : "0 (weights > VRAM)");
+
+        var recs = [];
+        if (m.status === "fit") {
+          $("rec-badge").textContent = "OPTIMAL";
+          recs.push({
+            cls: "ok",
+            text: "Текущая конфигурация полностью помещается в VRAM. Запас: " + (s.vramGB - m.totalGB).toFixed(2) + " GB. Можно поднять контекст до " + maxSafe.toLocaleString("en-US") + " токенов.",
+            action: maxSafe > s.ctx ? { label: "Поставить " + (maxSafe >= 1024 ? Math.floor(maxSafe / 1024) + "K" : maxSafe), fn: function () { $("ctx-slider").value = maxSafe; update(); } } : null
+          });
+        } else {
+          $("rec-badge").textContent = m.status === "partial" ? "TUNING NEEDED" : "OOM";
+
+          // 1. Try reducing KV cache quant
+          if (s.kvQuant.id !== "q4_0") {
+            var mQ4 = calcMemory(s, s.ctx, s.wQuant, KV_QUANTS.q4_0);
+            if (mQ4.totalGB <= s.vramGB) {
+              recs.push({
+                cls: "warn",
+                text: "Переключите KV-Cache на Q4_0 (-ctk q4_0 -ctv q4_0): сэкономит " + (m.kvGB - mQ4.kvGB).toFixed(2) + " GB и модель целиком влезет в VRAM.",
+                action: { label: "Применить Q4_0 KV", fn: function () { $("q-kv").value = "q4_0"; update(); } }
+              });
+            }
+          }
+
+          // 2. Max safe context at current quant
+          if (maxSafe >= 2048 && maxSafe < s.ctx) {
+            recs.push({
+              cls: "warn",
+              text: "Снизьте контекст до " + maxSafe.toLocaleString("en-US") + " токенов при текущей квантизации весов " + s.wQuant.id + ".",
+              action: { label: "Поставить " + maxSafe.toLocaleString("en-US"), fn: function () { $("ctx-slider").value = maxSafe; update(); } }
+            });
+          }
+
+          // 3. Find largest weight quant that fits current context
+          var bestW = null;
+          for (var i = 0; i < WEIGHT_QUANTS.length; i++) {
+            var cand = WEIGHT_QUANTS[i];
+            var mc = calcMemory(s, s.ctx, cand, s.kvQuant);
+            if (mc.totalGB <= s.vramGB) { bestW = cand; break; }
+          }
+          if (bestW && bestW.id !== s.wQuant.id) {
+            recs.push({
+              cls: "warn",
+              text: "Чтобы сохранить контекст " + s.ctx.toLocaleString("en-US") + ", выберите квантизацию весов " + bestW.id + " (" + bestW.bpw + " bpw).",
+              action: { label: "Применить " + bestW.id, fn: function () { $("q-weights").value = bestW.id; update(); } }
+            });
+          } else if (!bestW) {
+            recs.push({
+              cls: "warn",
+              text: "Даже при IQ2_XXS модель превышает " + s.vramGB + " GB VRAM. Используйте Partial Offload (-ngl " + m.gpuLayers + ") в системную RAM (" + s.ramGB + " GB) или уменьшите число активных GPU-слоёв."
+            });
+          }
+        }
+
+        recs.forEach(function (r) {
+          var row = document.createElement("div");
+          row.className = "rec-item " + (r.cls || "");
+          var txt = document.createElement("div");
+          txt.className = "rec-text";
+          txt.textContent = r.text;
+          row.appendChild(txt);
+          if (r.action) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "primary";
+            b.textContent = r.action.label;
+            b.addEventListener("click", r.action.fn);
+            row.appendChild(b);
+          }
+          list.appendChild(row);
+        });
+      }
+
+      function buildCliCommand(s, m) {
+        var faFlag = s.kvQuant.id !== "fp16" ? " -fa" : "";
+        var nglVal = m.status === "fit" ? 999 : m.gpuLayers;
+        return "llama-server -m ./" + s.gguf +
+          " -ngl " + nglVal +
+          " -c " + s.ctx +
+          " -np " + s.batch +
+          " -ctk " + s.kvQuant.cli +
+          " -ctv " + s.kvQuant.cli +
+          faFlag +
+          " --port 8080";
+      }
+
+      function buildExportJson(s, m) {
+        return {
+          hardware: {
+            preset: s.hwId,
+            vram_gb: s.vramGB,
+            gpu_bandwidth_gbs: s.gpuBw,
+            ram_gb: s.ramGB,
+            unified_memory: s.unified
+          },
+          model: {
+            preset: s.modelId,
+            params_b: s.paramsB,
+            active_params_b: s.activeB,
+            n_layers: s.layers,
+            d_model: s.dModel,
+            attention: s.attn,
+            n_heads: s.nHeads,
+            n_kv_heads: s.nKvHeads,
+            head_dim: s.headDim,
+            kv_lora_rank: s.kvLoraRank,
+            qk_rope_head_dim: s.qkRopeDim
+          },
+          runtime: {
+            weight_quant: s.wQuant.id,
+            kv_quant: s.kvQuant.id,
+            context_tokens: s.ctx,
+            parallel_slots: s.batch
+          },
+          estimate: {
+            status: m.status.toUpperCase(),
+            weights_gb: +m.weightsGB.toFixed(2),
+            kv_cache_gb: +m.kvGB.toFixed(2),
+            overhead_gb: +m.overheadGB.toFixed(2),
+            total_gb: +m.totalGB.toFixed(2),
+            gpu_layers: m.gpuLayers,
+            est_tok_per_sec: +m.tokPerSec.toFixed(1),
+            llama_server_cmd: buildCliCommand(s, m)
+          }
+        };
+      }
+
+      function update() {
+        var s = readState();
+        var m = calcMemory(s);
+
+        // Attention UI visibility
+        var isMla = s.attn === "mla";
+        $("gqa-fields").classList.toggle("hidden", isMla);
+        $("mla-fields").classList.toggle("hidden", !isMla);
+        $("attn-badge").textContent = isMla ? "MLA" : "GQA";
+        $("hw-arch-tag").textContent = s.unified ? "UNIFIED / METAL" : "CUDA / VRAM";
+
+        $("attn-formula-note").textContent = isMla
+          ? "MLA KV/tok = n_layers × (kv_lora_rank + qk_rope_head_dim) × kv_bytes"
+          : "GQA KV/tok = 2 × n_layers × n_kv_heads × head_dim × kv_bytes";
+
+        $("ctx-display").textContent = s.ctx.toLocaleString("en-US");
+        $("batch-display").textContent = String(s.batch);
+        $("kv-per-tok-badge").textContent = (m.kvBytesTok / 1024).toFixed(1) + " KB/tok";
+
+        // Status banner
+        var banner = $("status-banner");
+        banner.className = "status-banner " + m.status;
+        if (m.status === "fit") {
+          $("status-title").textContent = "FIT IN VRAM";
+          $("status-sub").textContent = "Все " + s.layers + "/" + s.layers + " слоёв и KV-Cache целиком в VRAM (" + (s.vramGB - m.totalGB).toFixed(2) + " GB свободно).";
+        } else if (m.status === "partial") {
+          $("status-title").textContent = "PARTIAL OFFLOAD (" + m.gpuLayers + "/" + s.layers + " GPU)";
+          var overflowGB = m.totalGB - s.vramGB;
+          $("status-sub").textContent = "Не влезает в VRAM на " + overflowGB.toFixed(2) + " GB. На GPU: " + m.gpuLayers + " слоёв, на CPU/RAM: " + (s.layers - m.gpuLayers) + " слоёв.";
+        } else {
+          $("status-title").textContent = "OOM / НЕ ВЛЕЗЕТ";
+          $("status-sub").textContent = "Требуется " + m.totalGB.toFixed(2) + " GB, что превышает доступную память (" + s.vramGB + " GB VRAM / " + s.ramGB + " GB RAM).";
+        }
+
+        $("speed-display").textContent = "~" + (m.tokPerSec >= 10 ? m.tokPerSec.toFixed(0) : m.tokPerSec.toFixed(1)) + " tok/s";
+        $("speed-note").textContent = m.status === "fit"
+          ? "Pure GPU (" + s.gpuBw + " GB/s, active " + s.activeB + "B)"
+          : "Hybrid GPU+CPU (RAM " + s.ramBw + " GB/s bottleneck)";
+
+        // KPIs
+        $("kpi-total").textContent = m.totalGB.toFixed(2) + " GB";
+        $("kpi-vram-pct").textContent = ((m.totalGB / s.vramGB) * 100).toFixed(0) + "% от VRAM";
+        $("kpi-weights").textContent = m.weightsGB.toFixed(2) + " GB";
+        $("kpi-bpw").textContent = s.wQuant.bpw.toFixed(2) + " bpw (" + s.wQuant.id + ")";
+        $("kpi-kv").textContent = m.kvGB.toFixed(2) + " GB";
+        $("kpi-kv-sub").textContent = (m.kvBytesTok / 1024).toFixed(1) + " KB/tok × " + s.batch;
+        $("kpi-overhead").textContent = m.overheadGB.toFixed(2) + " GB";
+        $("kpi-layers-sub").textContent = m.gpuLayers + "/" + s.layers + " слоёв GPU";
+
+        $("bar-cap-label").textContent = "Лимит VRAM: " + s.vramGB.toFixed(1) + " GB";
+        $("leg-w").textContent = m.weightsGB.toFixed(2) + " GB";
+        $("leg-kv").textContent = m.kvGB.toFixed(2) + " GB";
+        $("leg-ov").textContent = m.overheadGB.toFixed(2) + " GB";
+
+        renderStackedBar(s, m);
+        renderContextCurve(s);
+        renderRecommendations(s, m);
+        $("cli-output").textContent = buildCliCommand(s, m);
+      }
+
+      /* ---------- Preset Handlers ---------- */
+      function applyHwPreset(id) {
+        var h = HW_PRESETS.filter(function (x) { return x.id === id; })[0];
+        if (!h || h.id === "custom") return;
+        $("hw-vram").value = h.vram;
+        $("hw-bw").value = h.bw;
+        $("hw-ram").value = h.ram;
+        $("hw-rambw").value = h.rambw;
+      }
+
+      function applyModelPreset(id) {
+        var m = MODEL_PRESETS.filter(function (x) { return x.id === id; })[0];
+        if (!m || m.id === "custom") return;
+        $("m-params").value = m.params;
+        $("m-active").value = m.active;
+        $("m-layers").value = m.layers;
+        $("m-dmodel").value = m.d_model;
+        $("m-attn").value = m.attn;
+        $("m-nheads").value = m.n_heads;
+        $("m-nkvheads").value = m.n_kv_heads;
+        $("m-headdim").value = m.head_dim;
+        $("m-kvrank").value = m.kv_lora_rank;
+        $("m-qkroper").value = m.qk_rope_head_dim;
+      }
+
+      function loadDemo(key) {
+        var d = DEMOS[key];
+        if (!d) return;
+        $("hw-preset").value = d.hw;
+        applyHwPreset(d.hw);
+        $("model-preset").value = d.model;
+        applyModelPreset(d.model);
+        $("q-weights").value = d.qw;
+        $("q-kv").value = d.qkv;
+        $("ctx-slider").value = d.ctx;
+        $("batch-slider").value = d.batch;
+        update();
+        showToast("Загружен пресет: " + key);
+      }
+
+      function bindEvents() {
+        $("hw-preset").addEventListener("change", function () {
+          applyHwPreset($("hw-preset").value);
+          update();
+        });
+        $("model-preset").addEventListener("change", function () {
+          applyModelPreset($("model-preset").value);
+          update();
+        });
+
+        var inputs = ["hw-vram", "hw-bw", "hw-ram", "hw-rambw", "m-params", "m-active", "m-layers", "m-dmodel", "m-attn", "m-nheads", "m-nkvheads", "m-headdim", "m-kvrank", "m-qkroper", "q-weights", "q-kv", "ctx-slider", "batch-slider"];
+        inputs.forEach(function (id) {
+          $(id).addEventListener("input", update);
+          $(id).addEventListener("change", update);
+        });
+
+        document.querySelectorAll("[data-vram]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            $("hw-preset").value = "custom";
+            $("hw-vram").value = b.getAttribute("data-vram");
+            update();
+          });
+        });
+
+        document.querySelectorAll("[data-ctx]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            $("ctx-slider").value = b.getAttribute("data-ctx");
+            update();
+          });
+        });
+
+        document.querySelectorAll("[data-demo]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            loadDemo(b.getAttribute("data-demo"));
+          });
+        });
+
+        $("btn-demo-cycle").addEventListener("click", function () {
+          var key = demoOrder[demoIdx % demoOrder.length];
+          demoIdx++;
+          loadDemo(key);
+        });
+
+        $("btn-copy-cli").addEventListener("click", function () {
+          var txt = $("cli-output").textContent;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(function () { showToast("CLI команда скопирована"); });
+          }
+        });
+
+        $("btn-copy-json").addEventListener("click", function () {
+          var s = readState();
+          var txt = JSON.stringify(buildExportJson(s, calcMemory(s)), null, 2);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(function () { showToast("JSON скопирован"); });
+          }
+        });
+
+        $("btn-dl-json").addEventListener("click", function () {
+          var s = readState();
+          var txt = JSON.stringify(buildExportJson(s, calcMemory(s)), null, 2);
+          var blob = new Blob([txt], { type: "application/json" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = "vram-plan-" + s.modelId + "-" + s.wQuant.id + ".json";
+          a.click();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 250);
+        });
+      }
+
+      /* ---------- Boot ---------- */
+      initSelects();
+      bindEvents();
+      loadDemo("qwen32_4090");
+    })();
+  </script>
+</body>
+</html>
