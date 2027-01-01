@@ -1,0 +1,9 @@
+{
+  "appId": "lol.ox101.onefile",
+  "appName": "1-FILE Portal",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true
+  }
+}

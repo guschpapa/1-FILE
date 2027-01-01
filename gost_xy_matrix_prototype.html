@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ГОСТ XY-МАТРИЦА // DEB13 AUDIO ROUTER</title>
+<style>
+  :root {
+    --bg: #000000;
+    --panel: #08090a;
+    --line: #26292e;
+    --line-hi: #4b5563;
+    --fg: #e5e7eb;
+    --muted: #71717a;
+    --ok: #22c55e;
+    --rec: #ef4444;
+    --warn: #f59e0b;
+    --info: #38bdf8;
+    --font: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
+    font-size: 12px;
+    line-height: 1.3;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .shell {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 8px 8px calc(16px + env(safe-area-inset-bottom));
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+  /* TOP OLED STRIP */
+  .hdr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border: 1px solid var(--line-hi);
+    background: var(--panel);
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  .hdr-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .led {
+    width: 8px; height: 8px;
+    background: var(--ok);
+    display: inline-block;
+  }
+  .led.warn { background: var(--warn); }
+  .led.rec { background: var(--rec); }
+  .hdr-meta {
+    display: flex;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  /* SAFETY CONTROL BAR */
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .btn {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line-hi);
+    background: #0d0f12;
+    color: var(--fg);
+    font-family: var(--font);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .btn:active { background: #1a1e24; }
+  .btn.take {
+    border-color: var(--warn);
+    color: var(--warn);
+    flex: 1 1 120px;
+  }
+  .btn.take.armed {
+    background: var(--warn);
+    color: #000;
+  }
+  .btn.lock.active {
+    border-color: var(--rec);
+    background: rgba(239,68,68,0.18);
+    color: #fca5a5;
+  }
+  .btn.clear { color: var(--muted); }
+  /* XY MATRIX */
+  .matrix-wrap {
+    border: 1px solid var(--line-hi);
+    background: var(--bg);
+    overflow-x: auto;
+    margin-bottom: 8px;
+  }
+  table.xy {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    min-width: 340px;
+  }
+  table.xy th, table.xy td {
+    border: 1px solid var(--line);
+    padding: 0;
+    text-align: center;
+    vertical-align: middle;
+  }
+  table.xy thead th {
+    background: #0b0d10;
+    padding: 8px 4px;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  table.xy tbody th {
+    background: #0b0d10;
+    text-align: left;
+    padding: 6px 8px;
+    width: 116px;
+    min-width: 100px;
+  }
+  .src-name { font-weight: 700; font-size: 11px; color: var(--fg); display: block; }
+  .src-sub { font-size: 9px; color: var(--muted); display: block; margin-top: 2px; }
+  .meter {
+    height: 3px;
+    background: #181a1f;
+    margin-top: 4px;
+    width: 100%;
+  }
+  .meter > i {
+    display: block;
+    height: 100%;
+    width: 0%;
+    background: var(--ok);
+    transition: width 80ms linear;
+  }
+  .cell {
+    width: 100%;
+    min-height: 54px;
+    background: #000;
+    border: none;
+    color: var(--muted);
+    font-family: var(--font);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+  .cell:hover { background: #101318; }
+  .cell.active {
+    background: rgba(34,197,94,0.14);
+    color: var(--ok);
+    box-shadow: inset 0 0 0 1px var(--ok);
+  }
+  .cell.rec {
+    background: rgba(239,68,68,0.16);
+    color: #fca5a5;
+    box-shadow: inset 0 0 0 1px var(--rec);
+  }
+  .cell.armed {
+    background: rgba(245,158,11,0.18);
+    color: var(--warn);
+    box-shadow: inset 0 0 0 2px var(--warn);
+  }
+  .cell.unres {
+    background: repeating-linear-gradient(45deg,#070708,#070708 4px,#111317 4px,#111317 8px);
+    color: #71717a;
+    box-shadow: inset 0 0 0 1px #3f3f46;
+  }
+  .cell .sub { font-size: 8px; opacity: 0.8; font-weight: 400; }
+  /* INSPECTOR */
+  .inspector {
+    border: 1px solid var(--line-hi);
+    background: var(--panel);
+    padding: 10px;
+  }
+  .ins-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+  }
+  .ins-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 6px;
+  }
+  .kv {
+    border: 1px solid var(--line);
+    padding: 6px 8px;
+    background: #000;
+  }
+  .kv span { display: block; font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .kv strong { display: block; font-size: 12px; margin-top: 2px; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 8px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .legend b { font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="hdr">
+    <div class="hdr-title">
+      <i class="led" id="sysLed"></i>
+      <span>GOST XY-MATRIX // DEB13</span>
+    </div>
+    <div class="hdr-meta num">
+      <span>TS 100.112.95.35</span>
+      <span>LAN 192.168.1.111</span>
+      <span id="clk">48 kHz</span>
+    </div>
+  </header>
+
+  <div class="bar">
+    <button type="button" class="btn take" id="btnTake">[ TAKE ]</button>
+    <button type="button" class="btn clear" id="btnClear">ОЧИСТИТЬ</button>
+    <button type="button" class="btn lock" id="btnLock">LOCK: OFF</button>
+    <button type="button" class="btn" id="btnPresetNight">ПРЕСЕТ: НОЧЬ</button>
+  </div>
+
+  <div class="matrix-wrap">
+    <table class="xy">
+      <thead>
+        <tr>
+          <th style="text-align:left;padding-left:8px;">TX \ RX</th>
+          <th>WEB MON<br><span style="font-weight:400;">HALF</span></th>
+          <th>X1 VB-AUD<br><span style="font-weight:400;">FULL</span></th>
+          <th>REC HDD<br><span style="font-weight:400;">20GB</span></th>
+          <th>PTT BT<br><span style="font-weight:400;">ASUS</span></th>
+        </tr>
+      </thead>
+      <tbody id="matrixBody"></tbody>
+    </table>
+  </div>
+
+  <section class="inspector">
+    <div class="ins-row">
+      <strong id="insTitle">ВЫБЕРИТЕ ПЕРЕКРЁСТОК</strong>
+      <span id="insState" class="num" style="color:var(--muted);">РЕЖИМ: TAKE</span>
+    </div>
+    <div class="ins-grid num">
+      <div class="kv"><span>TX SOURCE</span><strong id="kvSrc">—</strong></div>
+      <div class="kv"><span>RX SINK</span><strong id="kvDst">—</strong></div>
+      <div class="kv"><span>PEAK / RMS</span><strong id="kvDb">—</strong></div>
+      <div class="kv"><span>STATUS</span><strong id="kvSt">—</strong></div>
+    </div>
+    <div class="legend">
+      <span><b style="color:var(--ok);">[●] ON</b> — активен</span>
+      <span><b style="color:var(--rec);">[REC]</b> — запись HDD</span>
+      <span><b style="color:var(--warn);">[ARM]</b> — ждёт TAKE</span>
+      <span><b style="color:#71717a;">[---] UNRES</b> — оффлайн</span>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const SOURCES = [
+    { id: "c920", label: "C920", meta: "deb13 · 48k OPUS", live: true, db: -34 },
+    { id: "asus", label: "ASUS", meta: "100.75.49.38 · RTSP", live: true, db: -41 },
+    { id: "lenovo", label: "LENOVO", meta: "100.68.5.47 · RTSP", live: true, db: -49 },
+    { id: "prox", label: "PROX", meta: ".101 · PUSH ONLY", live: true, db: -64 },
+    { id: "hp", label: "HP LAPTOP", meta: "100.118.38.43 · OFF", live: false, db: -99 }
+  ];
+  const SINKS = ["web", "vb", "rec", "ptt"];
+
+  // Active desired/actual matrix
+  const active = new Set(["c920:web", "c920:rec", "asus:web"]);
+  const armed = new Set();
+  const unres = new Set(["hp:web"]);
+  let locked = false;
+
+  const body = document.getElementById("matrixBody");
+  const btnTake = document.getElementById("btnTake");
+  const btnClear = document.getElementById("btnClear");
+  const btnLock = document.getElementById("btnLock");
+  const btnPreset = document.getElementById("btnPresetNight");
+  const insTitle = document.getElementById("insTitle");
+  const insState = document.getElementById("insState");
+  const kvSrc = document.getElementById("kvSrc");
+  const kvDst = document.getElementById("kvDst");
+  const kvDb = document.getElementById("kvDb");
+  const kvSt = document.getElementById("kvSt");
+  const sysLed = document.getElementById("sysLed");
+
+  function render() {
+    body.innerHTML = "";
+    SOURCES.forEach((src) => {
+      const tr = document.createElement("tr");
+      const th = document.createElement("th");
+      const n = document.createElement("span");
+      n.className = "src-name";
+      n.textContent = src.label;
+      const m = document.createElement("span");
+      m.className = "src-sub num";
+      m.textContent = src.meta;
+      const meter = document.createElement("div");
+      meter.className = "meter";
+      const bar = document.createElement("i");
+      bar.id = "m_" + src.id;
+      meter.appendChild(bar);
+      th.appendChild(n); th.appendChild(m); th.appendChild(meter);
+      tr.appendChild(th);
+
+      SINKS.forEach((dst) => {
+        const key = src.id + ":" + dst;
+        const td = document.createElement("td");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cell";
+        const isUnres = unres.has(key) || !src.live;
+        const isArmed = armed.has(key);
+        const isOn = active.has(key);
+
+        if (isArmed) {
+          btn.classList.add("armed");
+          btn.textContent = isOn ? "ARM OFF" : "ARM ON";
+        } else if (isUnres) {
+          btn.classList.add("unres");
+          btn.textContent = "UNRES";
+        } else if (isOn && dst === "rec") {
+          btn.classList.add("rec");
+          btn.textContent = "REC";
+        } else if (isOn) {
+          btn.classList.add("active");
+          btn.textContent = "ON";
+        } else {
+          btn.textContent = "·";
+        }
+
+        const sub = document.createElement("span");
+        sub.className = "sub num";
+        sub.textContent = isOn && src.live && src.db < -60 ? "SILENT" : (dst === "ptt" ? "NO BT" : "");
+        btn.appendChild(sub);
+
+        btn.addEventListener("click", () => {
+          insTitle.textContent = src.label + " -> " + dst.toUpperCase();
+          kvSrc.textContent = src.label + " (" + src.meta + ")";
+          kvDst.textContent = dst.toUpperCase();
+          kvDb.textContent = src.live ? (src.db.toFixed(1) + " dBFS") : "OFFLINE";
+          kvSt.textContent = isUnres ? "UNRESOLVED" : (dst === "ptt" ? "NO BT PAIRED" : (isOn ? "ACTIVE" : "IDLE"));
+          if (locked) {
+            insState.textContent = "LOCKED (СНИМИТЕ LOCK)";
+            return;
+          }
+          if (dst === "ptt") {
+            insState.textContent = "PTT DISABLED: НЕТ BT НА ASUS";
+            return;
+          }
+          if (armed.has(key)) armed.delete(key);
+          else armed.add(key);
+          render();
+        });
+        td.appendChild(btn);
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+
+    if (armed.size > 0) {
+      btnTake.classList.add("armed");
+      btnTake.textContent = "[ TAKE (" + armed.size + ") ]";
+      sysLed.className = "led warn";
+    } else {
+      btnTake.classList.remove("armed");
+      btnTake.textContent = "[ TAKE ]";
+      sysLed.className = active.has("c920:rec") ? "led rec" : "led";
+    }
+  }
+
+  btnTake.addEventListener("click", () => {
+    if (locked || armed.size === 0) return;
+    armed.forEach((key) => {
+      if (active.has(key)) active.delete(key);
+      else active.add(key);
+    });
+    armed.clear();
+    insState.textContent = "ПРИМЕНЕНО (TAKE)";
+    render();
+  });
+
+  btnClear.addEventListener("click", () => {
+    armed.clear();
+    insState.textContent = "ARMED ОЧИЩЕН";
+    render();
+  });
+
+  btnLock.addEventListener("click", () => {
+    locked = !locked;
+    btnLock.classList.toggle("active", locked);
+    btnLock.textContent = locked ? "LOCK: ON" : "LOCK: OFF";
+    insState.textContent = locked ? "ЗАБЛОКИРОВАНО" : "РЕЖИМ: TAKE";
+  });
+
+  btnPreset.addEventListener("click", () => {
+    if (locked) return;
+    armed.clear();
+    active.clear();
+    ["c920:web", "c920:rec", "asus:rec"].forEach((k) => active.add(k));
+    insState.textContent = "ПРЕСЕТ: НОЧЬ";
+    render();
+  });
+
+  // Lightweight live dBFS simulator
+  setInterval(() => {
+    SOURCES.forEach((src) => {
+      const el = document.getElementById("m_" + src.id);
+      if (!el || !src.live) return;
+      const jitter = (Math.random() - 0.5) * 6;
+      const db = Math.max(-72, Math.min(-6, src.db + jitter));
+      const pct = Math.max(0, Math.min(100, ((db + 72) / 66) * 100));
+      el.style.width = pct.toFixed(1) + "%";
+      el.style.background = db > -15 ? "var(--rec)" : (db < -60 ? "#52525b" : "var(--ok)");
+    });
+  }, 180);
+
+  render();
+})();
+</script>
+</body>
+</html>
